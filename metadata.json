@@ -1,0 +1,6 @@
+{
+  "name": "King-Master",
+  "description": "2D-стратегия о выживании и развитии поселения в Континентальной Саксонии IX–XI веков.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
