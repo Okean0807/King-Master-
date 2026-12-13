@@ -1,13 +1,11 @@
 import { create } from 'zustand';
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
 import { CAMERA_CONFIG, DEFAULT_MAP_SEED } from '../data/worldConfig';
-import {
-  findNearestValidPierPlacement,
-  hasEnoughResources,
-} from '../sim/buildingSystem';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { findNearestValidPierPlacement, hasEnoughResources } from '../sim/buildingSystem';
 import { SimulationEngine } from '../sim/engine';
 import { generateWorldMap } from '../sim/mapGen';
+import { clearSaveFromStorage, readSaveFromStorage, writeSaveToStorage } from './saveStorage';
 import {
   EMPTY_PLACEMENT,
   centerAnchorForTile,
@@ -21,40 +19,54 @@ import {
 
 export type { BuildPlacementState, GamePhase, HudAlert };
 
-const initialMap = generateWorldMap(DEFAULT_MAP_SEED);
-const initialEngine = new SimulationEngine(1, initialMap);
+function bootInitialSession() {
+  const saved = readSaveFromStorage();
+  if (saved) {
+    const map = generateWorldMap(saved.mapSeed);
+    const engine = new SimulationEngine(saved.speed, map);
+    engine.loadSaveState(saved);
+    return { map, engine, restoredFromSave: true };
+  }
+  const map = generateWorldMap(DEFAULT_MAP_SEED);
+  const engine = new SimulationEngine(1, map);
+  return { map, engine, restoredFromSave: false };
+}
+
+const booted = bootInitialSession();
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
-  phase: shouldAutoStart() ? 'playing' : 'title',
-  map: initialMap,
-  engine: initialEngine,
-  calendar: initialEngine.getCalendar(),
-  settlement: initialEngine.getSettlement(),
-  speed: initialEngine.getSpeed(),
+  phase: booted.restoredFromSave || shouldAutoStart() ? 'playing' : 'title',
+  map: booted.map,
+  engine: booted.engine,
+  calendar: booted.engine.getCalendar(),
+  settlement: booted.engine.getSettlement(),
+  speed: booted.engine.getSpeed(),
   zoom: CAMERA_CONFIG.defaultZoom,
   activeMenu: null,
   warehouseOpen: false,
+  settingsOpen: false,
   genieOpen: false,
+  lastSavedAt: null,
+  restoredFromSave: booted.restoredFromSave,
   selectedTile: null,
   selectedBuildingId: null,
   selectedVillagerId: null,
   buildPlacement: EMPTY_PLACEMENT,
   alerts: buildAllSettlementAlerts(
-    initialEngine.getSettlement(),
-    initialEngine.getCalendar().season,
-    initialEngine.getCalendar().dayOfYear,
+    booted.engine.getSettlement(),
+    booted.engine.getCalendar().season,
+    booted.engine.getCalendar().dayOfYear,
   ),
   cameraActionSeq: 0,
   pendingZoomFactor: null,
   pendingCenterTarget: null,
 
-  startGame: () => {
-    set({
+  startGame: () =>
+    set((s) => ({
       phase: 'playing',
-      pendingCenterTarget: get().map.landmarks.clearingCenter,
-      cameraActionSeq: get().cameraActionSeq + 1,
-    });
-  },
+      pendingCenterTarget: s.map.landmarks.clearingCenter,
+      cameraActionSeq: s.cameraActionSeq + 1,
+    })),
 
   setSpeed: (speed) => {
     const { engine } = get();
@@ -64,38 +76,48 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   togglePause: () => {
     const { engine } = get();
-    const nextSpeed = engine.togglePause();
-    set({ speed: nextSpeed });
+    set({ speed: engine.togglePause() });
   },
 
   tickEngine: (dtSeconds) => {
-    const { engine, calendar, settlement, phase } = get();
-    if (phase !== 'playing') {
-      return;
-    }
+    const { engine, calendar, settlement, phase, speed } = get();
+    if (phase !== 'playing') return;
     const stepped = engine.step(dtSeconds);
-    if (!stepped) {
-      return;
-    }
+    if (!stepped) return;
+
     const nextCal = engine.getCalendar();
     const nextSettlement = engine.getSettlement();
+    const nextSpeed = engine.getSpeed();
     const progressStepChanged =
-      Math.floor(nextCal.dayProgress * 36) !== Math.floor(calendar.dayProgress * 36);
+      Math.floor(nextCal.dayProgress * 60) !== Math.floor(calendar.dayProgress * 60);
     const completionChanged =
       countCompletedBuildings(nextSettlement) !== countCompletedBuildings(settlement);
     const resourcesChanged = nextSettlement.resources !== settlement.resources;
+    const outcomeChanged = nextSettlement.outcome !== settlement.outcome;
+    const shouldAutosave =
+      nextCal.season !== calendar.season ||
+      Math.floor(nextCal.totalDaysElapsed / 3) !== Math.floor(calendar.totalDaysElapsed / 3) ||
+      outcomeChanged;
 
     if (
       completionChanged ||
       resourcesChanged ||
+      outcomeChanged ||
+      nextSpeed !== speed ||
       nextCal.totalDaysElapsed !== calendar.totalDaysElapsed ||
       nextCal.season !== calendar.season ||
       nextCal.year !== calendar.year ||
       progressStepChanged
     ) {
+      let savedAt = get().lastSavedAt;
+      if (shouldAutosave && writeSaveToStorage(engine.exportSaveState())) {
+        savedAt = Date.now();
+      }
       set({
         calendar: nextCal,
         settlement: nextSettlement,
+        speed: nextSpeed,
+        lastSavedAt: savedAt,
         alerts: buildAllSettlementAlerts(nextSettlement, nextCal.season, nextCal.dayOfYear),
       });
     }
@@ -103,17 +125,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   syncZoom: (zoom) => {
     const rounded = Math.round(zoom * 100) / 100;
-    if (Math.abs(rounded - get().zoom) >= 0.01) {
-      set({ zoom: rounded });
-    }
+    if (Math.abs(rounded - get().zoom) >= 0.01) set({ zoom: rounded });
   },
 
   requestZoomStep: (direction) => {
-    const factor =
-      direction === 'in' ? CAMERA_CONFIG.zoomStep : 1 / CAMERA_CONFIG.zoomStep;
-    set((state) => ({
-      pendingZoomFactor: (state.pendingZoomFactor ?? 1) * factor,
-      cameraActionSeq: state.cameraActionSeq + 1,
+    const factor = direction === 'in' ? CAMERA_CONFIG.zoomStep : 1 / CAMERA_CONFIG.zoomStep;
+    set((s) => ({
+      pendingZoomFactor: (s.pendingZoomFactor ?? 1) * factor,
+      cameraActionSeq: s.cameraActionSeq + 1,
     }));
   },
 
@@ -121,24 +140,67 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   requestCenterOn: (tile) => set((s) => ({ pendingCenterTarget: tile, cameraActionSeq: s.cameraActionSeq + 1 })),
   consumeCenterTarget: () => set({ pendingCenterTarget: null }),
   toggleMenu: (menu) => set((s) => ({
-    activeMenu: s.activeMenu === menu ? null : menu,
-    warehouseOpen: false,
-    genieOpen: false,
+    activeMenu: s.activeMenu === menu ? null : menu, warehouseOpen: false, settingsOpen: false, genieOpen: false,
     buildPlacement: s.activeMenu === menu ? s.buildPlacement : EMPTY_PLACEMENT,
   })),
   closeMenu: () => set({ activeMenu: null }),
   toggleWarehouse: () => set((s) => ({
-    warehouseOpen: !s.warehouseOpen,
-    activeMenu: !s.warehouseOpen ? null : s.activeMenu,
-    genieOpen: false,
+    warehouseOpen: !s.warehouseOpen, settingsOpen: false, activeMenu: !s.warehouseOpen ? null : s.activeMenu, genieOpen: false,
   })),
   closeWarehouse: () => set({ warehouseOpen: false }),
-  setGenieOpen: (open) => set((s) => ({
-    genieOpen: open,
-    activeMenu: open ? null : s.activeMenu,
-    warehouseOpen: open ? false : s.warehouseOpen,
-    buildPlacement: open ? EMPTY_PLACEMENT : s.buildPlacement,
+  toggleSettings: () => set((s) => ({
+    settingsOpen: !s.settingsOpen, warehouseOpen: false, activeMenu: !s.settingsOpen ? null : s.activeMenu, genieOpen: false,
   })),
+  closeSettings: () => set({ settingsOpen: false }),
+  setGenieOpen: (open) => set((s) => ({
+    genieOpen: open, activeMenu: open ? null : s.activeMenu, warehouseOpen: open ? false : s.warehouseOpen,
+    settingsOpen: open ? false : s.settingsOpen, buildPlacement: open ? EMPTY_PLACEMENT : s.buildPlacement,
+  })),
+
+  saveNow: () => {
+    const ok = writeSaveToStorage(get().engine.exportSaveState());
+    if (ok) set({ lastSavedAt: Date.now() });
+    return ok;
+  },
+
+  startNewGame: () => {
+    clearSaveFromStorage();
+    const { engine, map, cameraActionSeq } = get();
+    engine.reset();
+    const cal = engine.getCalendar();
+    const nextSettlement = engine.getSettlement();
+    set({
+      phase: 'playing',
+      calendar: cal,
+      settlement: nextSettlement,
+      speed: engine.getSpeed(),
+      activeMenu: null,
+      warehouseOpen: false,
+      settingsOpen: false,
+      genieOpen: false,
+      lastSavedAt: null,
+      restoredFromSave: false,
+      selectedTile: null,
+      selectedBuildingId: null,
+      selectedVillagerId: null,
+      buildPlacement: EMPTY_PLACEMENT,
+      alerts: buildAllSettlementAlerts(nextSettlement, cal.season, cal.dayOfYear),
+      pendingCenterTarget: map.landmarks.clearingCenter,
+      cameraActionSeq: cameraActionSeq + 1,
+    });
+  },
+
+  continueAfterVictory: () => {
+    const { engine } = get();
+    const nextSettlement = engine.continueAfterVictory();
+    const ok = writeSaveToStorage(engine.exportSaveState());
+    set({
+      settlement: nextSettlement,
+      speed: engine.getSpeed(),
+      lastSavedAt: ok ? Date.now() : get().lastSavedAt,
+    });
+  },
+
   selectTile: (tile) => set({ selectedTile: tile, selectedBuildingId: null, selectedVillagerId: null }),
   selectBuilding: (buildingId) => set({ selectedBuildingId: buildingId, selectedTile: null, selectedVillagerId: null }),
   selectVillager: (villagerId) => set({ selectedVillagerId: villagerId, selectedBuildingId: null, selectedTile: null }),
@@ -155,35 +217,23 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setGlobalPriority: (priority) => set({ settlement: get().engine.setGlobalPriority(priority) }),
   toggleSeedReserveLocked: () => set({ settlement: get().engine.toggleSeedReserveLocked() }),
 
-  startBuildingPlacement: (typeId) => {
+  startBuildingPlacement: (typeId) =>
     set({
       buildPlacement: { typeId, anchorTile: null, pinned: false },
       activeMenu: null,
       warehouseOpen: false,
+      settingsOpen: false,
       selectedTile: null,
       selectedBuildingId: null,
       selectedVillagerId: null,
-    });
-  },
+    }),
 
   setPlacementPreviewTile: (tile) => {
     const { buildPlacement } = get();
-    if (!buildPlacement.typeId || buildPlacement.pinned) {
-      return;
-    }
+    if (!buildPlacement.typeId || buildPlacement.pinned) return;
     const nextAnchor = tile ? centerAnchorForTile(buildPlacement.typeId, tile) : null;
-    if (
-      nextAnchor?.x === buildPlacement.anchorTile?.x &&
-      nextAnchor?.y === buildPlacement.anchorTile?.y
-    ) {
-      return;
-    }
-    set({
-      buildPlacement: {
-        ...buildPlacement,
-        anchorTile: nextAnchor,
-      },
-    });
+    if (nextAnchor?.x === buildPlacement.anchorTile?.x && nextAnchor?.y === buildPlacement.anchorTile?.y) return;
+    set({ buildPlacement: { ...buildPlacement, anchorTile: nextAnchor } });
   },
 
   pinPlacementAtTile: (tile) => {
@@ -200,14 +250,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   jumpToValidPierSpot: () => {
     const { map, engine, cameraActionSeq } = get();
-    const anchor = findNearestValidPierPlacement(
-      map,
-      engine.getSettlement().buildings,
-      map.landmarks.portSite,
-    );
-    const target = anchor
-      ? { x: anchor.x + 2, y: anchor.y + 1 }
-      : map.landmarks.portSite;
+    const anchor = findNearestValidPierPlacement(map, engine.getSettlement().buildings, map.landmarks.portSite);
+    const target = anchor ? { x: anchor.x + 2, y: anchor.y + 1 } : map.landmarks.portSite;
     set({
       pendingCenterTarget: target,
       cameraActionSeq: cameraActionSeq + 1,
@@ -219,41 +263,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   confirmPlacement: () => {
     const { engine, buildPlacement } = get();
-    if (!buildPlacement.typeId || !buildPlacement.anchorTile) {
-      return false;
-    }
-    const result = engine.placeConstruction(
-      buildPlacement.typeId,
-      buildPlacement.anchorTile.x,
-      buildPlacement.anchorTile.y,
-    );
-    if (!result.ok) {
-      return false;
-    }
-
+    if (!buildPlacement.typeId || !buildPlacement.anchorTile) return false;
+    const result = engine.placeConstruction(buildPlacement.typeId, buildPlacement.anchorTile.x, buildPlacement.anchorTile.y);
+    if (!result.ok) return false;
     const keepPalisade =
       buildPlacement.typeId === 'palisade' &&
       hasEnoughResources(result.settlement.resources, BUILDINGS_CONFIG.palisade.cost).ok;
-
     set({
       settlement: result.settlement,
       selectedBuildingId: keepPalisade ? null : result.building.id,
       selectedTile: null,
-      buildPlacement: keepPalisade
-        ? { typeId: 'palisade', anchorTile: null, pinned: false }
-        : EMPTY_PLACEMENT,
+      buildPlacement: keepPalisade ? { typeId: 'palisade', anchorTile: null, pinned: false } : EMPTY_PLACEMENT,
     });
     return true;
   },
 
-  cancelPlacement: () => {
-    set({ buildPlacement: EMPTY_PLACEMENT });
-  },
-
-  cancelConstruction: (buildingId) => {
-    const nextSettlement = get().engine.cancelConstruction(buildingId);
-    set({ settlement: nextSettlement, selectedBuildingId: null });
-  },
+  cancelPlacement: () => set({ buildPlacement: EMPTY_PLACEMENT }),
+  cancelConstruction: (buildingId) =>
+    set({ settlement: get().engine.cancelConstruction(buildingId), selectedBuildingId: null }),
 
   executeTrade: (channel, goodId, side) => {
     const { engine } = get();
@@ -281,9 +308,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     return { ok: res.ok, reason: res.reason };
   },
 
-  openTradePanel: () => {
-    set({ activeMenu: 'trade', warehouseOpen: false, genieOpen: false, buildPlacement: EMPTY_PLACEMENT });
-  },
+  openTradePanel: () =>
+    set({ activeMenu: 'trade', warehouseOpen: false, settingsOpen: false, genieOpen: false, buildPlacement: EMPTY_PLACEMENT }),
 
   focusBuilding: (buildingId) => {
     const live = get().engine.getSettlement();
@@ -302,11 +328,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   focusMerchant: (channel) => {
     const { map, engine } = get();
     const pier = engine.getSettlement().buildings.find((b) => b.typeId === 'river_pier' && b.status === 'completed');
-    const target = channel === 'river' && pier
-      ? { x: pier.x + 2, y: pier.y + 1 }
-      : channel === 'river'
-        ? map.landmarks.portSite
-        : map.landmarks.roadCenter;
+    const target =
+      channel === 'river' && pier
+        ? { x: pier.x + 2, y: pier.y + 1 }
+        : channel === 'river'
+          ? map.landmarks.portSite
+          : map.landmarks.roadCenter;
     set((s) => ({ pendingCenterTarget: target, cameraActionSeq: s.cameraActionSeq + 1 }));
   },
 }));

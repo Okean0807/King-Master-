@@ -18,6 +18,7 @@ export interface FieldPlotState {
 export interface FarmingStepResult {
   readonly fieldPlots: Readonly<Record<string, FieldPlotState>>;
   readonly grainDeltaKg: number;
+  readonly harvestedGrainKg: number;
   readonly logs: readonly SettlementEventLogEntry[];
 }
 
@@ -63,6 +64,7 @@ export function stepDailyFarming(
   const plots = syncFieldPlots(buildings, existingPlots);
   const rules = PRODUCTION_RULES.farming;
   let grainDeltaKg = 0;
+  let harvestedGrainKg = 0;
   let remainingLabor = Math.max(0, farmerLaborDays);
   const logs: SettlementEventLogEntry[] = [];
 
@@ -181,6 +183,7 @@ export function stepDailyFarming(
             );
             resources.grain = round2(resources.grain + finalYield);
             grainDeltaKg = round2(grainDeltaKg + finalYield);
+            harvestedGrainKg = round2(harvestedGrainKg + finalYield);
             plot = { ...plot, stage: 'harvested', harvestProgress: 1 };
             logs.push({
               id: `harvest-${dayNumber}-${fieldId}`,
@@ -197,7 +200,7 @@ export function stepDailyFarming(
     }
   }
 
-  return { fieldPlots: plots, grainDeltaKg, logs };
+  return { fieldPlots: plots, grainDeltaKg, harvestedGrainKg, logs };
 }
 
 export function countUnharvestedReadyFields(

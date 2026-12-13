@@ -142,16 +142,16 @@ export function VillagersPanel() {
 
   return (
     <section
-      className="pointer-events-auto w-[340px] sm:w-[408px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-132px)] flex flex-col bg-[#1b1510]/97 border border-[#5a4935] rounded shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
+      className="pointer-events-auto w-full sm:w-[400px] max-w-md max-h-[52vh] sm:max-h-[55vh] flex flex-col bg-[#1b1510]/97 border border-[#5a4935] rounded shadow-[0_10px_28px_rgba(0,0,0,0.65)] overflow-hidden"
       aria-label="Жители поселения"
       data-testid="villagers-panel"
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#3c3024] shrink-0">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#3c3024] shrink-0">
         <div>
-          <h2 className="font-display text-sm font-semibold text-[#f3e8d2] leading-tight">
+          <h2 className="font-display text-xs sm:text-sm font-semibold text-[#f3e8d2] leading-tight">
             Жители поселения
           </h2>
-          <div className="text-[11px] text-[#baa684] font-mono-num">
+          <div className="text-[10px] sm:text-[11px] text-[#baa684] font-mono-num">
             {settlement.villagers.length} чел. · {warmCount} в тёплой одежде
           </div>
         </div>
@@ -160,15 +160,15 @@ export function VillagersPanel() {
           tabIndex={-1}
           aria-label="Закрыть панель жителей"
           onClick={closeMenu}
-          className="min-w-[44px] min-h-[44px] -my-1 -mr-1 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
+          className="min-w-[36px] min-h-[36px] -my-0.5 -mr-0.5 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
         >
           ×
         </button>
       </div>
 
       {/* Global village priority selector */}
-      <div className="px-2.5 py-2 border-b border-[#352a1f] bg-[#211913] shrink-0">
-        <div className="text-[11px] font-semibold text-[#d8c7a7] mb-1.5">
+      <div className="px-2.5 py-1.5 border-b border-[#352a1f] bg-[#211913] shrink-0">
+        <div className="text-[10px] sm:text-[11px] font-semibold text-[#d8c7a7] mb-1">
           Глобальный приоритет деревни
         </div>
         <div
@@ -190,7 +190,7 @@ export function VillagersPanel() {
                   setGlobalPriority(id);
                   e.currentTarget.blur();
                 }}
-                className={`min-h-[38px] px-1.5 py-1 rounded border text-[11px] font-semibold leading-tight transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-1.5 py-1 rounded border text-[10px] sm:text-[11px] font-semibold leading-tight transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#c79443] text-[#17110b] border-[#e6be76]'
                     : 'bg-[#292018] text-[#dfd1b5] border-[#463829] hover:bg-[#352a20]'

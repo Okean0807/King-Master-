@@ -46,7 +46,7 @@ export function SelectionPanel() {
       const daysLeft = Math.max(0.1, cfg.laborDays * (1 - selectedBuilding.progress));
       return (
         <div
-          className="pointer-events-auto min-w-[240px] max-w-[300px] bg-[#1c1611]/96 border border-[#735c3f] rounded px-3 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+          className="pointer-events-auto w-full sm:w-auto sm:min-w-[230px] sm:max-w-[290px] max-w-md max-h-[48vh] sm:max-h-[55vh] overflow-y-auto bg-[#1c1611]/96 border border-[#735c3f] rounded px-2.5 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
           data-testid="building-inspector"
         >
           <div className="flex items-start justify-between gap-2">
@@ -111,7 +111,7 @@ export function SelectionPanel() {
 
     return (
       <div
-        className="pointer-events-auto min-w-[230px] max-w-[300px] bg-[#1c1611]/96 border border-[#614e38] rounded px-3 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+        className="pointer-events-auto w-full sm:w-auto sm:min-w-[230px] sm:max-w-[290px] max-w-md max-h-[48vh] sm:max-h-[55vh] overflow-y-auto bg-[#1c1611]/96 border border-[#614e38] rounded px-2.5 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
         data-testid="building-inspector"
       >
         <div className="flex items-start justify-between gap-2">
@@ -309,7 +309,7 @@ export function SelectionPanel() {
   const selectedTerrain = TERRAIN_META[getTerrainAt(map, selectedTile.x, selectedTile.y)];
   return (
     <div
-      className="pointer-events-auto min-w-[200px] max-w-[260px] bg-[#1c1611]/95 border border-[#524331] rounded px-3 py-2 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
+      className="pointer-events-auto w-full sm:w-auto sm:min-w-[200px] sm:max-w-[260px] max-w-md bg-[#1c1611]/95 border border-[#524331] rounded px-2.5 py-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
       data-testid="tile-inspector"
     >
       <div className="flex items-center justify-between gap-2">

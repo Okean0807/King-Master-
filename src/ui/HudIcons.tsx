@@ -182,3 +182,17 @@ export function PauseGlyph({ className = 'w-4 h-4' }: IconProps) {
     </svg>
   );
 }
+
+export function GearGlyph({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="3" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

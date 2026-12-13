@@ -1,44 +1,16 @@
 import type { BuildingTypeId } from '../data/buildingsConfig';
-import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
-import { VILLAGER_NEEDS_RULES } from '../data/villagersConfig';
-import {
-  DAYS_PER_SEASON,
-  DAYS_PER_YEAR,
-  DAY_DURATION_SECONDS_1X,
-  FIXED_DT,
-  SEASON_ORDER,
-  type SeasonId,
-  type SimSpeed,
-} from '../data/worldConfig';
+import { VILLAGER_NEEDS_RULES, type GlobalPriorityId, type VillagerRoleId } from '../data/villagersConfig';
+import { DAYS_PER_SEASON, DAYS_PER_YEAR, DAY_DURATION_SECONDS_1X, FIXED_DT, SEASON_ORDER, type SeasonId, type SimSpeed } from '../data/worldConfig';
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
-import {
-  cancelBuildingConstruction,
-  placeBuildingConstruction,
-  type PlaceBuildingResult,
-} from './buildingSystem';
-import {
-  holdHearthFeast,
-  processDailyProduction,
-  type FeastResult,
-} from './economy';
+import { cancelBuildingConstruction, placeBuildingConstruction, type PlaceBuildingResult } from './buildingSystem';
+import { holdHearthFeast, processDailyProduction, type FeastResult } from './economy';
 import { syncFieldPlots } from './farming';
 import { generateWorldMap, type WorldMap } from './mapGen';
-import {
-  calculateDailyDemand,
-  createInitialSettlement,
-  processDailyEconomy,
-  type DailyDemand,
-  type SettlementState,
-} from './settlement';
-import {
-  executeTradeDeal,
-  syncMerchantsForDay,
-  type TradeDealResult,
-} from './trade';
-import {
-  serveVillagerMeal,
-  stepVillagersAndConstruction,
-} from './villagers';
+import { SAVE_SCHEMA_VERSION, type SavePayload } from './persistence';
+import { calculateDailyDemand, createInitialSettlement, processDailyEconomy, type DailyDemand, type SettlementState } from './settlement';
+import { evaluateGameOutcome } from './survival';
+import { executeTradeDeal, syncMerchantsForDay, type TradeDealResult } from './trade';
+import { serveVillagerMeal, stepVillagersAndConstruction } from './villagers';
 
 export interface CalendarState {
   readonly year: number;
@@ -103,15 +75,9 @@ export class SimulationEngine {
   public toggleSeedReserveLocked(): SettlementState { return this.setSeedReserveLocked(!this.settlement.seedReserveLocked); }
   public getDailyDemand(): DailyDemand { return calculateDailyDemand(this.settlement, this.getCalendar().season); }
 
-  public placeConstruction(
-    typeId: BuildingTypeId,
-    x: number,
-    y: number,
-  ): PlaceBuildingResult {
+  public placeConstruction(typeId: BuildingTypeId, x: number, y: number): PlaceBuildingResult {
     const result = placeBuildingConstruction(this.map, this.settlement, typeId, x, y);
-    if (result.ok) {
-      this.settlement = result.settlement;
-    }
+    if (result.ok) this.settlement = result.settlement;
     return result;
   }
 
@@ -123,51 +89,62 @@ export class SimulationEngine {
   public setVillagerRole(villagerId: string, role: VillagerRoleId): SettlementState {
     this.settlement = {
       ...this.settlement,
-      villagers: this.settlement.villagers.map((v) =>
-        v.id === villagerId ? { ...v, role } : v,
-      ),
+      villagers: this.settlement.villagers.map((v) => (v.id === villagerId ? { ...v, role } : v)),
     };
     return this.settlement;
   }
 
   public setGlobalPriority(priority: GlobalPriorityId): SettlementState {
-    if (this.settlement.globalPriority === priority) {
-      return this.settlement;
-    }
-    this.settlement = {
-      ...this.settlement,
-      globalPriority: priority,
-    };
+    if (this.settlement.globalPriority === priority) return this.settlement;
+    this.settlement = { ...this.settlement, globalPriority: priority };
     return this.settlement;
   }
 
-  public executeTrade(
-    channel: MerchantChannelId,
-    goodId: TradeGoodId,
-    side: 'sell' | 'buy',
-  ): TradeDealResult {
+  public executeTrade(channel: MerchantChannelId, goodId: TradeGoodId, side: 'sell' | 'buy'): TradeDealResult {
     const cal = this.getCalendar();
-    const res = executeTradeDeal(
-      this.settlement,
-      channel,
-      goodId,
-      side,
-      cal.season,
-      cal.totalDaysElapsed + 1,
-    );
-    if (res.ok) {
-      this.settlement = res.settlement;
-    }
+    const res = executeTradeDeal(this.settlement, channel, goodId, side, cal.season, cal.totalDaysElapsed + 1);
+    if (res.ok) this.settlement = res.settlement;
     return res;
   }
 
   public holdFeast(): FeastResult {
     const cal = this.getCalendar();
     const res = holdHearthFeast(this.settlement, cal.totalDaysElapsed + 1);
-    if (res.ok) {
-      this.settlement = res.settlement;
-    }
+    if (res.ok) this.settlement = res.settlement;
     return res;
+  }
+
+  public continueAfterVictory(): SettlementState {
+    if (this.settlement.outcome.status === 'victory') {
+      this.settlement = {
+        ...this.settlement,
+        outcome: { status: 'playing', victoryAcknowledged: true },
+      };
+      if (this.speed === 0) this.setSpeed(1);
+    }
+    return this.settlement;
+  }
+
+  public exportSaveState(savedAtIso = new Date().toISOString()): SavePayload {
+    return {
+      version: SAVE_SCHEMA_VERSION,
+      savedAtIso,
+      mapSeed: this.map.seed,
+      totalTicks: this.totalTicks,
+      lastProcessedDay: this.lastProcessedDay,
+      lastMealSlot: this.lastMealSlot,
+      speed: this.speed,
+      settlement: this.settlement,
+    };
+  }
+
+  public loadSaveState(payload: SavePayload): void {
+    this.accumulator = 0;
+    this.totalTicks = payload.totalTicks;
+    this.lastProcessedDay = payload.lastProcessedDay;
+    this.lastMealSlot = payload.lastMealSlot;
+    this.settlement = payload.settlement;
+    this.setSpeed(payload.speed);
   }
 
   public reset(): void {
@@ -231,6 +208,7 @@ export class SimulationEngine {
       cal.season,
       cal.dayProgress,
       ticksRan * FIXED_DT,
+      cal.totalDaysElapsed + 1,
     );
     this.processPendingMeals();
     this.processCompletedDays();
@@ -290,6 +268,18 @@ export class SimulationEngine {
     const syncedPlots = syncFieldPlots(this.settlement.buildings, this.settlement.fieldPlots);
     if (Object.keys(syncedPlots).length !== Object.keys(this.settlement.fieldPlots).length) {
       this.settlement = { ...this.settlement, fieldPlots: syncedPlots };
+    }
+    const evaluated = evaluateGameOutcome(
+      this.settlement,
+      cal.year,
+      cal.season,
+      cal.totalDaysElapsed,
+    );
+    if (evaluated.outcome !== this.settlement.outcome) {
+      this.settlement = { ...this.settlement, outcome: evaluated.outcome };
+    }
+    if (evaluated.justEnded) {
+      this.setSpeed(0);
     }
   }
 

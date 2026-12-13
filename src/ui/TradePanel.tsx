@@ -48,17 +48,17 @@ export function TradePanel() {
 
   return (
     <section
-      className="pointer-events-auto w-[348px] sm:w-[430px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-132px)] flex flex-col bg-[#1b1510]/97 border border-[#614e38] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
+      className="pointer-events-auto w-full sm:w-[410px] max-w-md max-h-[52vh] sm:max-h-[55vh] flex flex-col bg-[#1b1510]/97 border border-[#614e38] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
       aria-label="Торговля поселения"
       data-testid="trade-panel"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#3f3224] bg-[#221a13]">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#3f3224] bg-[#221a13]">
         <div className="min-w-0">
-          <h2 className="font-display text-sm font-semibold text-[#f3e8d2] leading-tight">
+          <h2 className="font-display text-xs sm:text-sm font-semibold text-[#f3e8d2] leading-tight">
             Торговля и купцы
           </h2>
-          <p className="text-[11px] text-[#baa98a] font-mono-num">
+          <p className="text-[10px] sm:text-[11px] text-[#baa98a] font-mono-num">
             Казна: {Math.round(settlement.resources.pfennigs)} пф. · День {calendar.dayOfYear}/180
           </p>
         </div>
@@ -67,14 +67,14 @@ export function TradePanel() {
           tabIndex={-1}
           aria-label="Закрыть панель торговли"
           onClick={closeMenu}
-          className="min-w-[44px] min-h-[44px] -my-1 -mr-1 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
+          className="min-w-[36px] min-h-[36px] -my-0.5 -mr-0.5 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
         >
           ×
         </button>
       </div>
 
       {/* Two channel status tabs */}
-      <div className="grid grid-cols-2 gap-1.5 px-3 py-2 bg-[#16110d] border-b border-[#382d22]">
+      <div className="grid grid-cols-2 gap-1.5 px-2.5 py-1.5 bg-[#16110d] border-b border-[#382d22]">
         {(['overland', 'river'] as const).map((ch) => {
           const visit = settlement.merchants[ch];
           const isSelected = selectedChannel === ch;
@@ -101,7 +101,7 @@ export function TradePanel() {
                 setNotice(null);
                 e.currentTarget.blur();
               }}
-              className={`min-h-[48px] px-2.5 py-1.5 rounded border text-left transition-colors cursor-pointer ${
+              className={`min-h-[42px] px-2 py-1 rounded border text-left transition-colors cursor-pointer ${
                 isSelected
                   ? 'bg-[#33271a] border-[#c79443] text-[#f5e7c9]'
                   : 'bg-[#221b14] border-[#403427] text-[#cbbba0] hover:bg-[#2b2219]'
@@ -221,7 +221,7 @@ export function TradePanel() {
                     handleDeal(goodId, 'sell');
                     e.currentTarget.blur();
                   }}
-                  className="min-h-[40px] px-2 rounded border border-[#4c6b3d] bg-[#22331c] hover:bg-[#2c4224] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#cde7b8] cursor-pointer whitespace-nowrap"
+                  className="min-h-[34px] px-2 rounded border border-[#4c6b3d] bg-[#22331c] hover:bg-[#2c4224] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#cde7b8] cursor-pointer whitespace-nowrap"
                 >
                   +{prices.sellPfennigs} пф.
                 </button>
@@ -234,7 +234,7 @@ export function TradePanel() {
                     handleDeal(goodId, 'buy');
                     e.currentTarget.blur();
                   }}
-                  className="min-h-[40px] px-2 rounded border border-[#7c5d32] bg-[#362815] hover:bg-[#47341b] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#f3d49b] cursor-pointer whitespace-nowrap"
+                  className="min-h-[34px] px-2 rounded border border-[#7c5d32] bg-[#362815] hover:bg-[#47341b] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#f3d49b] cursor-pointer whitespace-nowrap"
                 >
                   −{prices.buyPfennigs} пф.
                 </button>

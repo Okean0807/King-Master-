@@ -6,6 +6,7 @@ import {
 import { SEASON_PALETTES } from '../data/worldConfig';
 import { getSettlementStats } from '../sim/buildingSystem';
 import { calculateDailyDemand } from '../sim/settlement';
+import { calculateWinterForecast } from '../sim/survival';
 import { useGameStore } from '../store/gameStore';
 
 const CATEGORY_SECTIONS: ReadonlyArray<{
@@ -39,10 +40,11 @@ export function WarehouseModal() {
   const demand = calculateDailyDemand(settlement, calendar.season);
   const stats = getSettlementStats(settlement);
   const seasonLabel = SEASON_PALETTES[calendar.season].label;
+  const forecast = calculateWinterForecast(settlement, calendar.dayOfYear);
 
   return (
     <div
-      className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-[#0d0a07]/75 p-3"
+      className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-[#0d0a07]/75 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Склад и баланс поселения"
@@ -50,15 +52,15 @@ export function WarehouseModal() {
       onClick={closeWarehouse}
     >
       <div
-        className="w-full max-w-2xl max-h-[86vh] flex flex-col bg-[#1b1510] border border-[#5c4a35] rounded-md shadow-[0_14px_40px_rgba(0,0,0,0.7)] overflow-hidden"
+        className="w-full max-w-2xl max-h-[84vh] flex flex-col bg-[#1b1510] border border-[#5c4a35] rounded-md shadow-[0_14px_40px_rgba(0,0,0,0.7)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#3f3224] bg-[#221a13]">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5 border-b border-[#3f3224] bg-[#221a13]">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#f3e8d2]">
+            <h2 className="font-display text-sm sm:text-base font-semibold text-[#f3e8d2]">
               Склад и баланс поселения
             </h2>
-            <p className="text-[11px] text-[#baa98a]">
+            <p className="text-[10px] sm:text-[11px] text-[#baa98a]">
               Жильё: {settlement.population}/{stats.housingCapacity} мест · Реальные меры (кг / шт. / пф.)
             </p>
           </div>
@@ -119,8 +121,46 @@ export function WarehouseModal() {
           </div>
         </div>
 
+        {/* Winter survival forecast banner */}
+        <div
+          className="mx-3 sm:mx-4 mt-2.5 px-3 py-2 rounded border border-[#4f3f2d] bg-[#221a13] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs"
+          data-testid="winter-forecast-banner"
+        >
+          <div className="min-w-0">
+            <div className="font-semibold text-[#e6be76]">
+              Прогноз до конца зимы ({forecast.isWinterNow
+                ? `осталось ${forecast.winterDaysLeft} дн. морозов`
+                : `зима через ${forecast.daysUntilWinterStart} дн., всего ${forecast.daysUntilWinterEnd} дн.`})
+            </div>
+            <div className="text-[11px] text-[#d8c7a7] mt-0.5">
+              До конца зимы нужно <span className="font-mono-num font-semibold text-[#f3e8d2]">~{forecast.firewoodNeededKg} кг</span> дров и{' '}
+              <span className="font-mono-num font-semibold text-[#f3e8d2]">~{forecast.foodNeededKg} кг</span> еды.
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num shrink-0">
+            <span
+              className={`px-2 py-0.5 rounded border ${
+                forecast.firewoodDeficitKg === 0
+                  ? 'bg-[#1f2e18] border-[#4c6b3d] text-[#a8d88e]'
+                  : 'bg-[#331e18] border-[#784336] text-[#f0b4a6]'
+              }`}
+            >
+              Дрова: {forecast.firewoodDeficitKg === 0 ? 'хватает' : `−${forecast.firewoodDeficitKg} кг`}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded border ${
+                forecast.foodDeficitKg === 0
+                  ? 'bg-[#1f2e18] border-[#4c6b3d] text-[#a8d88e]'
+                  : 'bg-[#331e18] border-[#784336] text-[#f0b4a6]'
+              }`}
+            >
+              Еда: {forecast.foodDeficitKg === 0 ? 'хватает' : `−${forecast.foodDeficitKg} кг`}
+            </span>
+          </div>
+        </div>
+
         {/* All 17 resources list + Event log */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-3">
           {settlement.eventLog.length > 0 && (
             <section data-testid="warehouse-event-log">
               <h3 className="text-[11px] uppercase tracking-wider text-[#b69c72] font-semibold mb-1.5">

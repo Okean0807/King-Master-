@@ -60,14 +60,14 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
 
   return (
     <div
-      className="pointer-events-auto w-[290px] sm:w-[322px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-74px)] overflow-y-auto bg-[#1b1510]/97 border border-[#6b563c] rounded px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.62)]"
+      className="pointer-events-auto w-full sm:w-[300px] max-w-md max-h-[48vh] sm:max-h-[55vh] overflow-y-auto bg-[#1b1510]/97 border border-[#6b563c] rounded px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.62)]"
       data-testid="villager-inspector"
     >
       {/* Header: Large Battle Brothers portrait + identity */}
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2">
         <VillagerPortrait
           villager={villager}
-          size={62}
+          size={56}
           className="rounded border border-[#5e4b36] shrink-0"
         />
         <div className="min-w-0 flex-1">

@@ -2,6 +2,13 @@ import type { HudAlertKind } from '../sim/alerts';
 import { useGameStore } from '../store/gameStore';
 
 function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
+  if (kind === 'death') {
+    return (
+      <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
+        <path d="M8 2.5V13.5M4.5 6H11.5" stroke="#f29b94" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (kind === 'merchant') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
@@ -71,7 +78,7 @@ export function AlertsColumn() {
 
   return (
     <aside
-      className="flex flex-col gap-1.5 max-w-[245px]"
+      className="flex flex-col gap-1 sm:gap-1.5 max-w-[210px] sm:max-w-[245px]"
       aria-label="Слот оповещений"
       data-testid="alerts-slot"
     >
@@ -92,7 +99,7 @@ export function AlertsColumn() {
             onClick={(e) => {
               if (alert.kind === 'merchant') {
                 openTradePanel();
-              } else if (alert.kind === 'firewood_winter') {
+              } else if (alert.kind === 'firewood_winter' || alert.kind === 'death') {
                 toggleWarehouse();
               } else if (alert.kind === 'frost_harvest' && alert.buildingId) {
                 focusBuilding(alert.buildingId);
@@ -101,7 +108,7 @@ export function AlertsColumn() {
               }
               e.currentTarget.blur();
             }}
-            className={`pointer-events-auto min-h-[40px] flex items-center gap-2 px-2.5 py-1.5 rounded border text-left text-xs font-semibold shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-colors cursor-pointer ${styleClass}`}
+            className={`pointer-events-auto min-h-[34px] sm:min-h-[38px] flex items-center gap-1.5 sm:gap-2 px-2 py-1 rounded border text-left text-[11px] sm:text-xs font-semibold shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-colors cursor-pointer ${styleClass}`}
           >
             <AlertGlyph kind={alert.kind} />
             <span className="truncate">{alert.message}</span>

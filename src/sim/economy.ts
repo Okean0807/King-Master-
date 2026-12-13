@@ -286,5 +286,12 @@ export function processDailyProduction(
     huntingCatchCount: nextCatchCount,
     dailyFlows,
     eventLog: appendEventLogs(state.eventLog, logs),
+    stats: {
+      ...state.stats,
+      totalGrainHarvestedKg: round2(
+        state.stats.totalGrainHarvestedKg + farmRes.harvestedGrainKg,
+      ),
+      totalCarcassesHunted: nextCatchCount,
+    },
   };
 }

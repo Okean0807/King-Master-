@@ -20,16 +20,16 @@ export function BuildMenuPanel() {
 
   return (
     <section
-      className="pointer-events-auto w-[min(92vw,440px)] max-h-[56vh] flex flex-col bg-[#1b1510]/96 border border-[#5c4a35] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
+      className="pointer-events-auto w-full sm:w-[400px] max-w-md max-h-[52vh] sm:max-h-[55vh] flex flex-col bg-[#1b1510]/96 border border-[#5c4a35] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
       aria-label="Строительство Тира 1"
       data-testid="build-menu-panel"
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#3f3224] bg-[#221a13]">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#3f3224] bg-[#221a13]">
         <div>
-          <h2 className="font-display text-sm font-semibold text-[#f3e8d2] leading-tight">
+          <h2 className="font-display text-xs sm:text-sm font-semibold text-[#f3e8d2] leading-tight">
             Строительство · Тир 1
           </h2>
-          <p className="text-[11px] text-[#baa98a]">
+          <p className="text-[10px] sm:text-[11px] text-[#baa98a]">
             Выберите постройку и тапните по карте
           </p>
         </div>
@@ -38,7 +38,7 @@ export function BuildMenuPanel() {
           tabIndex={-1}
           aria-label="Закрыть меню стройки"
           onClick={closeMenu}
-          className="min-w-[44px] min-h-[44px] -my-1 -mr-1 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
+          className="min-w-[36px] min-h-[36px] -my-0.5 -mr-0.5 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
         >
           ×
         </button>

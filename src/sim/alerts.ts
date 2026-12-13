@@ -11,7 +11,8 @@ export type HudAlertKind =
   | 'homeless'
   | 'merchant'
   | 'firewood_winter'
-  | 'frost_harvest';
+  | 'frost_harvest'
+  | 'death';
 
 export interface HudAlertItem {
   readonly id: string;
@@ -28,6 +29,17 @@ export function buildAllSettlementAlerts(
   dayOfYear: number,
 ): readonly HudAlertItem[] {
   const alerts: HudAlertItem[] = [];
+
+  // 0. Recent villager death alert (latest fatal event)
+  const latestDeath = settlement.eventLog.find((e) => e.id.startsWith('death-'));
+  if (latestDeath && dayOfYear - ((latestDeath.day - 1) % 180 + 1) <= 3 && dayOfYear - ((latestDeath.day - 1) % 180 + 1) >= 0) {
+    alerts.push({
+      id: `alert-${latestDeath.id}`,
+      kind: 'death',
+      severity: 'danger',
+      message: latestDeath.text,
+    });
+  }
 
   // 1. Active merchant arrivals (highest convenience priority)
   if (settlement.merchants.river) {

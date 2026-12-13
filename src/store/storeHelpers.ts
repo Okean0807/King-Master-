@@ -26,7 +26,10 @@ export interface GameStoreState {
   readonly zoom: number;
   readonly activeMenu: HudMenuId | null;
   readonly warehouseOpen: boolean;
+  readonly settingsOpen: boolean;
   readonly genieOpen: boolean;
+  readonly lastSavedAt: number | null;
+  readonly restoredFromSave: boolean;
   readonly selectedTile: TileCoord | null;
   readonly selectedBuildingId: string | null;
   readonly selectedVillagerId: string | null;
@@ -49,7 +52,12 @@ export interface GameStoreState {
   closeMenu: () => void;
   toggleWarehouse: () => void;
   closeWarehouse: () => void;
+  toggleSettings: () => void;
+  closeSettings: () => void;
   setGenieOpen: (open: boolean) => void;
+  saveNow: () => boolean;
+  startNewGame: () => void;
+  continueAfterVictory: () => void;
   selectTile: (tile: TileCoord | null) => void;
   selectBuilding: (buildingId: string | null) => void;
   selectVillager: (villagerId: string | null) => void;

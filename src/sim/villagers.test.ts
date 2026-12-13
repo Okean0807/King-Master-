@@ -132,3 +132,49 @@ test('Twice-daily meals consume food and restore hunger; alerts trigger below 25
   assert.ok(alerts.some((a) => a.kind === 'cold' && a.villagerId === sample[1].id));
   assert.ok(alerts.some((a) => a.kind === 'homeless' && a.villagerId === sample[2].id));
 });
+
+test('Villagers work uninterrupted across daytime (~65-70% energy drain) and obey strict sleep hysteresis (<20% or night -> >=88%)', () => {
+  const map = generateWorldMap(842);
+  const engine = new SimulationEngine(1, map);
+
+  // At morning (dayProgress=0.05), rested villagers must NOT go to sleep and walk at ~3.0 tiles/sec
+  const startPos = { x: engine.getSettlement().villagers[0].x, y: engine.getSettlement().villagers[0].y };
+  engine.advanceDays(0.5); // 30s at 1x -> midday
+  const midday = engine.getSettlement();
+  for (const v of midday.villagers) {
+    assert.notEqual(v.activity, 'sleeping', `${v.name} should stay awake and work at midday`);
+    assert.ok(v.needs.energy > 35 && v.needs.energy < 60, `Midday energy expected ~45-50%, got ${v.needs.energy}`);
+  }
+  const movedDist = Math.hypot(midday.villagers[0].x - startPos.x, midday.villagers[0].y - startPos.y);
+  assert.ok(movedDist > 2, 'Villager should have walked toward work destination');
+
+  // Hysteresis check: force energy=18% during daytime -> must enter sleep; stay sleeping at 60%; wake at >=88%
+  const baseV = midday.villagers[0];
+  const tiredState = {
+    ...midday,
+    villagers: [{ ...baseV, needs: { ...baseV.needs, energy: 18 }, activity: 'working' as const }],
+  };
+  const entersSleep = stepVillagersAndConstruction(map, tiredState, 'spring', 0.4, 0.5);
+  assert.equal(entersSleep.villagers[0].activity, 'sleeping', 'Energy < 20% must trigger sleep');
+
+  const midSleepState = {
+    ...midday,
+    villagers: [{ ...baseV, needs: { ...baseV.needs, energy: 60 }, activity: 'sleeping' as const }],
+  };
+  const staysSleeping = stepVillagersAndConstruction(map, midSleepState, 'spring', 0.4, 0.5);
+  assert.equal(staysSleeping.villagers[0].activity, 'sleeping', 'Sleeping villager at 60% must stay asleep until >=88%');
+
+  const restedState = {
+    ...midday,
+    villagers: [{ ...baseV, needs: { ...baseV.needs, energy: 90 }, activity: 'sleeping' as const }],
+  };
+  const wakesUp = stepVillagersAndConstruction(map, restedState, 'spring', 0.4, 0.5);
+  assert.notEqual(wakesUp.villagers[0].activity, 'sleeping', 'Daytime sleeping villager at >=88% must wake up to work');
+
+  // Nighttime (>=0.75) puts villagers to sleep and restores them by next morning (day 2 start)
+  engine.advanceDays(0.5); // finishes day 1 night -> dawn of day 2
+  const morningDay2 = engine.getSettlement();
+  for (const v of morningDay2.villagers) {
+    assert.ok(v.needs.energy >= 80, `${v.name} should recover energy overnight, got ${v.needs.energy}`);
+  }
+});

@@ -1,40 +1,17 @@
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
 import { STARTING_VILLAGER_ROSTER } from '../data/startingVillagers';
 import {
-  APPEARANCE_PALETTES,
-  TRAITS_CONFIG,
-  VILLAGER_NEEDS_RULES,
-  type HeadgearId,
-  type SkillId,
-  type SocialEstateId,
-  type TraitId,
-  type VillagerGender,
-  type VillagerRoleId,
+  APPEARANCE_PALETTES, TRAITS_CONFIG, VILLAGER_NEEDS_RULES,
+  type HeadgearId, type SkillId, type SocialEstateId, type TraitId, type VillagerGender, type VillagerRoleId,
 } from '../data/villagersConfig';
 import { DAY_DURATION_SECONDS_1X, type SeasonId } from '../data/worldConfig';
 import type { WorldMap } from './mapGen';
 import type { BuildingInstance, SettlementState } from './settlement';
-import {
-  buildingWorkSpot,
-  chooseWorkDestination,
-  isNearBuilding,
-  steerTowardPoint,
-} from './villagerMovement';
-import {
-  buildVillagerAlerts,
-  computeWorkSpeedMultiplier,
-  getFoodMultiplier,
-  reassignHomesAndSyncOccupants,
-  serveVillagerMeal,
-} from './villagerNeeds';
+import { buildingWorkSpot, chooseWorkDestination, isNearBuilding, steerTowardPoint } from './villagerMovement';
+import { buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal } from './villagerNeeds';
+import { applyMortalityAndReassign, updateVillagerHealth } from './survival';
 
-export {
-  buildVillagerAlerts,
-  computeWorkSpeedMultiplier,
-  getFoodMultiplier,
-  reassignHomesAndSyncOccupants,
-  serveVillagerMeal,
-};
+export { buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal };
 
 export interface VillagerAppearance {
   readonly skinTone: string;
@@ -82,6 +59,7 @@ export interface Villager {
   readonly activityLabel: string;
   readonly targetBuildingId: string | null;
   readonly isIndoors: boolean;
+  readonly health: number;
 }
 
 export interface VillagerAlert {
@@ -125,7 +103,7 @@ export function createStartingVillagers(
       needs: {
         hunger: 82 - (idx % 4) * 3,
         warmth: tpl.hasWarmClothes ? 88 : 78,
-        energy: 86 - (idx % 3) * 4,
+        energy: 94 - (idx % 3) * 2,
         mood: tpl.traits.includes('grumpy') ? 68 : 78,
       },
       appearance: {
@@ -149,6 +127,7 @@ export function createStartingVillagers(
       activityLabel: 'Начинает день',
       targetBuildingId: null,
       isIndoors: false,
+      health: 100,
     };
   });
 }
@@ -159,6 +138,7 @@ export function stepVillagersAndConstruction(
   season: SeasonId,
   dayProgress: number,
   dtSimSeconds: number,
+  dayNumber = 1,
 ): SettlementState {
   if (dtSimSeconds <= 0) return settlement;
   const deltaDays = dtSimSeconds / DAY_DURATION_SECONDS_1X;
@@ -172,13 +152,15 @@ export function stepVillagersAndConstruction(
   }
 
   const buildContributionBySite = new Map<string, number>();
-
-  const nextVillagers = settlement.villagers.map((v, idx) => {
+  const deaths: Array<{ readonly villager: Villager; readonly cause: 'starvation' | 'freezing' }> = [];
+  const nextVillagers: Villager[] = [];
+  for (let idx = 0; idx < settlement.villagers.length; idx += 1) {
+    const v = settlement.villagers[idx];
     const home = v.homeId ? houseMap.get(v.homeId) ?? null : null;
     const mustSleep =
-      (isNight && v.needs.energy < 88) ||
-      v.needs.energy < 22 ||
-      (v.activity === 'sleeping' && v.needs.energy < 78);
+      v.activity === 'sleeping'
+        ? v.needs.energy < VILLAGER_NEEDS_RULES.sleepWakeEnergy || isNight
+        : isNight || v.needs.energy < VILLAGER_NEEDS_RULES.sleepTriggerEnergy;
     const mustWarm =
       !mustSleep &&
       hasFirewood &&
@@ -281,7 +263,8 @@ export function stepVillagersAndConstruction(
     );
     const mood = clamp100(v.needs.mood + (targetMood - v.needs.mood) * Math.min(1, deltaDays * 3.5));
 
-    return {
+    const healthCheck = updateVillagerHealth(v, hunger, warmth, deltaDays);
+    const updatedVillager: Villager = {
       ...v,
       x: moved.x,
       y: moved.y,
@@ -293,12 +276,18 @@ export function stepVillagersAndConstruction(
       activityLabel,
       targetBuildingId,
       isIndoors,
+      health: healthCheck.health,
       needs: { hunger, warmth, energy, mood },
     };
-  });
+    if (healthCheck.fatalCause) {
+      deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
+    } else {
+      nextVillagers.push(updatedVillager);
+    }
+  }
 
   // Advance construction sites strictly from on-site workers
-  let completedAny = false;
+  let completedCount = 0;
   const nextBuildings =
     buildContributionBySite.size === 0
       ? settlement.buildings
@@ -309,22 +298,32 @@ export function stepVillagersAndConstruction(
           const cfg = BUILDINGS_CONFIG[b.typeId];
           const nextProgress = Math.min(1, b.progress + workDays / Math.max(0.1, cfg.laborDays));
           if (nextProgress >= 0.9999) {
-            completedAny = true;
+            completedCount += 1;
             return { ...b, status: 'completed' as const, progress: 1 };
           }
           return { ...b, progress: nextProgress };
         });
 
-  if (completedAny) {
-    const synced = reassignHomesAndSyncOccupants(nextVillagers, nextBuildings);
-    return { ...settlement, villagers: synced.villagers, buildings: synced.buildings };
-  }
-
-  return {
+  let nextSettlement: SettlementState = {
     ...settlement,
     villagers: nextVillagers,
     buildings: nextBuildings,
+    stats:
+      completedCount > 0
+        ? {
+            ...settlement.stats,
+            buildingsBuiltCount: settlement.stats.buildingsBuiltCount + completedCount,
+          }
+        : settlement.stats,
   };
+  if (completedCount > 0) {
+    const synced = reassignHomesAndSyncOccupants(nextSettlement.villagers, nextSettlement.buildings);
+    nextSettlement = { ...nextSettlement, villagers: synced.villagers, buildings: synced.buildings };
+  }
+  if (deaths.length > 0) {
+    nextSettlement = applyMortalityAndReassign(nextSettlement, nextSettlement.villagers, deaths, dayNumber);
+  }
+  return nextSettlement;
 }
 
 export function countBuildersAtSite(

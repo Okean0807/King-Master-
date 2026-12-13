@@ -37,7 +37,7 @@ export function PlacementConfirmBar() {
 
   return (
     <div
-      className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[94vw] bg-[#1b1510]/96 border border-[#6e5940] rounded-md px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] flex flex-wrap items-center justify-center gap-2.5"
+      className="fixed bottom-[62px] sm:bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[calc(100vw-16px)] sm:w-auto max-w-md bg-[#1b1510]/96 border border-[#6e5940] rounded-md px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] flex flex-wrap items-center justify-center gap-2"
       data-testid="placement-confirm-bar"
     >
       <div className="min-w-[160px]">

@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v0.1.5');
+  assert.equal(APP_VERSION, 'v0.1.6');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -47,14 +47,15 @@ test('generateWorldMap is deterministic and produces 96x96 Saxony geography', ()
   assert.ok(counts.road >= MAP_HEIGHT * 2);
 });
 
-test('SimulationEngine advances 1 day in 18s at 1x and respects speed multipliers', () => {
+test('SimulationEngine advances 1 day in 60s at 1x and scales proportionally at 2x/3x/5x', () => {
   const map = generateWorldMap(842);
   const engine = new SimulationEngine(1, map);
   assert.equal(engine.getCalendar().year, 1);
   assert.equal(engine.getCalendar().season, 'spring');
   assert.equal(engine.getCalendar().dayInSeason, 1);
 
-  for (let i = 0; i < 360; i += 1) {
+  // 1200 steps * 0.05s = 60s = 1 full day at 1x
+  for (let i = 0; i < 1200; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
@@ -64,16 +65,31 @@ test('SimulationEngine advances 1 day in 18s at 1x and respects speed multiplier
   engine.step(0.05);
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 
-  engine.setSpeed(5);
-  for (let i = 0; i < 360; i += 1) {
+  // 2x speed: 30s = 600 * 0.05s advances 1 day
+  engine.setSpeed(2);
+  for (let i = 0; i < 600; i += 1) {
     engine.step(0.05);
   }
-  assert.equal(engine.getCalendar().totalDaysElapsed, 6);
+  assert.equal(engine.getCalendar().totalDaysElapsed, 2);
+
+  // 3x speed: 20s = 400 * 0.05s advances 1 day
+  engine.setSpeed(3);
+  for (let i = 0; i < 400; i += 1) {
+    engine.step(0.05);
+  }
+  assert.equal(engine.getCalendar().totalDaysElapsed, 3);
+
+  // 5x speed: 60s = 1200 * 0.05s advances 5 days
+  engine.setSpeed(5);
+  for (let i = 0; i < 1200; i += 1) {
+    engine.step(0.05);
+  }
+  assert.equal(engine.getCalendar().totalDaysElapsed, 8);
 });
 
 test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over Year 2', () => {
   const engine = new SimulationEngine(1, generateWorldMap(842));
-  assert.equal(DAY_DURATION_SECONDS_1X, 18);
+  assert.equal(DAY_DURATION_SECONDS_1X, 60);
   assert.equal(DAYS_PER_SEASON, 45);
   assert.equal(DAYS_PER_YEAR, 180);
 

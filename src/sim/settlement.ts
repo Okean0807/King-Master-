@@ -10,6 +10,12 @@ import { getTerrainAt, type WorldMap } from './mapGen';
 import { getSettlementStats } from './buildingSystem';
 import type { FieldPlotState } from './farming';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
+import {
+  INITIAL_OUTCOME,
+  INITIAL_YEAR_STATS,
+  type GameOutcomeState,
+  type SettlementYearStats,
+} from './survival';
 import { createStartingVillagers, type Villager } from './villagers';
 
 export type BuildingStatus = 'completed' | 'under_construction';
@@ -75,6 +81,8 @@ export interface SettlementState {
   readonly dailyFlows: DailyResourceFlows;
   readonly eventLog: readonly SettlementEventLogEntry[];
   readonly merchants: TradeChannelsState;
+  readonly stats: SettlementYearStats;
+  readonly outcome: GameOutcomeState;
 }
 
 function round2(value: number): number {
@@ -235,6 +243,8 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
     },
     eventLog: [],
     merchants: createInitialTradeChannels(),
+    stats: INITIAL_YEAR_STATS,
+    outcome: INITIAL_OUTCOME,
   };
 }
 
