@@ -1,41 +1,57 @@
+import { getNonGrainFoodKg } from '../data/resourcesConfig';
 import {
+  APP_VERSION,
   CAMERA_CONFIG,
   DAYS_PER_SEASON,
   HUD_MENU_STUBS,
-  HUD_RESOURCE_PLACEHOLDERS,
   SEASON_PALETTES,
   SPEED_OPTIONS,
-  TERRAIN_META,
+  type ResourcePlaceholderItem,
   type SimSpeed,
 } from '../data/worldConfig';
-import { getTerrainAt } from '../sim/mapGen';
 import { useGameStore } from '../store/gameStore';
+import { AlertsColumn } from './AlertsColumn';
+import { BuildMenuPanel } from './BuildMenuPanel';
 import { MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
+import { PlacementConfirmBar } from './PlacementConfirmBar';
+import { SelectionPanel } from './SelectionPanel';
+import { TradePanel } from './TradePanel';
+import { VillagersPanel } from './VillagersPanel';
+import { WarehouseModal } from './WarehouseModal';
 
 export function Hud() {
   const calendar = useGameStore((s) => s.calendar);
+  const settlement = useGameStore((s) => s.settlement);
   const speed = useGameStore((s) => s.speed);
   const zoom = useGameStore((s) => s.zoom);
   const map = useGameStore((s) => s.map);
-  const alerts = useGameStore((s) => s.alerts);
   const activeMenu = useGameStore((s) => s.activeMenu);
-  const selectedTile = useGameStore((s) => s.selectedTile);
+  const warehouseOpen = useGameStore((s) => s.warehouseOpen);
 
   const setSpeed = useGameStore((s) => s.setSpeed);
   const requestZoomStep = useGameStore((s) => s.requestZoomStep);
   const requestCenterOn = useGameStore((s) => s.requestCenterOn);
   const toggleMenu = useGameStore((s) => s.toggleMenu);
   const closeMenu = useGameStore((s) => s.closeMenu);
+  const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const setGenieOpen = useGameStore((s) => s.setGenieOpen);
-  const selectTile = useGameStore((s) => s.selectTile);
 
   const seasonPalette = SEASON_PALETTES[calendar.season];
   const activeStub = activeMenu
     ? HUD_MENU_STUBS.find((item) => item.id === activeMenu) ?? null
     : null;
-  const selectedTerrain = selectedTile
-    ? TERRAIN_META[getTerrainAt(map, selectedTile.x, selectedTile.y)]
-    : null;
+
+  const r = settlement.resources;
+  const topResources: readonly ResourcePlaceholderItem[] = [
+    { id: 'grain', label: 'Зерно', amount: Math.round(r.grain), unit: 'кг' },
+    { id: 'food', label: 'Еда', amount: Math.round(getNonGrainFoodKg(r)), unit: 'кг' },
+    { id: 'firewood', label: 'Дрова', amount: Math.round(r.firewood), unit: 'кг' },
+    { id: 'logs', label: 'Брёвна', amount: Math.round(r.logs), unit: 'шт.' },
+    { id: 'hides', label: 'Шкуры', amount: Math.round(r.hides), unit: 'шт.' },
+    { id: 'salt', label: 'Соль', amount: Math.round(r.salt), unit: 'кг' },
+    { id: 'iron', label: 'Железо', amount: Math.round(r.iron), unit: 'кг' },
+    { id: 'treasury', label: 'Казна', amount: Math.round(r.pfennigs), unit: 'пф.' },
+  ];
 
   const handleSpeedClick = (nextSpeed: SimSpeed, target: HTMLButtonElement) => {
     setSpeed(nextSpeed);
@@ -47,32 +63,43 @@ export function Hud() {
       className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between"
       data-testid="game-hud"
     >
-      {/* Top thin horizontal bar: resources left, calendar & speed controls right */}
+      {/* Top thin horizontal bar: live resources left (clickable -> Warehouse), calendar & speed right */}
       <header className="pointer-events-auto w-full bg-[#1b1510]/95 border-b border-[#4c3e2d] shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
         <div className="flex items-center justify-between gap-2 px-2 min-h-[48px]">
-          {/* Left: resource placeholders in real units (kg / pcs / pf.) */}
-          <div
-            className="flex items-center gap-3 overflow-x-auto hud-scroll-hide py-1 pr-2 min-w-0"
-            aria-label="Запасы поселения"
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Открыть склад и баланс поселения"
+            aria-expanded={warehouseOpen}
             data-testid="resource-strip"
+            onClick={(e) => {
+              toggleWarehouse();
+              e.currentTarget.blur();
+            }}
+            className={`flex items-center gap-3 overflow-x-auto hud-scroll-hide min-h-[44px] px-1.5 rounded transition-colors min-w-0 cursor-pointer ${
+              warehouseOpen ? 'bg-[#31261b]' : 'hover:bg-[#271f17]'
+            }`}
           >
-            {HUD_RESOURCE_PLACEHOLDERS.map((res) => (
+            {topResources.map((res) => (
               <div
                 key={res.id}
                 className="flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title={`${res.label}: ${res.amount} ${res.unit}`}
+                title={`${res.label}: ${res.amount} ${res.unit} (нажмите для открытия склада)`}
               >
                 <ResourceIcon id={res.id} className="w-4 h-4 shrink-0" />
                 <span className="text-[11px] text-[#baa98a] hidden xl:inline">
                   {res.label}
                 </span>
-                <span className="font-mono-num text-xs font-semibold text-[#f3e8d2]">
+                <span
+                  className="font-mono-num text-xs font-semibold text-[#f3e8d2]"
+                  data-testid={`hud-res-${res.id}`}
+                >
                   {res.amount}
                 </span>
                 <span className="text-[11px] text-[#9b8a6c]">{res.unit}</span>
               </div>
             ))}
-          </div>
+          </button>
 
           {/* Right: season, day/year, and 0x/1x/2x/3x/5x controls */}
           <div className="flex items-center gap-2 shrink-0 border-l border-[#3e3224] pl-2">
@@ -134,64 +161,33 @@ export function Hud() {
         </div>
       </header>
 
-      {/* Middle area: Left edge alert slot + Bottom row */}
+      {/* Middle area: Left edge alert slot + Top-right version badge + Bottom row */}
       <div className="flex-1 flex flex-col justify-between p-2.5 min-h-0">
-        {/* Left edge: dedicated slot for future alerts */}
-        <aside
-          className="w-56 flex flex-col gap-1.5"
-          aria-label="Слот оповещений"
-          data-testid="alerts-slot"
-        >
-          {alerts.map((alert) => (
-            <div
-              key={alert.id}
-              className="pointer-events-auto bg-[#1e1712]/95 border border-[#564532] px-3 py-2 rounded text-xs text-[#efe4cd]"
-            >
-              {alert.message}
-            </div>
-          ))}
-        </aside>
+        <div className="flex items-start justify-between gap-2">
+          <AlertsColumn />
 
-        {/* Bottom zone: Left tile inspector + Right menu drawer & controls */}
+          <span
+            className="font-mono-num text-[11px] font-semibold tracking-wide text-[#cbbba0]/90 bg-[#1b1510]/85 border border-[#453829] rounded px-2 py-0.5 select-none"
+            data-testid="app-version-badge"
+          >
+            {APP_VERSION}
+          </span>
+        </div>
+
+        {/* Bottom zone: Left villager/building/tile inspector + Right menu drawer & controls */}
         <div className="flex items-end justify-between gap-3">
-          {/* Selected tile plaque (only visible when player clicks a tile) */}
           <div className="shrink-0">
-            {selectedTile && selectedTerrain && (
-              <div
-                className="pointer-events-auto min-w-[200px] max-w-[260px] bg-[#1c1611]/95 border border-[#524331] rounded px-3 py-2 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
-                data-testid="tile-inspector"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#f3e8d2]">
-                    <span>{selectedTerrain.label}</span>
-                    <span className="font-mono-num text-[#a89677]">
-                      ({selectedTile.x}, {selectedTile.y})
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Закрыть инспектор тайла"
-                    onClick={() => selectTile(null)}
-                    className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center text-[#baa98a] hover:text-[#f3e8d2] cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </div>
-                <p className="text-[11px] text-[#c5b596] leading-snug mt-0.5">
-                  {selectedTerrain.description}
-                </p>
-                <div className="flex items-center gap-2 text-[11px] text-[#9b8a6c] mt-1">
-                  <span>{selectedTerrain.buildable ? 'Пригодно для стройки' : 'Стройка запрещена'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedTerrain.passable ? 'Проходимо' : 'Непроходимо'}</span>
-                </div>
-              </div>
-            )}
+            <SelectionPanel />
           </div>
 
-          {/* Bottom-right: optional stub panel + zoom controls + 4 large menu buttons */}
           <div className="flex flex-col items-end gap-2 shrink-0">
-            {activeStub && (
+            {activeMenu === 'build' && <BuildMenuPanel />}
+            {activeMenu === 'villagers' && <VillagersPanel />}
+            {activeMenu === 'trade' && <TradePanel />}
+            {activeStub &&
+              activeStub.id !== 'build' &&
+              activeStub.id !== 'villagers' &&
+              activeStub.id !== 'trade' && (
               <section
                 className="pointer-events-auto w-72 sm:w-80 bg-[#1c1611]/96 border border-[#5a4935] rounded p-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
                 aria-label={`Раздел ${activeStub.label}`}
@@ -208,6 +204,7 @@ export function Hud() {
                   </div>
                   <button
                     type="button"
+                    tabIndex={-1}
                     aria-label="Закрыть меню"
                     onClick={closeMenu}
                     className="min-w-[44px] min-h-[44px] -mt-1 -mr-1 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
@@ -264,7 +261,6 @@ export function Hud() {
             )}
 
             <div className="pointer-events-auto flex items-end gap-2">
-              {/* Zoom +/- controls */}
               <div
                 className="flex items-center gap-1 bg-[#1b1510]/95 border border-[#4c3e2d] rounded p-1 shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                 role="group"
@@ -304,7 +300,6 @@ export function Hud() {
                 </button>
               </div>
 
-              {/* 4 main bottom-right menu buttons (>= 44x44px) */}
               <nav
                 className="flex items-center gap-1 bg-[#1b1510]/95 border border-[#4c3e2d] rounded p-1 shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                 aria-label="Основные разделы"
@@ -339,6 +334,9 @@ export function Hud() {
           </div>
         </div>
       </div>
+
+      <PlacementConfirmBar />
+      <WarehouseModal />
     </div>
   );
 }

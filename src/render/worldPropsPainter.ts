@@ -47,12 +47,9 @@ export function drawRiverRipples(
   ctx.restore();
 }
 
-export function drawLandmarksAndSelection(
+export function drawGroundLandmarks(
   ctx: CanvasRenderingContext2D,
   map: WorldMap,
-  selectedTile: TileCoord | null,
-  hoveredTile: TileCoord | null,
-  zoom: number,
 ): void {
   const cx = (map.landmarks.clearingCenter.x + 0.5) * TILE_SIZE;
   const cy = (map.landmarks.clearingCenter.y + 0.5) * TILE_SIZE;
@@ -75,7 +72,14 @@ export function drawLandmarksAndSelection(
   ctx.fillRect(portX - 8, portY + 6, 4, 4);
   ctx.fillRect(portX + 4, portY - 10, 4, 4);
   ctx.fillRect(portX + 4, portY + 6, 4, 4);
+}
 
+export function drawTileSelection(
+  ctx: CanvasRenderingContext2D,
+  selectedTile: TileCoord | null,
+  hoveredTile: TileCoord | null,
+  zoom: number,
+): void {
   if (hoveredTile) {
     ctx.strokeStyle = 'rgba(239, 228, 205, 0.45)';
     ctx.lineWidth = Math.max(1, 1.5 / zoom);
@@ -97,4 +101,31 @@ export function drawLandmarksAndSelection(
       TILE_SIZE - 2,
     );
   }
+}
+
+export function drawTacticalGrid(
+  ctx: CanvasRenderingContext2D,
+  minTx: number,
+  maxTx: number,
+  minTy: number,
+  maxTy: number,
+  zoom: number,
+  forceVisible: boolean,
+): void {
+  if (!forceVisible && zoom < 1.85) return;
+  const alpha = forceVisible ? 0.14 : Math.min(0.14, (zoom - 1.85) * 0.07 + 0.04);
+  ctx.strokeStyle = `rgba(24, 20, 14, ${alpha.toFixed(3)})`;
+  ctx.lineWidth = 1 / zoom;
+  ctx.beginPath();
+  for (let tx = minTx; tx <= maxTx + 1; tx += 1) {
+    const x = tx * TILE_SIZE;
+    ctx.moveTo(x, minTy * TILE_SIZE);
+    ctx.lineTo(x, (maxTy + 1) * TILE_SIZE);
+  }
+  for (let ty = minTy; ty <= maxTy + 1; ty += 1) {
+    const y = ty * TILE_SIZE;
+    ctx.moveTo(minTx * TILE_SIZE, y);
+    ctx.lineTo((maxTx + 1) * TILE_SIZE, y);
+  }
+  ctx.stroke();
 }

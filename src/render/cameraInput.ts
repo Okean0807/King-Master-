@@ -1,6 +1,8 @@
 import { CAMERA_CONFIG } from '../data/worldConfig';
 import type { TileCoord } from '../sim/mapGen';
+import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { pickVillagerAtWorld } from './VillagerRenderer';
 
 interface TouchPoint {
   x: number;
@@ -9,9 +11,11 @@ interface TouchPoint {
 
 export interface CameraInputTarget {
   getZoom(): number;
+  getRoofAlphas(): ReadonlyMap<string, number>;
   panByScreenDelta(dx: number, dy: number): void;
   zoomAtScreenPoint(nextZoom: number, screenX: number, screenY: number): void;
   screenToTile(clientX: number, clientY: number): TileCoord | null;
+  screenToWorld(clientX: number, clientY: number): { x: number; y: number };
   setHoveredTile(tile: TileCoord | null): void;
 }
 
@@ -99,15 +103,54 @@ export class CameraInputController {
       e.clientX <= rect.right &&
       e.clientY >= rect.top &&
       e.clientY <= rect.bottom;
-    this.target.setHoveredTile(inside ? this.target.screenToTile(e.clientX, e.clientY) : null);
+    const tile = inside ? this.target.screenToTile(e.clientX, e.clientY) : null;
+    this.target.setHoveredTile(tile);
+    if (state.buildPlacement.typeId && !state.buildPlacement.pinned) {
+      state.setPlacementPreviewTile(tile);
+    }
   };
+
+  private pickAtScreenPoint(clientX: number, clientY: number): void {
+    const state = useGameStore.getState();
+    const tile = this.target.screenToTile(clientX, clientY);
+    if (state.buildPlacement.typeId) {
+      if (tile) {
+        state.pinPlacementAtTile(tile);
+      }
+      return;
+    }
+    const worldPt = this.target.screenToWorld(clientX, clientY);
+    const liveSettlement = state.engine.getSettlement();
+    const villager = pickVillagerAtWorld(
+      liveSettlement.villagers,
+      liveSettlement.buildings,
+      this.target.getRoofAlphas(),
+      worldPt.x,
+      worldPt.y,
+      this.target.getZoom(),
+    );
+    if (villager) {
+      state.selectVillager(villager.id);
+      return;
+    }
+    if (!tile) {
+      state.selectTile(null);
+      return;
+    }
+    const building = getBuildingAtTile(liveSettlement.buildings, tile.x, tile.y);
+    if (building) {
+      state.selectBuilding(building.id);
+    } else {
+      state.selectTile(tile);
+    }
+  }
 
   private readonly onMouseUp = (e: MouseEvent): void => {
     if (!this.isMouseDragging) return;
     this.isMouseDragging = false;
     const state = useGameStore.getState();
     if (!this.mouseDragMoved && state.phase === 'playing') {
-      state.selectTile(this.target.screenToTile(e.clientX, e.clientY));
+      this.pickAtScreenPoint(e.clientX, e.clientY);
     }
   };
 
@@ -187,7 +230,7 @@ export class CameraInputController {
       this.activeTouches.delete(t.identifier);
     }
     if (wasSingle && !this.touchMoved && tapPoint && state.phase === 'playing') {
-      state.selectTile(this.target.screenToTile(tapPoint.x, tapPoint.y));
+      this.pickAtScreenPoint(tapPoint.x, tapPoint.y);
     }
     if (this.activeTouches.size < 2) {
       this.pinchStartDist = 0;
@@ -209,7 +252,9 @@ export class CameraInputController {
     } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
       state.requestZoomStep('out');
     } else if (e.code === 'Escape') {
+      state.cancelPlacement();
       state.closeMenu();
+      state.closeWarehouse();
       state.selectTile(null);
     }
   };

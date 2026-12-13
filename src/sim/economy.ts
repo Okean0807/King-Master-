@@ -1,0 +1,290 @@
+import { PRODUCTION_RULES } from '../data/recipesConfig';
+import type { ResourceInventory } from '../data/resourcesConfig';
+import type { SeasonId } from '../data/worldConfig';
+import { getSettlementStats } from './buildingSystem';
+import {
+  appendEventLogs,
+  butcherCarcass,
+  hasCompletedBuilding,
+  holdHearthFeast,
+  round2,
+  selectDeterministicPrey,
+  type FeastResult,
+} from './economyHelpers';
+import { stepDailyFarming } from './farming';
+import {
+  calculateDailyDemand,
+  type DailyResourceFlows,
+  type SettlementEventLogEntry,
+  type SettlementState,
+} from './settlement';
+import { computeWorkSpeedMultiplier, type Villager } from './villagers';
+
+export {
+  appendEventLogs,
+  butcherCarcass,
+  holdHearthFeast,
+  selectDeterministicPrey,
+  type FeastResult,
+};
+
+export function processDailyProduction(
+  state: SettlementState,
+  season: SeasonId,
+  dayOfYear: number,
+  dayNumber: number,
+): SettlementState {
+  const res: ResourceInventory = { ...state.resources };
+  const logs: SettlementEventLogEntry[] = [];
+  let villagers: readonly Villager[] = state.villagers;
+
+  const hasHunterCamp = hasCompletedBuilding(state.buildings, 'hunter_camp');
+  const hasWoodchopper = hasCompletedBuilding(state.buildings, 'woodchopper');
+  const hasRiverPier = hasCompletedBuilding(state.buildings, 'river_pier');
+  const hasSmithy = hasCompletedBuilding(state.buildings, 'smithy');
+  const hasCellar = getSettlementStats(state).hasCellarSmokehouse;
+  const hasActiveConstruction = state.buildings.some((b) => b.status === 'under_construction');
+
+  const demand = calculateDailyDemand(state, season);
+  const priority = state.globalPriority;
+  const isWinter = season === 'winter';
+  const rules = PRODUCTION_RULES;
+
+  let toolWorkerDays = 0;
+  const hasTools = () => res.tools >= 1;
+  let farmerLaborDays = 0;
+  let farmerHasSkillOrTool = hasTools();
+  let hunterPowerDays = 0;
+  let leadHunterName = 'Охотник';
+  let firewoodSplittersUsed = 0;
+  const firewoodTargetKg = Math.max(
+    demand.firewoodKgPerDay * (isWinter ? 14 : 10),
+    priority === 'firewood_survival' ? 1200 : 500,
+  );
+
+  for (const v of villagers) {
+    if (
+      hasActiveConstruction &&
+      (v.role === 'builder' || v.role === 'laborer' || priority === 'build_and_fields')
+    ) {
+      continue;
+    }
+
+    const baseMult = computeWorkSpeedMultiplier(v);
+    const usesTool = hasTools();
+    const effMult = baseMult * (usesTool ? rules.toolEfficiencyMultiplier : 1);
+    const divertedToFirewood =
+      priority === 'firewood_survival' && v.role !== 'smith' && v.role !== 'fisher';
+    const divertedToFields =
+      priority === 'build_and_fields' &&
+      !hasActiveConstruction &&
+      (v.role === 'builder' || v.role === 'laborer');
+
+    if (divertedToFirewood || v.role === 'woodcutter') {
+      if (usesTool) toolWorkerDays += 1;
+      const shouldSplit =
+        res.logs >= 1 &&
+        (res.firewood < firewoodTargetKg || priority === 'firewood_survival') &&
+        (firewoodSplittersUsed === 0 || res.firewood < demand.firewoodKgPerDay * 5);
+
+      if (shouldSplit) {
+        firewoodSplittersUsed += 1;
+        if (hasWoodchopper) {
+          const logsReq = usesTool ? rules.woodcutting.chopLogsWithTool : rules.woodcutting.chopLogsNoTool;
+          const fwOut = usesTool ? rules.woodcutting.chopFirewoodWithToolKg : rules.woodcutting.chopFirewoodNoToolKg;
+          const actualLogs = Math.min(Math.floor(res.logs), logsReq);
+          if (actualLogs >= 1) {
+            res.logs = round2(res.logs - actualLogs);
+            res.firewood = round2(res.firewood + fwOut * (actualLogs / logsReq) * baseMult);
+          }
+        } else {
+          res.logs = round2(res.logs - rules.woodcutting.manualLogs);
+          res.firewood = round2(res.firewood + rules.woodcutting.manualFirewoodKg * baseMult);
+        }
+      } else {
+        const baseLogs = usesTool ? rules.woodcutting.logsPerDayWithTool : rules.woodcutting.logsPerDayNoTool;
+        res.logs = round2(res.logs + baseLogs * (isWinter ? rules.woodcutting.winterMultiplier : 1) * baseMult);
+      }
+      continue;
+    }
+
+    if (v.role === 'farmer' || divertedToFields) {
+      if (usesTool) toolWorkerDays += 1;
+      farmerLaborDays += effMult;
+      if (v.skills.farming >= rules.farming.skillBonusThreshold) farmerHasSkillOrTool = true;
+      continue;
+    }
+
+    if (v.role === 'hunter') {
+      if (hasHunterCamp) {
+        if (usesTool) toolWorkerDays += 1;
+        hunterPowerDays += effMult * (isWinter ? rules.hunting.winterEfficiencyMultiplier : 1);
+        leadHunterName = v.name;
+      }
+      continue;
+    }
+
+    if (v.role === 'fisher') {
+      if (hasRiverPier) {
+        if (usesTool && !isWinter) toolWorkerDays += 1;
+        const fishKg = isWinter
+          ? rules.fishing.winterIceFishKg
+          : (usesTool ? rules.fishing.fishKgWithTool : rules.fishing.fishKgNoTool) * baseMult;
+        res.meatFresh = round2(res.meatFresh + fishKg);
+      }
+      continue;
+    }
+
+    if (v.role === 'smith') {
+      if (hasSmithy) {
+        if (usesTool) toolWorkerDays += 0.5;
+        const sm = rules.smithy;
+        if (
+          res.iron < sm.targetIronReserveKg &&
+          res.bogOre >= sm.smeltBogOreInKg &&
+          res.firewood >= sm.smeltFirewoodInKg
+        ) {
+          res.bogOre = round2(res.bogOre - sm.smeltBogOreInKg);
+          res.firewood = round2(res.firewood - sm.smeltFirewoodInKg);
+          res.iron = round2(res.iron + sm.smeltIronOutKg);
+          logs.push({
+            id: `smelt-${dayNumber}-${v.id}`,
+            day: dayNumber,
+            kind: 'craft',
+            text: `Кузница: ${v.name} выплавил +${sm.smeltIronOutKg} кг железа`,
+          });
+        } else if (
+          res.iron >= sm.forgeIronInKg &&
+          res.firewood >= sm.forgeFirewoodInKg &&
+          res.bones >= sm.forgeBonesInKg
+        ) {
+          res.iron = round2(res.iron - sm.forgeIronInKg);
+          res.firewood = round2(res.firewood - sm.forgeFirewoodInKg);
+          res.bones = round2(res.bones - sm.forgeBonesInKg);
+          res.tools = round2(res.tools + sm.forgeToolsOut);
+          logs.push({
+            id: `forge-${dayNumber}-${v.id}`,
+            day: dayNumber,
+            kind: 'craft',
+            text: `Кузница: ${v.name} выковал +1 инструмент`,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (v.role === 'laborer') {
+      if (usesTool) toolWorkerDays += 1;
+      const g = rules.gathering;
+      const winterMod = isWinter ? g.winterMultiplier : 1;
+      if (res.firewood < 220 && res.logs >= 1) {
+        res.logs = round2(res.logs - 1);
+        res.firewood = round2(res.firewood + rules.woodcutting.manualFirewoodKg * baseMult);
+      } else if (res.stone < g.stoneStockTargetKg && res.stone <= res.clay) {
+        res.stone = round2(res.stone + (usesTool ? g.stoneKgWithTool : g.stoneKgNoTool) * winterMod * baseMult);
+      } else if (res.clay < g.clayStockTargetKg) {
+        res.clay = round2(res.clay + (usesTool ? g.clayKgWithTool : g.clayKgNoTool) * winterMod * baseMult);
+      } else if (res.bogOre < g.bogOreStockTargetKg) {
+        res.bogOre = round2(res.bogOre + (usesTool ? g.bogOreKgWithTool : g.bogOreKgNoTool) * winterMod * baseMult);
+      }
+    }
+  }
+
+  const farmRes = stepDailyFarming(
+    state.buildings, state.fieldPlots, res, season, dayOfYear, dayNumber,
+    farmerLaborDays, farmerHasSkillOrTool,
+  );
+  logs.push(...farmRes.logs);
+
+  let nextHuntingProgress = state.huntingProgress + hunterPowerDays;
+  let nextCatchCount = state.huntingCatchCount;
+  while (hasHunterCamp && nextHuntingProgress >= rules.hunting.baseDaysPerCatch) {
+    nextHuntingProgress -= rules.hunting.baseDaysPerCatch;
+    nextCatchCount += 1;
+    const prey = selectDeterministicPrey(dayNumber * 31 + nextCatchCount * 17);
+    butcherCarcass(res, prey);
+    const peltText = prey.furs > 0 ? '+1 пушнина' : '+1 шкура';
+    logs.push({
+      id: `hunt-${dayNumber}-${nextCatchCount}`,
+      day: dayNumber,
+      kind: 'hunt',
+      text: `Охота (${leadHunterName}): ${prey.label} — +${prey.meatFreshKg} кг мяса, ${peltText}, +${prey.bonesKg} кг костей`,
+    });
+  }
+
+  const unclothedIdx = villagers.findIndex((v) => !v.hasWarmClothes);
+  if (
+    unclothedIdx >= 0 &&
+    res.hides >= rules.tailoring.hidesPerWarmClothes &&
+    res.bones >= rules.tailoring.bonesKgPerWarmClothes
+  ) {
+    res.hides = round2(res.hides - rules.tailoring.hidesPerWarmClothes);
+    res.bones = round2(res.bones - rules.tailoring.bonesKgPerWarmClothes);
+    const recipient = villagers[unclothedIdx];
+    villagers = villagers.map((v, i) => (i === unclothedIdx ? { ...v, hasWarmClothes: true } : v));
+    res.warmClothes = villagers.filter((v) => v.hasWarmClothes).length;
+    logs.push({
+      id: `tailor-${dayNumber}-${recipient.id}`,
+      day: dayNumber,
+      kind: 'craft',
+      text: `Пошив: ${recipient.name} получил тёплый тулуп (−1 шкура, −0.5 кг костей)`,
+    });
+  }
+
+  if (hasCellar) {
+    let saltedBatches = 0;
+    while (
+      saltedBatches < rules.salting.maxBatchesPerDay &&
+      res.meatFresh >= rules.salting.meatFreshInKg &&
+      res.salt >= rules.salting.saltInKg
+    ) {
+      res.meatFresh = round2(res.meatFresh - rules.salting.meatFreshInKg);
+      res.salt = round2(res.salt - rules.salting.saltInKg);
+      res.meatSalted = round2(res.meatSalted + rules.salting.meatSaltedOutKg);
+      saltedBatches += 1;
+    }
+    if (saltedBatches > 0) {
+      logs.push({
+        id: `salt-${dayNumber}`,
+        day: dayNumber,
+        kind: 'craft',
+        text: `Засолка: +${saltedBatches * rules.salting.meatSaltedOutKg} кг солёного мяса (−${saltedBatches} кг соли)`,
+      });
+    }
+  }
+
+  let nextToolWear = state.toolWearAccumulator + toolWorkerDays;
+  while (nextToolWear >= rules.toolWearWorkerDaysPerTool && res.tools >= 1) {
+    nextToolWear -= rules.toolWearWorkerDaysPerTool;
+    res.tools = round2(res.tools - 1);
+    logs.push({
+      id: `tool-wear-${dayNumber}-${Math.round(nextToolWear)}`,
+      day: dayNumber,
+      kind: 'warning',
+      text: 'Износ: 1 инструмент пришёл в негодность',
+    });
+  }
+
+  const prevFood = state.resources.offal + state.resources.meatFresh + state.resources.meatSalted;
+  const nextFood = res.offal + res.meatFresh + res.meatSalted;
+  const dailyFlows: DailyResourceFlows = {
+    grainDeltaKg: round2(res.grain - state.resources.grain),
+    foodProducedKg: round2(nextFood - prevFood),
+    firewoodProducedKg: round2(res.firewood - state.resources.firewood),
+    logsDelta: round2(res.logs - state.resources.logs),
+    ironDeltaKg: round2(res.iron - state.resources.iron),
+    hidesAndFursDelta: round2(res.hides + res.furs - (state.resources.hides + state.resources.furs)),
+  };
+
+  return {
+    ...state,
+    resources: res,
+    villagers,
+    fieldPlots: farmRes.fieldPlots,
+    toolWearAccumulator: round2(nextToolWear),
+    huntingProgress: round2(nextHuntingProgress),
+    huntingCatchCount: nextCatchCount,
+    dailyFlows,
+    eventLog: appendEventLogs(state.eventLog, logs),
+  };
+}

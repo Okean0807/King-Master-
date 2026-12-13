@@ -4,12 +4,19 @@ import {
   TILE_SIZE,
 } from '../data/worldConfig';
 import type { TileCoord } from '../sim/mapGen';
+import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { BuildingRenderer } from './BuildingRenderer';
 import { CameraInputController, type CameraInputTarget } from './cameraInput';
+import { drawActiveMerchants } from './merchantPainter';
+import { drawShorelineHighlights } from './pierPainter';
 import { getOrBakeTerrainCanvas } from './terrainBaker';
+import { VillagerRenderer } from './VillagerRenderer';
 import {
-  drawLandmarksAndSelection,
+  drawGroundLandmarks,
   drawRiverRipples,
+  drawTacticalGrid,
+  drawTileSelection,
 } from './worldPropsPainter';
 
 export class CanvasRenderer implements CameraInputTarget {
@@ -17,6 +24,8 @@ export class CanvasRenderer implements CameraInputTarget {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly resizeObserver: ResizeObserver;
   private readonly input: CameraInputController;
+  private readonly buildingRenderer = new BuildingRenderer();
+  private readonly villagerRenderer = new VillagerRenderer();
 
   private viewWidth = 1;
   private viewHeight = 1;
@@ -34,6 +43,10 @@ export class CanvasRenderer implements CameraInputTarget {
   private lastRenderTime = -1;
   private lastRenderedSeason = '';
   private lastSelectedKey = '';
+  private lastSelectedBuildingId: string | null = null;
+  private lastSelectedVillagerId: string | null = null;
+  private lastSettlementVersion = '';
+  private lastPlacementKey = '';
 
   public constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -63,9 +76,8 @@ export class CanvasRenderer implements CameraInputTarget {
     this.input.destroy();
   }
 
-  public getZoom(): number {
-    return this.zoom;
-  }
+  public getZoom(): number { return this.zoom; }
+  public getRoofAlphas(): ReadonlyMap<string, number> { return this.buildingRenderer.getRoofAlphas(); }
 
   public setHoveredTile(tile: TileCoord | null): void {
     if (tile?.x !== this.hoveredTile?.x || tile?.y !== this.hoveredTile?.y) {
@@ -97,15 +109,19 @@ export class CanvasRenderer implements CameraInputTarget {
     useGameStore.getState().syncZoom(this.zoom);
   }
 
+  public screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - this.viewWidth * 0.5) / this.zoom + this.camX,
+      y: (clientY - rect.top - this.viewHeight * 0.5) / this.zoom + this.camY,
+    };
+  }
+
   public screenToTile(clientX: number, clientY: number): TileCoord | null {
     const { map } = useGameStore.getState();
-    const rect = this.canvas.getBoundingClientRect();
-    const sx = clientX - rect.left;
-    const sy = clientY - rect.top;
-    const wx = (sx - this.viewWidth * 0.5) / this.zoom + this.camX;
-    const wy = (sy - this.viewHeight * 0.5) / this.zoom + this.camY;
-    const tx = Math.floor(wx / TILE_SIZE);
-    const ty = Math.floor(wy / TILE_SIZE);
+    const pt = this.screenToWorld(clientX, clientY);
+    const tx = Math.floor(pt.x / TILE_SIZE);
+    const ty = Math.floor(pt.y / TILE_SIZE);
     if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
       return null;
     }
@@ -193,18 +209,45 @@ export class CanvasRenderer implements CameraInputTarget {
       store.tickEngine(rawDt);
       this.updateCamera(rawDt);
 
+      const liveSettlement = store.engine.getSettlement();
+      const roofsAnimating = this.buildingRenderer.updateRoofAlphas(
+        rawDt,
+        liveSettlement.buildings,
+        this.zoom,
+        store.selectedBuildingId,
+      );
+      if (roofsAnimating) {
+        this.needsRender = true;
+      }
+
       const selectedKey = store.selectedTile
         ? `${store.selectedTile.x},${store.selectedTile.y}`
         : '';
+      const settlementVersion = `${liveSettlement.buildings.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}`;
+      const bp = store.buildPlacement;
+      const placementKey = bp.typeId
+        ? `${bp.typeId}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}`
+        : '';
+
       if (
+        store.speed > 0 ||
         store.calendar.season !== this.lastRenderedSeason ||
-        selectedKey !== this.lastSelectedKey
+        selectedKey !== this.lastSelectedKey ||
+        store.selectedBuildingId !== this.lastSelectedBuildingId ||
+        store.selectedVillagerId !== this.lastSelectedVillagerId ||
+        settlementVersion !== this.lastSettlementVersion ||
+        placementKey !== this.lastPlacementKey
       ) {
         this.needsRender = true;
       }
 
       const palette = SEASON_PALETTES[store.calendar.season];
-      if (!palette.isRiverFrozen && this.elapsedSec - this.lastRenderTime >= 0.14) {
+      const needsAmbientTick =
+        !palette.isRiverFrozen ||
+        bp.pinned ||
+        bp.typeId === 'river_pier' ||
+        this.buildingRenderer.hasAnimatedBuilding(liveSettlement.buildings);
+      if (needsAmbientTick && this.elapsedSec - this.lastRenderTime >= 0.1) {
         this.needsRender = true;
       }
 
@@ -214,6 +257,10 @@ export class CanvasRenderer implements CameraInputTarget {
         this.lastRenderTime = this.elapsedSec;
         this.lastRenderedSeason = store.calendar.season;
         this.lastSelectedKey = selectedKey;
+        this.lastSelectedBuildingId = store.selectedBuildingId;
+        this.lastSelectedVillagerId = store.selectedVillagerId;
+        this.lastSettlementVersion = settlementVersion;
+        this.lastPlacementKey = placementKey;
       }
 
       this.rafId = requestAnimationFrame(tick);
@@ -222,7 +269,9 @@ export class CanvasRenderer implements CameraInputTarget {
   }
 
   private render(): void {
-    const { map, calendar, selectedTile } = useGameStore.getState();
+    const state = useGameStore.getState();
+    const { map, calendar, engine, selectedTile, selectedBuildingId, selectedVillagerId, buildPlacement } = state;
+    const settlement = engine.getSettlement();
     const palette = SEASON_PALETTES[calendar.season];
     const terrainSurface = getOrBakeTerrainCanvas(map, calendar.season);
     const ctx = this.ctx;
@@ -237,7 +286,6 @@ export class CanvasRenderer implements CameraInputTarget {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
 
-    // Strict frustum culling: blit only the visible fragment of the cached OffscreenCanvas
     const worldW = map.width * TILE_SIZE;
     const worldH = map.height * TILE_SIZE;
     const halfW = this.viewWidth / (2 * this.zoom);
@@ -259,39 +307,37 @@ export class CanvasRenderer implements CameraInputTarget {
     const minTy = Math.max(0, Math.floor(sy / TILE_SIZE));
     const maxTy = Math.min(map.height - 1, Math.ceil(ey / TILE_SIZE));
 
-    // Lightweight river ripples strictly inside visible frustum
-    drawRiverRipples(
-      ctx,
-      map,
-      palette,
-      minTx,
-      maxTx,
-      minTy,
-      maxTy,
-      this.elapsedSec,
-      this.zoom,
-    );
+    drawRiverRipples(ctx, map, palette, minTx, maxTx, minTy, maxTy, this.elapsedSec, this.zoom);
+    drawTacticalGrid(ctx, minTx, maxTx, minTy, maxTy, this.zoom, buildPlacement.typeId !== null);
+    drawGroundLandmarks(ctx, map);
 
-    // Subtle tactical grid when zoomed close
-    if (this.zoom >= 1.85) {
-      const alpha = Math.min(0.14, (this.zoom - 1.85) * 0.07 + 0.04);
-      ctx.strokeStyle = `rgba(24, 20, 14, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 1 / this.zoom;
-      ctx.beginPath();
-      for (let tx = minTx; tx <= maxTx + 1; tx += 1) {
-        const x = tx * TILE_SIZE;
-        ctx.moveTo(x, minTy * TILE_SIZE);
-        ctx.lineTo(x, (maxTy + 1) * TILE_SIZE);
-      }
-      for (let ty = minTy; ty <= maxTy + 1; ty += 1) {
-        const y = ty * TILE_SIZE;
-        ctx.moveTo(minTx * TILE_SIZE, y);
-        ctx.lineTo((maxTx + 1) * TILE_SIZE, y);
-      }
-      ctx.stroke();
+    if (buildPlacement.typeId === 'river_pier') {
+      drawShorelineHighlights(ctx, map, minTx, maxTx, minTy, maxTy, this.elapsedSec);
     }
 
-    drawLandmarksAndSelection(ctx, map, selectedTile, this.hoveredTile, this.zoom);
+    this.buildingRenderer.drawBuildings(
+      ctx, map, settlement, calendar.season, selectedBuildingId,
+      this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
+    );
+    drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
+    this.villagerRenderer.drawVillagers(
+      ctx, settlement.villagers, settlement.buildings, selectedVillagerId,
+      this.buildingRenderer.getRoofAlphas(), this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
+    );
+
+    if (buildPlacement.typeId) {
+      this.buildingRenderer.drawPlacementGhost(
+        ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec,
+      );
+    }
+
+    const terrainHover =
+      !buildPlacement.typeId &&
+      this.hoveredTile &&
+      !getBuildingAtTile(settlement.buildings, this.hoveredTile.x, this.hoveredTile.y)
+        ? this.hoveredTile
+        : null;
+    drawTileSelection(ctx, selectedTile, terrainHover, this.zoom);
 
     ctx.strokeStyle = 'rgba(199, 148, 67, 0.35)';
     ctx.lineWidth = 2 / this.zoom;

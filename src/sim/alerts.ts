@@ -1,0 +1,107 @@
+import { PRODUCTION_RULES } from '../data/recipesConfig';
+import { ECONOMY_RULES } from '../data/resourcesConfig';
+import type { SeasonId } from '../data/worldConfig';
+import { countUnharvestedReadyFields } from './farming';
+import { calculateDailyDemand, type SettlementState } from './settlement';
+import { buildVillagerAlerts } from './villagerNeeds';
+
+export type HudAlertKind =
+  | 'hungry'
+  | 'cold'
+  | 'homeless'
+  | 'merchant'
+  | 'firewood_winter'
+  | 'frost_harvest';
+
+export interface HudAlertItem {
+  readonly id: string;
+  readonly kind: HudAlertKind;
+  readonly severity: 'info' | 'warning' | 'danger';
+  readonly message: string;
+  readonly villagerId?: string;
+  readonly buildingId?: string;
+}
+
+export function buildAllSettlementAlerts(
+  settlement: SettlementState,
+  season: SeasonId,
+  dayOfYear: number,
+): readonly HudAlertItem[] {
+  const alerts: HudAlertItem[] = [];
+
+  // 1. Active merchant arrivals (highest convenience priority)
+  if (settlement.merchants.river) {
+    alerts.push({
+      id: `alert-merchant-river-${settlement.merchants.river.visitKey}`,
+      kind: 'merchant',
+      severity: 'info',
+      message: `Речная ладья у пристани (${settlement.merchants.river.daysRemaining} дн.)`,
+    });
+  }
+  if (settlement.merchants.overland) {
+    const label = settlement.merchants.overland.isWinterSled
+      ? 'Зимние сани купца'
+      : 'Прибыл сухопутный обоз';
+    alerts.push({
+      id: `alert-merchant-overland-${settlement.merchants.overland.visitKey}`,
+      kind: 'merchant',
+      severity: 'info',
+      message: `${label} (${settlement.merchants.overland.daysRemaining} дн.)`,
+    });
+  }
+
+  // 2. Approaching frost with unharvested fields in late autumn (day 118..135)
+  const unharvested = countUnharvestedReadyFields(settlement.fieldPlots);
+  if (
+    season === 'autumn' &&
+    dayOfYear >= PRODUCTION_RULES.farming.frostWarningStartDayOfYear &&
+    unharvested > 0
+  ) {
+    const firstReadyId = Object.values(settlement.fieldPlots).find(
+      (p) => p.stage === 'ready',
+    )?.buildingId;
+    const isFrostActive = dayOfYear > PRODUCTION_RULES.farming.frostDayOfYear;
+    alerts.push({
+      id: 'alert-frost-harvest',
+      kind: 'frost_harvest',
+      severity: isFrostActive ? 'danger' : 'warning',
+      buildingId: firstReadyId,
+      message: isFrostActive
+        ? `Заморозки! Не убрано полей: ${unharvested}`
+        : `Скоро заморозки: не убрано полей (${unharvested})`,
+    });
+  }
+
+  // 3. Firewood shortage before/during winter
+  const heatedHouses = Math.max(1, calculateDailyDemand(settlement, 'winter').heatedHouses);
+  const winterDailyBurn = heatedHouses * ECONOMY_RULES.firewoodPerHouseKgPerDay.winter;
+  const winterReserveRecommended = winterDailyBurn * 12;
+  if (
+    ((season === 'autumn' && dayOfYear >= 115) || season === 'winter') &&
+    settlement.resources.firewood < winterReserveRecommended
+  ) {
+    const daysLeft = Math.floor(settlement.resources.firewood / Math.max(1, winterDailyBurn));
+    alerts.push({
+      id: 'alert-firewood-winter',
+      kind: 'firewood_winter',
+      severity: season === 'winter' && daysLeft < 5 ? 'danger' : 'warning',
+      message:
+        season === 'winter'
+          ? `Мало дров: хватит на ${daysLeft} дн. зимы`
+          : `Запасите дрова к зиме (${Math.round(settlement.resources.firewood)} кг)`,
+    });
+  }
+
+  // 4. Villager critical alerts (hungry, cold, homeless)
+  for (const va of buildVillagerAlerts(settlement.villagers)) {
+    alerts.push({
+      id: va.id,
+      kind: va.kind,
+      severity: va.severity,
+      villagerId: va.villagerId,
+      message: va.message,
+    });
+  }
+
+  return alerts;
+}

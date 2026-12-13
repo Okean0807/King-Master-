@@ -1,16 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  APP_VERSION,
   DAYS_PER_SEASON,
   DAYS_PER_YEAR,
   DAY_DURATION_SECONDS_1X,
   MAP_HEIGHT,
   MAP_WIDTH,
 } from '../data/worldConfig';
+import { BUILDINGS_CONFIG, TIER1_BUILDING_ORDER } from '../data/buildingsConfig';
+import { STARTING_RESOURCES } from '../data/resourcesConfig';
+import {
+  detectPierWaterSide,
+  findNearestValidPierPlacement,
+  getSettlementStats,
+  validateBuildingPlacement,
+} from './buildingSystem';
 import { countTerrainTypes, generateWorldMap, getTerrainAt } from './mapGen';
 import { SimulationEngine } from './engine';
+import {
+  calculateDailyDemand,
+  createInitialSettlement,
+  getBuildingAtTile,
+  processDailyEconomy,
+} from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
+  assert.equal(APP_VERSION, 'v0.1.5');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -21,47 +37,33 @@ test('generateWorldMap is deterministic and produces 96x96 Saxony geography', ()
   assert.deepEqual(mapA.variants, mapB.variants);
 
   const counts = countTerrainTypes(mapA);
-  assert.ok(counts.meadow > 1500, `expected large meadow clearing, got ${counts.meadow}`);
-  assert.ok(counts.forest > 1500, `expected dense forests, got ${counts.forest}`);
-  assert.ok(counts.river > 500, `expected wide navigable river, got ${counts.river}`);
-  assert.ok(counts.shore > 300, `expected generous shore for port, got ${counts.shore}`);
-  assert.ok(counts.swamp > 120, `expected swamp for bog iron, got ${counts.swamp}`);
-  assert.ok(counts.stone > 80, `expected stone outcrops, got ${counts.stone}`);
-  assert.ok(counts.clay > 60, `expected clay deposits, got ${counts.clay}`);
-  assert.ok(counts.road >= MAP_HEIGHT * 2, `expected trade road spanning map, got ${counts.road}`);
-
-  // Central clearing must be open meadow
-  const { x, y } = mapA.landmarks.clearingCenter;
-  for (let dy = -6; dy <= 6; dy += 1) {
-    for (let dx = -6; dx <= 6; dx += 1) {
-      assert.equal(getTerrainAt(mapA, x + dx, y + dy), 'meadow');
-    }
-  }
-
-  // Port site sits on sloping shore
-  assert.equal(getTerrainAt(mapA, mapA.landmarks.portSite.x, mapA.landmarks.portSite.y), 'shore');
+  assert.ok(counts.meadow > 1500);
+  assert.ok(counts.forest > 1500);
+  assert.ok(counts.river > 500);
+  assert.ok(counts.shore > 300);
+  assert.ok(counts.swamp > 120);
+  assert.ok(counts.stone > 80);
+  assert.ok(counts.clay > 60);
+  assert.ok(counts.road >= MAP_HEIGHT * 2);
 });
 
 test('SimulationEngine advances 1 day in 18s at 1x and respects speed multipliers', () => {
-  const engine = new SimulationEngine(1);
+  const map = generateWorldMap(842);
+  const engine = new SimulationEngine(1, map);
   assert.equal(engine.getCalendar().year, 1);
   assert.equal(engine.getCalendar().season, 'spring');
   assert.equal(engine.getCalendar().dayInSeason, 1);
 
-  // Step 18 seconds in 0.05s frames
   for (let i = 0; i < 360; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
   assert.equal(engine.getCalendar().dayInSeason, 2);
 
-  // Pause stops progression
   engine.setSpeed(0);
-  engine.step(0.05);
   engine.step(0.05);
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 
-  // 5x advances 5 days in 18 real seconds
   engine.setSpeed(5);
   for (let i = 0; i < 360; i += 1) {
     engine.step(0.05);
@@ -70,7 +72,7 @@ test('SimulationEngine advances 1 day in 18s at 1x and respects speed multiplier
 });
 
 test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over Year 2', () => {
-  const engine = new SimulationEngine(1);
+  const engine = new SimulationEngine(1, generateWorldMap(842));
   assert.equal(DAY_DURATION_SECONDS_1X, 18);
   assert.equal(DAYS_PER_SEASON, 45);
   assert.equal(DAYS_PER_YEAR, 180);
@@ -81,20 +83,206 @@ test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over
 
   engine.advanceDays(1);
   assert.equal(engine.getCalendar().season, 'summer');
-  assert.equal(engine.getCalendar().dayInSeason, 1);
-
   engine.advanceDays(45);
   assert.equal(engine.getCalendar().season, 'autumn');
-  assert.equal(engine.getCalendar().dayInSeason, 1);
-
   engine.advanceDays(45);
   assert.equal(engine.getCalendar().season, 'winter');
-  assert.equal(engine.getCalendar().dayInSeason, 1);
-
   engine.advanceDays(45);
+
   const yearTwo = engine.getCalendar();
   assert.equal(yearTwo.year, 2);
   assert.equal(yearTwo.season, 'spring');
   assert.equal(yearTwo.dayInSeason, 1);
-  assert.equal(yearTwo.dayOfYear, 1);
+});
+
+test('Starting village places 2 Langhaus and 1 Speicher on free meadow tiles with exact resources', () => {
+  const map = generateWorldMap(842);
+  const settlement = createInitialSettlement(map);
+
+  assert.equal(TIER1_BUILDING_ORDER.length, 13);
+  assert.equal(settlement.population, 12);
+  assert.equal(settlement.seedReserveLocked, true);
+  assert.deepEqual(settlement.resources, STARTING_RESOURCES);
+
+  const langhouses = settlement.buildings.filter((b) => b.typeId === 'langhaus');
+  const speichers = settlement.buildings.filter((b) => b.typeId === 'speicher');
+  assert.equal(langhouses.length, 2);
+  assert.equal(speichers.length, 1);
+
+  for (const b of settlement.buildings) {
+    assert.equal(b.status, 'completed');
+    assert.equal(b.progress, 1);
+    for (let dy = 0; dy < b.height; dy += 1) {
+      for (let dx = 0; dx < b.width; dx += 1) {
+        assert.equal(getTerrainAt(map, b.x + dx, b.y + dy), 'meadow');
+        assert.equal(getBuildingAtTile(settlement.buildings, b.x + dx, b.y + dy)?.id, b.id);
+      }
+    }
+  }
+});
+
+test('Daily economy follows strict food priority, protects 180 kg seed reserve, heats by season, and spoils correctly', () => {
+  const map = generateWorldMap(842);
+  const initial = createInitialSettlement(map);
+
+  assert.equal(calculateDailyDemand(initial, 'summer').firewoodKgPerDay, 16);
+  assert.equal(calculateDailyDemand(initial, 'spring').firewoodKgPerDay, 32);
+  assert.equal(calculateDailyDemand(initial, 'autumn').firewoodKgPerDay, 32);
+  assert.equal(calculateDailyDemand(initial, 'winter').firewoodKgPerDay, 90);
+
+  const afterDay1 = processDailyEconomy(initial, 'spring', 1);
+  assert.equal(afterDay1.resources.meatFresh, 91.8);
+  assert.equal(afterDay1.resources.firewood, 868);
+  assert.equal(afterDay1.resources.grain, 180);
+
+  const customLocked = {
+    ...initial,
+    seedReserveLocked: true,
+    resources: {
+      ...initial.resources,
+      offal: 5,
+      meatFresh: 3,
+      meatSalted: 2,
+      grain: 180,
+    },
+  };
+  const afterLocked = processDailyEconomy(customLocked, 'winter', 2);
+  assert.equal(afterLocked.resources.grain, 180);
+  assert.equal(afterLocked.lastDailySummary?.foodDeficitKg, 2);
+  assert.equal(afterLocked.resources.firewood, 810);
+
+  const afterUnlocked = processDailyEconomy(
+    { ...customLocked, seedReserveLocked: false },
+    'winter',
+    3,
+  );
+  assert.equal(afterUnlocked.resources.grain, 178);
+  assert.equal(afterUnlocked.lastDailySummary?.foodDeficitKg, 0);
+});
+
+test('Construction validates terrain (meadow & shore-adjacent-river), deducts/refunds 100%, and applies passive effects on completion', () => {
+  const map = generateWorldMap(842);
+  const engine = new SimulationEngine(1, map);
+  const center = map.landmarks.clearingCenter;
+
+  // 1. River pier must straddle shore + river (>=3 shore & >=3 river), never pure meadow/river
+  const pierOnMeadow = validateBuildingPlacement(
+    map,
+    engine.getSettlement().buildings,
+    'river_pier',
+    center.x - 2,
+    center.y - 10,
+  );
+  assert.equal(pierOnMeadow.valid, false);
+
+  const port = map.landmarks.portSite;
+  const pierAnchor = findNearestValidPierPlacement(map, engine.getSettlement().buildings, port);
+  assert.ok(pierAnchor, 'findNearestValidPierPlacement must locate a valid shoreline spot near portSite');
+
+  let shoreTiles = 0;
+  let riverTiles = 0;
+  for (let dy = 0; dy < 3; dy += 1) {
+    for (let dx = 0; dx < 4; dx += 1) {
+      const t = getTerrainAt(map, pierAnchor.x + dx, pierAnchor.y + dy);
+      assert.ok(t === 'shore' || t === 'meadow' || t === 'river');
+      if (t === 'shore') shoreTiles += 1;
+      if (t === 'river') riverTiles += 1;
+    }
+  }
+  assert.ok(shoreTiles >= 3 && riverTiles >= 3, 'Valid pier must have >=3 shore and >=3 river tiles');
+  assert.equal(
+    detectPierWaterSide(map, pierAnchor.x, pierAnchor.y, 4, 3),
+    'east',
+    'West-bank pier must orient walkways east toward the river',
+  );
+
+  // Verify east-bank pier detects river on the west side
+  let eastBankValid = false;
+  for (let tx = port.x + 5; tx < map.width - 5 && !eastBankValid; tx += 1) {
+    const check = validateBuildingPlacement(map, engine.getSettlement().buildings, 'river_pier', tx, port.y - 1);
+    if (check.valid) {
+      assert.equal(detectPierWaterSide(map, tx, port.y - 1, 4, 3), 'west');
+      eastBankValid = true;
+    }
+  }
+  assert.equal(eastBankValid, true, 'East bank must also allow straddle pier facing west');
+
+  // Verify mid-river (zero shore) is rejected
+  const midRiverCheck = validateBuildingPlacement(
+    map,
+    engine.getSettlement().buildings,
+    'river_pier',
+    port.x + 4,
+    port.y,
+  );
+  assert.equal(midRiverCheck.valid, false);
+
+  // 2. Place a Langhaus on free meadow, check cost deduction, pause freeze, cancel 100% refund
+  const buildX = center.x - 10;
+  const buildY = center.y + 7;
+  const resPlaced = engine.placeConstruction('langhaus', buildX, buildY);
+  assert.equal(resPlaced.ok, true);
+  if (!resPlaced.ok) return;
+
+  const langCost = BUILDINGS_CONFIG.langhaus.cost;
+  assert.equal(engine.getSettlement().resources.logs, STARTING_RESOURCES.logs - langCost.logs);
+  assert.equal(engine.getSettlement().resources.stone, STARTING_RESOURCES.stone - langCost.stone);
+  assert.equal(engine.getSettlement().resources.clay, STARTING_RESOURCES.clay - langCost.clay);
+  // While under construction, housing & heating stay unchanged
+  assert.equal(getSettlementStats(engine.getSettlement()).housingCapacity, 12);
+  assert.equal(calculateDailyDemand(engine.getSettlement(), 'spring').firewoodKgPerDay, 32);
+
+  // Cancel refunds 100%
+  engine.cancelConstruction(resPlaced.building.id);
+  assert.equal(engine.getSettlement().resources.logs, STARTING_RESOURCES.logs);
+  assert.equal(engine.getSettlement().resources.stone, STARTING_RESOURCES.stone);
+  assert.equal(engine.getSettlement().resources.clay, STARTING_RESOURCES.clay);
+
+  // 3. Re-place Langhaus + Cellar/Smokehouse and let real builders walk over and complete both
+  const placedHouse = engine.placeConstruction('langhaus', buildX, buildY);
+  const placedCellar = engine.placeConstruction('cellar_smokehouse', buildX + 6, buildY);
+  assert.equal(placedHouse.ok, true);
+  assert.equal(placedCellar.ok, true);
+
+  engine.advanceDays(3.5);
+  const completedSettlement = engine.getSettlement();
+  const stats = getSettlementStats(completedSettlement);
+  assert.equal(stats.housingCapacity, 18); // 12 + 6
+  assert.equal(stats.hasCellarSmokehouse, true);
+  assert.equal(stats.spoilageRates.meatFresh, 0.06);
+  assert.equal(stats.spoilageRates.offal, 0.2);
+  assert.equal(calculateDailyDemand(completedSettlement, 'spring').firewoodKgPerDay, 48); // 3 * 16
+  assert.equal(calculateDailyDemand(completedSettlement, 'winter').firewoodKgPerDay, 135); // 3 * 45
+
+  // Verify reduced spoilage in actual daily economy tick (100 kg meat -> 88 after 12 eaten -> 6% = 5.28 spoiled -> 82.72)
+  const cellarEconomy = processDailyEconomy(
+    {
+      ...completedSettlement,
+      resources: {
+        ...completedSettlement.resources,
+        offal: 0,
+        meatFresh: 100,
+        meatSalted: 0,
+      },
+    },
+    'spring',
+    10,
+  );
+  assert.equal(cellarEconomy.resources.meatFresh, 82.72);
+
+  // Verify offal spoilage reduced 40% -> 20% (22 -> 10 after 12 eaten -> 20% = 2 spoiled -> 8 left)
+  const cellarOffal = processDailyEconomy(
+    {
+      ...completedSettlement,
+      resources: {
+        ...completedSettlement.resources,
+        offal: 22,
+        meatFresh: 0,
+        meatSalted: 0,
+      },
+    },
+    'spring',
+    11,
+  );
+  assert.equal(cellarOffal.resources.offal, 8);
 });

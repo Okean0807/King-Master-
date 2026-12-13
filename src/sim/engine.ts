@@ -1,3 +1,6 @@
+import type { BuildingTypeId } from '../data/buildingsConfig';
+import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
+import { VILLAGER_NEEDS_RULES } from '../data/villagersConfig';
 import {
   DAYS_PER_SEASON,
   DAYS_PER_YEAR,
@@ -7,6 +10,35 @@ import {
   type SeasonId,
   type SimSpeed,
 } from '../data/worldConfig';
+import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
+import {
+  cancelBuildingConstruction,
+  placeBuildingConstruction,
+  type PlaceBuildingResult,
+} from './buildingSystem';
+import {
+  holdHearthFeast,
+  processDailyProduction,
+  type FeastResult,
+} from './economy';
+import { syncFieldPlots } from './farming';
+import { generateWorldMap, type WorldMap } from './mapGen';
+import {
+  calculateDailyDemand,
+  createInitialSettlement,
+  processDailyEconomy,
+  type DailyDemand,
+  type SettlementState,
+} from './settlement';
+import {
+  executeTradeDeal,
+  syncMerchantsForDay,
+  type TradeDealResult,
+} from './trade';
+import {
+  serveVillagerMeal,
+  stepVillagersAndConstruction,
+} from './villagers';
 
 export interface CalendarState {
   readonly year: number;
@@ -23,6 +55,7 @@ export interface EngineSnapshot {
   readonly speed: SimSpeed;
   readonly isPaused: boolean;
   readonly totalSimSeconds: number;
+  readonly settlement: SettlementState;
 }
 
 const MAX_FRAME_DT = 0.1;
@@ -30,46 +63,138 @@ const TICKS_PER_SECOND = Math.round(1 / FIXED_DT);
 const TICKS_PER_DAY = DAY_DURATION_SECONDS_1X * TICKS_PER_SECOND;
 const ACCUM_EPSILON = 1e-9;
 
+function seasonForDayIndex(dayIndexZeroBased: number): SeasonId {
+  const dayOfYear = dayIndexZeroBased % DAYS_PER_YEAR;
+  const seasonIdx = Math.floor(dayOfYear / DAYS_PER_SEASON);
+  return SEASON_ORDER[seasonIdx] ?? 'spring';
+}
+
 export class SimulationEngine {
+  private readonly map: WorldMap;
   private accumulator = 0;
   private totalTicks = 0;
+  private lastProcessedDay = 0;
+  private lastMealSlot = -1;
   private speed: SimSpeed = 1;
   private lastNonZeroSpeed: Exclude<SimSpeed, 0> = 1;
+  private settlement: SettlementState;
 
-  public constructor(initialSpeed: SimSpeed = 1) {
+  public constructor(initialSpeed: SimSpeed = 1, map?: WorldMap) {
+    this.map = map ?? generateWorldMap();
+    this.settlement = createInitialSettlement(this.map);
     this.setSpeed(initialSpeed);
   }
 
-  public getSpeed(): SimSpeed {
-    return this.speed;
-  }
-
+  public getSpeed(): SimSpeed { return this.speed; }
   public setSpeed(nextSpeed: SimSpeed): void {
     this.speed = nextSpeed;
-    if (nextSpeed !== 0) {
-      this.lastNonZeroSpeed = nextSpeed;
+    if (nextSpeed !== 0) this.lastNonZeroSpeed = nextSpeed;
+  }
+  public togglePause(): SimSpeed {
+    this.speed = this.speed === 0 ? this.lastNonZeroSpeed : 0;
+    return this.speed;
+  }
+  public getSettlement(): SettlementState { return this.settlement; }
+  public setSeedReserveLocked(locked: boolean): SettlementState {
+    if (this.settlement.seedReserveLocked === locked) return this.settlement;
+    this.settlement = { ...this.settlement, seedReserveLocked: locked };
+    return this.settlement;
+  }
+  public toggleSeedReserveLocked(): SettlementState { return this.setSeedReserveLocked(!this.settlement.seedReserveLocked); }
+  public getDailyDemand(): DailyDemand { return calculateDailyDemand(this.settlement, this.getCalendar().season); }
+
+  public placeConstruction(
+    typeId: BuildingTypeId,
+    x: number,
+    y: number,
+  ): PlaceBuildingResult {
+    const result = placeBuildingConstruction(this.map, this.settlement, typeId, x, y);
+    if (result.ok) {
+      this.settlement = result.settlement;
     }
+    return result;
   }
 
-  public togglePause(): SimSpeed {
-    if (this.speed === 0) {
-      this.speed = this.lastNonZeroSpeed;
-    } else {
-      this.speed = 0;
+  public cancelConstruction(buildingId: string): SettlementState {
+    this.settlement = cancelBuildingConstruction(this.settlement, buildingId);
+    return this.settlement;
+  }
+
+  public setVillagerRole(villagerId: string, role: VillagerRoleId): SettlementState {
+    this.settlement = {
+      ...this.settlement,
+      villagers: this.settlement.villagers.map((v) =>
+        v.id === villagerId ? { ...v, role } : v,
+      ),
+    };
+    return this.settlement;
+  }
+
+  public setGlobalPriority(priority: GlobalPriorityId): SettlementState {
+    if (this.settlement.globalPriority === priority) {
+      return this.settlement;
     }
-    return this.speed;
+    this.settlement = {
+      ...this.settlement,
+      globalPriority: priority,
+    };
+    return this.settlement;
+  }
+
+  public executeTrade(
+    channel: MerchantChannelId,
+    goodId: TradeGoodId,
+    side: 'sell' | 'buy',
+  ): TradeDealResult {
+    const cal = this.getCalendar();
+    const res = executeTradeDeal(
+      this.settlement,
+      channel,
+      goodId,
+      side,
+      cal.season,
+      cal.totalDaysElapsed + 1,
+    );
+    if (res.ok) {
+      this.settlement = res.settlement;
+    }
+    return res;
+  }
+
+  public holdFeast(): FeastResult {
+    const cal = this.getCalendar();
+    const res = holdHearthFeast(this.settlement, cal.totalDaysElapsed + 1);
+    if (res.ok) {
+      this.settlement = res.settlement;
+    }
+    return res;
   }
 
   public reset(): void {
     this.accumulator = 0;
     this.totalTicks = 0;
+    this.lastProcessedDay = 0;
+    this.lastMealSlot = -1;
     this.speed = 1;
     this.lastNonZeroSpeed = 1;
+    this.settlement = createInitialSettlement(this.map);
   }
 
   public advanceDays(days: number): EngineSnapshot {
     if (days > 0) {
-      this.totalTicks += Math.round(days * TICKS_PER_DAY);
+      const targetTicks = this.totalTicks + Math.round(days * TICKS_PER_DAY);
+      if (days <= 10) {
+        const chunkTicks = Math.max(1, Math.round(0.5 * TICKS_PER_SECOND));
+        while (this.totalTicks < targetTicks) {
+          const stepTicks = Math.min(chunkTicks, targetTicks - this.totalTicks);
+          this.totalTicks += stepTicks;
+          this.advanceSimulationByTicks(stepTicks);
+        }
+      } else {
+        this.totalTicks = targetTicks;
+        this.processPendingMeals();
+        this.processCompletedDays();
+      }
     }
     return this.getSnapshot();
   }
@@ -82,17 +207,90 @@ export class SimulationEngine {
     const clampedDt = Math.min(rawDtSeconds, MAX_FRAME_DT);
     this.accumulator += clampedDt * this.speed;
 
-    let stepped = false;
+    let ticksRan = 0;
     while (this.accumulator + ACCUM_EPSILON >= FIXED_DT) {
       this.fixedTick();
       this.accumulator = Math.max(0, this.accumulator - FIXED_DT);
-      stepped = true;
+      ticksRan += 1;
     }
-    return stepped;
+    if (ticksRan > 0) {
+      this.advanceSimulationByTicks(ticksRan);
+    }
+    return ticksRan > 0;
   }
 
   private fixedTick(): void {
     this.totalTicks += 1;
+  }
+
+  private advanceSimulationByTicks(ticksRan: number): void {
+    const cal = this.getCalendar();
+    this.settlement = stepVillagersAndConstruction(
+      this.map,
+      this.settlement,
+      cal.season,
+      cal.dayProgress,
+      ticksRan * FIXED_DT,
+    );
+    this.processPendingMeals();
+    this.processCompletedDays();
+  }
+
+  private processPendingMeals(): void {
+    const dayIndex = Math.floor(this.totalTicks / TICKS_PER_DAY);
+    const dayProgress = (this.totalTicks % TICKS_PER_DAY) / TICKS_PER_DAY;
+    let currentSlot = dayIndex * 2 - 1;
+    if (dayProgress >= VILLAGER_NEEDS_RULES.eveningMealProgress) {
+      currentSlot = dayIndex * 2 + 1;
+    } else if (dayProgress >= VILLAGER_NEEDS_RULES.morningMealProgress) {
+      currentSlot = dayIndex * 2;
+    }
+    while (this.lastMealSlot < currentSlot) {
+      this.lastMealSlot += 1;
+      this.settlement = serveVillagerMeal(this.settlement);
+    }
+  }
+
+  private processCompletedDays(): void {
+    const completedDays = Math.floor(this.totalTicks / TICKS_PER_DAY);
+    while (this.lastProcessedDay < completedDays) {
+      const dayZero = this.lastProcessedDay;
+      const seasonOfDay = seasonForDayIndex(dayZero);
+      const dayOfYear = (dayZero % DAYS_PER_YEAR) + 1;
+      const yearOfDay = Math.floor(dayZero / DAYS_PER_YEAR) + 1;
+      this.lastProcessedDay += 1;
+      this.settlement = processDailyProduction(
+        this.settlement,
+        seasonOfDay,
+        dayOfYear,
+        this.lastProcessedDay,
+      );
+      this.settlement = processDailyEconomy(
+        this.settlement,
+        seasonOfDay,
+        this.lastProcessedDay,
+        true,
+      );
+      this.settlement = syncMerchantsForDay(
+        this.settlement,
+        yearOfDay,
+        seasonOfDay,
+        dayOfYear,
+        this.lastProcessedDay,
+      );
+    }
+    const cal = this.getCalendar();
+    this.settlement = syncMerchantsForDay(
+      this.settlement,
+      cal.year,
+      cal.season,
+      cal.dayOfYear,
+      cal.totalDaysElapsed + 1,
+    );
+    const syncedPlots = syncFieldPlots(this.settlement.buildings, this.settlement.fieldPlots);
+    if (Object.keys(syncedPlots).length !== Object.keys(this.settlement.fieldPlots).length) {
+      this.settlement = { ...this.settlement, fieldPlots: syncedPlots };
+    }
   }
 
   public getCalendar(): CalendarState {
@@ -123,6 +321,7 @@ export class SimulationEngine {
       speed: this.speed,
       isPaused: this.speed === 0,
       totalSimSeconds: this.totalTicks / TICKS_PER_SECOND,
+      settlement: this.settlement,
     };
   }
 }
