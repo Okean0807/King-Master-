@@ -1,0 +1,93 @@
+import type { BuildingConfig } from './buildingsConfig';
+
+export type Tier2BuildingTypeId = 'mill' | 'charcoal_pit' | 'tannery_weaver' | 'barn';
+
+export const TIER2_BUILDING_ORDER: readonly Tier2BuildingTypeId[] = [
+  'mill',
+  'charcoal_pit',
+  'tannery_weaver',
+  'barn',
+];
+
+export const TIER2_BUILDINGS_CONFIG: Record<Tier2BuildingTypeId, BuildingConfig> = {
+  mill: {
+    id: 'mill',
+    name: 'Мельница',
+    historicalName: 'Mühle',
+    category: 'food',
+    tier: 2,
+    width: 3,
+    height: 3,
+    cost: { logs: 20, stone: 600, clay: 200 },
+    laborDays: 7,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: true,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'Мелет зерно в муку (до 40 кг/д); мука даёт +25% сытности',
+    description:
+      'Ветряная башенная мельница с жерновами. Перемалывает зерно сверх семенного резерва в муку, снижая расход хлеба.',
+  },
+  charcoal_pit: {
+    id: 'charcoal_pit',
+    name: 'Углежогная яма',
+    historicalName: 'Meiler',
+    category: 'craft',
+    tier: 2,
+    width: 3,
+    height: 3,
+    cost: { logs: 12, stone: 300, clay: 500 },
+    laborDays: 5,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: false,
+    allowedTerrains: ['meadow'],
+    shortEffect: '400 кг дров → 120 кг угля (3 дн.); экономия дров в кузнице',
+    description:
+      'Дерновый купол углежога. Выжигает древесный уголь, который заменяет дрова в сыродутном горне кузницы в 5 раз эффективнее.',
+  },
+  tannery_weaver: {
+    id: 'tannery_weaver',
+    name: 'Кожевня и Ткацкая',
+    historicalName: 'Gerberei & Weberei',
+    category: 'craft',
+    tier: 2,
+    width: 4,
+    height: 3,
+    cost: { logs: 18, stone: 400, clay: 300 },
+    laborDays: 6,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 2,
+    hasHearth: false,
+    hasRoof: true,
+    allowedTerrains: ['meadow'],
+    shortEffect: '1 шкура → 2 кожи; ткёт сукно (летом и из шерсти зимой)',
+    description:
+      'Ремесленный двор с дубильными чанами и ткацким станком. Выделывает кожу, ткёт сукно (в том числе из шерсти круглый год) и шьёт тулупы.',
+  },
+  barn: {
+    id: 'barn',
+    name: 'Хлев и Сенник',
+    historicalName: 'Stall & Heuschober',
+    category: 'food',
+    tier: 2,
+    width: 5,
+    height: 4,
+    cost: { logs: 26, stone: 400, clay: 300 },
+    laborDays: 8,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: true,
+    allowedTerrains: ['meadow'],
+    shortEffect: '12 слотов стада; зимой без дров; навоз, молоко, шерсть и тягло',
+    description:
+      'Бревенчатый хлев со стойлами и огороженным загоном на 12 слотов скота. Зимой не требует дров — скот согревает постройку сам.',
+  },
+};

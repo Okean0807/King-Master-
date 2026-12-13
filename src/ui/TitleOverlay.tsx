@@ -17,28 +17,30 @@ export function TitleOverlay() {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-r from-[#140f0b]/92 via-[#140f0b]/68 to-transparent px-6 py-6 sm:px-12 sm:py-9"
+      className="fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-r from-[#130d09]/94 via-[#16100b]/72 to-transparent px-6 py-6 sm:px-12 sm:py-9"
       data-testid="title-overlay"
     >
       <div />
 
       <div className="max-w-md flex flex-col items-start gap-5">
         <div className="flex items-center gap-4">
-          <svg
-            viewBox="0 0 64 64"
-            className="w-14 h-14 shrink-0"
-            aria-hidden="true"
-          >
+          <svg viewBox="0 0 64 64" className="w-14 h-14 shrink-0" aria-hidden="true">
             <path
               d="M32 4L56 14v18c0 15.5-9.8 24.5-24 28C17.8 56.5 8 47.5 8 32V14L32 4z"
-              fill="#241c14"
-              stroke="#c79443"
-              strokeWidth="2.5"
+              fill="#221912"
+              stroke="#6b645c"
+              strokeWidth="3"
+            />
+            <path
+              d="M32 7L53 16v16c0 13.8-8.6 21.8-21 25C19.6 53.8 11 45.8 11 32V16L32 7z"
+              fill="none"
+              stroke="#c89b4b"
+              strokeWidth="1.4"
             />
             <path
               d="M19 37l4-14 9 7 9-7 4 14H19z"
-              fill="#c79443"
-              stroke="#17110b"
+              fill="#c89b4b"
+              stroke="#171009"
               strokeWidth="1.6"
               strokeLinejoin="round"
             />
@@ -46,7 +48,7 @@ export function TitleOverlay() {
           </svg>
 
           <div>
-            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-[#f4ead6] leading-none">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wider text-[#f0e2c6] leading-none">
               KING-MASTER
             </h1>
             <p className="text-xs sm:text-sm text-[#c9b796] mt-1.5">
@@ -58,11 +60,12 @@ export function TitleOverlay() {
         <button
           type="button"
           data-start="true"
+          data-testid="start-game-btn"
           onClick={(e) => {
             e.currentTarget.blur();
             startGame();
           }}
-          className="min-h-[48px] px-7 rounded bg-[#c79443] hover:bg-[#d7a452] active:scale-[0.98] text-[#17110b] font-semibold text-sm tracking-wide border border-[#ecd091] shadow-[0_6px_20px_rgba(0,0,0,0.5)] transition-all cursor-pointer whitespace-nowrap"
+          className="btn-iron btn-iron-active min-h-[48px] px-8 font-display font-bold text-sm tracking-wider cursor-pointer whitespace-nowrap"
         >
           Начать игру
         </button>

@@ -29,11 +29,7 @@ export function drawCellarSmokehouse(
   ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
 
   // Salting barrels
-  for (const [bx, by] of [
-    [x + 20, y + 22],
-    [x + 20, y + 42],
-    [x + 20, y + 62],
-  ]) {
+  for (const [bx, by] of [[x + 20, y + 22], [x + 20, y + 42], [x + 20, y + 62]]) {
     ctx.fillStyle = '#7c5534';
     ctx.beginPath();
     ctx.arc(bx, by, 7, 0, Math.PI * 2);
@@ -180,18 +176,59 @@ export function drawField(
   const h = b.height * TILE_SIZE - 8;
   const stage = plot?.stage ?? 'fallow';
   const growth = plot?.growthProgress ?? 0;
+  const isRestingFallow = Boolean(plot?.isFallow) && stage === 'fallow';
 
+  const isManured = Boolean(plot?.fertilizedByManure) && !isRestingFallow;
   const soilColor =
     season === 'winter'
       ? '#b7c2ca'
-      : stage === 'ready' || stage === 'harvested'
-        ? '#785e38'
-        : '#5a422b';
+      : isRestingFallow
+        ? '#6c5a3e'
+        : isManured
+          ? '#3b2818'
+          : stage === 'ready' || stage === 'harvested'
+            ? '#785e38'
+            : '#5a422b';
 
   ctx.fillStyle = soilColor;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 4);
   ctx.fill();
+  if (isManured && season !== 'winter') {
+    ctx.fillStyle = 'rgba(26, 17, 9, 0.34)';
+    for (let gy = y + 12; gy < y + h - 8; gy += 22) {
+      for (let gx = x + 12; gx < x + w - 8; gx += 24) {
+        ctx.fillRect(gx + ((gx + gy) % 5), gy, 3.5, 2.5);
+      }
+    }
+  }
+
+  if (isRestingFallow) {
+    // Light wild grass & clover tufts across resting three-field plot
+    const tuftColor = season === 'winter' ? '#9eb0a5' : '#6c8b48';
+    const cloverColor = season === 'winter' ? '#d4dee5' : '#cfd89b';
+    for (let gy = y + 14; gy < y + h - 10; gy += 18) {
+      for (let gx = x + 14; gx < x + w - 10; gx += 20) {
+        const shift = ((gx + gy) % 7) - 3;
+        ctx.strokeStyle = tuftColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(gx + shift, gy + 4);
+        ctx.lineTo(gx + shift - 3, gy - 2);
+        ctx.moveTo(gx + shift, gy + 4);
+        ctx.lineTo(gx + shift + 3, gy - 3);
+        ctx.stroke();
+        ctx.fillStyle = cloverColor;
+        ctx.beginPath();
+        ctx.arc(gx + shift + 4, gy + 2, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = '#6c5134';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x, y, w, h);
+    return;
+  }
 
   const cropColor =
     season === 'winter'

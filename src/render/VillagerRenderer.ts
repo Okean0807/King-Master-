@@ -100,7 +100,7 @@ export function isVillagerHiddenUnderOpaqueRoof(
     }
   }
   for (const b of buildings) {
-    if (b.status !== 'completed' || !BUILDINGS_CONFIG[b.typeId].hasRoof) continue;
+    if (b.status !== 'completed' || !BUILDINGS_CONFIG[b.typeId]?.hasRoof) continue;
     if (v.x >= b.x + 0.15 && v.x <= b.x + b.width - 0.15 && v.y >= b.y + 0.15 && v.y <= b.y + b.height - 0.15) {
       const roofAlpha = roofVisibleMap.get(b.id) ?? 1;
       if (roofAlpha >= 0.65) {
@@ -146,56 +146,60 @@ export class VillagerRenderer {
       if (isSelected) {
         ctx.save();
         ctx.strokeStyle = '#f2c568';
-        ctx.fillStyle = 'rgba(242, 197, 104, 0.22)';
+        ctx.fillStyle = 'rgba(242, 197, 104, 0.24)';
         ctx.lineWidth = Math.max(1.5, 2.2 / zoom);
         ctx.beginPath();
-        ctx.ellipse(px, py + 7.5, 11.5, 5.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py + 13.5, 13.5, 5.8, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
 
       const moving = Math.hypot(v.targetX - v.x, v.targetY - v.y) > 0.14;
-      const bob = moving ? -Math.abs(Math.sin(v.walkPhase)) * 2.2 : 0;
+      const bob = moving ? -Math.abs(Math.sin(v.walkPhase)) * 2.0 : 0;
       const swing =
         v.activity === 'building' || v.activity === 'working'
-          ? Math.sin(elapsedSec * 7.5 + v.homeSlot) * 0.38
+          ? Math.sin(elapsedSec * 7.5 + v.homeSlot) * 0.36
           : moving
-            ? Math.sin(v.walkPhase) * 0.14
+            ? Math.sin(v.walkPhase) * 0.16
             : 0;
 
       ctx.save();
       ctx.translate(px, py);
       drawBattleBrothersFigure(ctx, v, {
-        scale: 0.72,
+        scale: 0.94,
         showShadow: !v.isIndoors,
         bobOffset: bob,
         toolSwing: swing,
+        walkPhase: v.walkPhase,
+        isMoving: moving,
       });
       ctx.restore();
 
       const warning = getMostUrgentWarning(v);
       if (warning) {
-        drawNeedWarningIcon(ctx, px, py, warning, elapsedSec, zoom);
+        drawNeedWarningIcon(ctx, px, py - 6, warning, elapsedSec, zoom);
       }
 
-      // Show crisp screen-sized name label at close zoom (>= 2.5x) or when selected
-      if (isSelected || zoom >= 2.5) {
+      // Show crisp screen-sized name label when selected or at zoom >= 1.6x
+      if (isSelected || zoom >= 1.6) {
         const invZ = 1 / zoom;
         ctx.save();
-        ctx.translate(px, py + 11);
+        ctx.translate(px, py + 16.5);
         ctx.scale(invZ, invZ);
-        ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '600 11px "Manrope", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const textW = ctx.measureText(v.name).width + 12;
-        ctx.fillStyle = isSelected ? 'rgba(30, 21, 13, 0.92)' : 'rgba(22, 16, 11, 0.78)';
-        ctx.strokeStyle = isSelected ? 'rgba(242, 197, 104, 0.85)' : 'rgba(130, 104, 72, 0.45)';
-        ctx.lineWidth = 1;
-        ctx.fillRect(-textW * 0.5, 2, textW, 18);
-        ctx.strokeRect(-textW * 0.5, 2, textW, 18);
+        ctx.fillStyle = isSelected ? 'rgba(28, 20, 12, 0.94)' : 'rgba(20, 14, 9, 0.82)';
+        ctx.strokeStyle = isSelected ? 'rgba(232, 184, 88, 0.92)' : 'rgba(98, 86, 72, 0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(-textW * 0.5, 2, textW, 17, 2);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = isSelected ? '#f6d17c' : '#efe3cc';
-        ctx.fillText(v.name, 0, 11.5);
+        ctx.fillText(v.name, 0, 10.8);
         ctx.restore();
       }
     }

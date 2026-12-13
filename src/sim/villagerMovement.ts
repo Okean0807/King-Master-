@@ -225,20 +225,17 @@ export function chooseWorkDestination(
     }
   }
 
+  if (role === 'herder') {
+    const barn = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'barn');
+    if (barn) {
+      return { target: buildingWorkSpot(barn, slotIdx), activity: 'working', targetBuildingId: barn.id, label: 'Ухаживает за скотом в хлеву' };
+    }
+  }
+
   if (role === 'smith') {
-    const smithy = findNearestBuilding(
-      buildings,
-      x,
-      y,
-      (b) => b.status === 'completed' && b.typeId === 'smithy',
-    );
+    const smithy = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'smithy');
     if (smithy) {
-      return {
-        target: buildingWorkSpot(smithy, slotIdx),
-        activity: 'working',
-        targetBuildingId: smithy.id,
-        label: 'Работает в кузнице',
-      };
+      return { target: buildingWorkSpot(smithy, slotIdx), activity: 'working', targetBuildingId: smithy.id, label: 'Работает в кузнице' };
     }
   }
 

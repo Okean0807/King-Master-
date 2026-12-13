@@ -13,6 +13,12 @@ export interface FieldPlotState {
   readonly harvestProgress: number;
   readonly seedSpent: boolean;
   readonly frostDamaged: boolean;
+  readonly fertility: number;
+  readonly harvestsCount: number;
+  readonly isFallow: boolean;
+  readonly fertilizedByManure: boolean;
+  readonly wasSownThisYear: boolean;
+  readonly restedFullCycle: boolean;
 }
 
 export interface FarmingStepResult {
@@ -35,7 +41,44 @@ export function createEmptyFieldPlot(buildingId: string): FieldPlotState {
     harvestProgress: 0,
     seedSpent: false,
     frostDamaged: false,
+    fertility: 100,
+    harvestsCount: 0,
+    isFallow: false,
+    fertilizedByManure: false,
+    wasSownThisYear: false,
+    restedFullCycle: false,
   };
+}
+
+export function normalizeFieldPlot(buildingId: string, raw?: Partial<FieldPlotState>): FieldPlotState {
+  const base = createEmptyFieldPlot(buildingId);
+  if (!raw) return base;
+  const stage = raw.stage ?? base.stage;
+  return {
+    ...base,
+    ...raw,
+    buildingId,
+    fertility:
+      typeof raw.fertility === 'number' && Number.isFinite(raw.fertility)
+        ? Math.max(0, Math.min(100, raw.fertility))
+        : 100,
+    harvestsCount:
+      typeof raw.harvestsCount === 'number' && Number.isFinite(raw.harvestsCount)
+        ? Math.max(0, Math.floor(raw.harvestsCount))
+        : 0,
+    isFallow: Boolean(raw.isFallow),
+    fertilizedByManure: Boolean(raw.fertilizedByManure),
+    wasSownThisYear:
+      typeof raw.wasSownThisYear === 'boolean' ? raw.wasSownThisYear : stage !== 'fallow',
+    restedFullCycle: Boolean(raw.restedFullCycle),
+  };
+}
+
+export function fertilityForCompletedHarvests(harvestsCount: number): number {
+  const rules = PRODUCTION_RULES.farming;
+  if (harvestsCount < rules.fullFertilityHarvests) return 100;
+  if (harvestsCount === rules.fullFertilityHarvests) return rules.fourthHarvestFertility;
+  return rules.exhaustedFertility;
 }
 
 export function syncFieldPlots(
@@ -45,10 +88,71 @@ export function syncFieldPlots(
   const next: Record<string, FieldPlotState> = {};
   for (const b of buildings) {
     if (b.typeId === 'field' && b.status === 'completed') {
-      next[b.id] = existing[b.id] ?? createEmptyFieldPlot(b.id);
+      next[b.id] = existing[b.id]
+        ? normalizeFieldPlot(b.id, existing[b.id])
+        : createEmptyFieldPlot(b.id);
     }
   }
   return next;
+}
+
+export function toggleFieldFallowMode(
+  buildings: readonly BuildingInstance[],
+  existing: Readonly<Record<string, FieldPlotState>>,
+  buildingId: string,
+): Record<string, FieldPlotState> {
+  const plots = syncFieldPlots(buildings, existing);
+  const current = plots[buildingId];
+  if (!current) return plots;
+  plots[buildingId] = {
+    ...current,
+    isFallow: !current.isFallow,
+  };
+  return plots;
+}
+
+function resetPlotForWinter(
+  plot: FieldPlotState,
+  dayNumber: number,
+  logs: SettlementEventLogEntry[],
+): FieldPlotState {
+  const rules = PRODUCTION_RULES.farming;
+  const restedFullYear = plot.restedFullCycle && !plot.wasSownThisYear;
+  let nextFertility = plot.fertility;
+  let nextHarvests = plot.harvestsCount;
+  let nextIsFallow = plot.isFallow;
+
+  if (restedFullYear) {
+    if (plot.fertility < rules.fallowRestoredFertility || plot.harvestsCount > 0) {
+      nextFertility = Math.max(plot.fertility, rules.fallowRestoredFertility);
+      nextHarvests = 0;
+      nextIsFallow = false;
+      logs.push({
+        id: `fallow-restore-${dayNumber}-${plot.buildingId}`,
+        day: dayNumber,
+        kind: 'farm',
+        text: `Поле отдохнуло под паром — плодородие восстановлено до ${nextFertility}%`,
+      });
+    } else {
+      nextIsFallow = false;
+    }
+  }
+
+  return {
+    ...plot,
+    stage: 'fallow',
+    sowProgress: 0,
+    growthProgress: 0,
+    harvestProgress: 0,
+    seedSpent: false,
+    frostDamaged: false,
+    fertility: nextFertility,
+    harvestsCount: nextHarvests,
+    isFallow: nextIsFallow,
+    fertilizedByManure: false,
+    wasSownThisYear: false,
+    restedFullCycle: false,
+  };
 }
 
 export function stepDailyFarming(
@@ -60,6 +164,7 @@ export function stepDailyFarming(
   dayNumber: number,
   farmerLaborDays: number,
   hasToolOrHighSkill: boolean,
+  manureYieldMultiplier = 1.08,
 ): FarmingStepResult {
   const plots = syncFieldPlots(buildings, existingPlots);
   const rules = PRODUCTION_RULES.farming;
@@ -68,26 +173,27 @@ export function stepDailyFarming(
   let remainingLabor = Math.max(0, farmerLaborDays);
   const logs: SettlementEventLogEntry[] = [];
 
-  const fieldIds = Object.keys(plots);
-
-  for (const fieldId of fieldIds) {
+  for (const fieldId of Object.keys(plots)) {
     let plot = plots[fieldId];
 
-    // Winter resets all plots to fallow ready for next spring
+    // Winter resets seasonal crop state & restores rested fallow fields to 95% fertility
     if (season === 'winter') {
-      if (plot.stage !== 'fallow') {
-        plots[fieldId] = createEmptyFieldPlot(fieldId);
+      if (plot.stage !== 'fallow' || plot.wasSownThisYear || plot.restedFullCycle) {
+        plots[fieldId] = resetPlotForWinter(plot, dayNumber, logs);
       }
       continue;
     }
 
-    // Spring: sow fallow/sowing fields (60 kg grain seed, 10 worker-days)
+    // Spring: sow non-fallow fields (60 kg grain seed, 10 worker-days)
     if (season === 'spring') {
       if (plot.stage === 'harvested') {
-        plot = createEmptyFieldPlot(fieldId);
+        plot = resetPlotForWinter(plot, dayNumber, logs);
+      }
+      if (plot.isFallow && plot.stage === 'fallow') {
+        plots[fieldId] = plot;
+        continue;
       }
       if (plot.stage === 'fallow' && remainingLabor > 0) {
-        // Sowing uses grain including seed reserve (that is the purpose of the seed reserve)
         if (resources.grain >= rules.seedCostGrainKg) {
           resources.grain = round2(resources.grain - rules.seedCostGrainKg);
           grainDeltaKg = round2(grainDeltaKg - rules.seedCostGrainKg);
@@ -95,6 +201,7 @@ export function stepDailyFarming(
             ...plot,
             stage: 'sowing',
             seedSpent: true,
+            wasSownThisYear: true,
             sowProgress: 0,
             growthProgress: 0.05,
           };
@@ -154,8 +261,11 @@ export function stepDailyFarming(
       continue;
     }
 
-    // Autumn: ripe fields become ready for harvest; frost after day 125 cuts yield by 25%
+    // Autumn: ripe fields become ready for harvest; rested fallow fields qualify for winter restore
     if (season === 'autumn') {
+      if (plot.isFallow && !plot.wasSownThisYear && !plot.restedFullCycle) {
+        plot = { ...plot, restedFullCycle: true };
+      }
       if (plot.stage === 'growing') {
         plot = { ...plot, stage: 'ready', growthProgress: 1, harvestProgress: 0 };
       }
@@ -178,18 +288,34 @@ export function stepDailyFarming(
             const baseYield = hasToolOrHighSkill
               ? rules.skilledOrToolHarvestGrainKg
               : rules.baseHarvestGrainKg;
+            const fertilityScale = plot.fertilizedByManure
+              ? manureYieldMultiplier
+              : Math.max(0.25, plot.fertility / 100);
+            const rawYield = baseYield * fertilityScale;
             const finalYield = Math.round(
-              plot.frostDamaged ? baseYield * rules.frostPenaltyMultiplier : baseYield,
+              plot.frostDamaged ? rawYield * rules.frostPenaltyMultiplier : rawYield,
             );
             resources.grain = round2(resources.grain + finalYield);
             grainDeltaKg = round2(grainDeltaKg + finalYield);
             harvestedGrainKg = round2(harvestedGrainKg + finalYield);
-            plot = { ...plot, stage: 'harvested', harvestProgress: 1 };
+
+            const nextHarvests = plot.fertilizedByManure ? plot.harvestsCount : plot.harvestsCount + 1;
+            const nextFertility = plot.fertilizedByManure
+              ? plot.fertility
+              : fertilityForCompletedHarvests(nextHarvests);
+            plot = {
+              ...plot,
+              stage: 'harvested',
+              harvestProgress: 1,
+              harvestsCount: nextHarvests,
+              fertility: nextFertility,
+            };
+            const manureTag = plot.fertilizedByManure ? ', навоз' : '';
             logs.push({
               id: `harvest-${dayNumber}-${fieldId}`,
               day: dayNumber,
               kind: 'farm',
-              text: `Жатва: убрано +${finalYield} кг зерна${plot.frostDamaged ? ' (после заморозков)' : ''}`,
+              text: `Жатва: убрано +${finalYield} кг зерна (плодородие ${nextFertility}%${manureTag}${plot.frostDamaged ? ', после заморозков' : ''})`,
             });
           } else {
             plot = { ...plot, harvestProgress: round2(nextHarv) };

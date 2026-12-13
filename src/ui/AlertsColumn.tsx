@@ -5,15 +5,26 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
   if (kind === 'death') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
-        <path d="M8 2.5V13.5M4.5 6H11.5" stroke="#f29b94" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M8 2.5V13.5M4.5 6H11.5" stroke="#e47262" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === 'settler') {
+    return (
+      <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
+        <circle cx="8" cy="5.2" r="2.6" fill="#a9d888" />
+        <path
+          d="M3.5 13.2C3.8 10.4 5.6 9 8 9C10.4 9 12.2 10.4 12.5 13.2"
+          fill="#6f9e4c"
+        />
       </svg>
     );
   }
   if (kind === 'merchant') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
-        <circle cx="8" cy="8" r="5.5" fill="#d9a448" stroke="#f5e3be" strokeWidth="1.2" />
-        <path d="M8 5V11M6.2 7.2H9.8" stroke="#24190d" strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="8" cy="8" r="5.5" fill="#c89b4b" stroke="#f0e2c6" strokeWidth="1.2" />
+        <path d="M8 5V11M6.2 7.2H9.8" stroke="#1e150e" strokeWidth="1.3" strokeLinecap="round" />
       </svg>
     );
   }
@@ -22,7 +33,7 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
         <path
           d="M8.5 2C11.5 5.2 12.2 7.8 11.4 10.6C10.8 12.5 9.6 13.8 8 13.8C5.4 13.8 4 11.8 4.4 9.2C4.8 7.1 6.4 5.4 7.2 4.2C7.4 5.5 8.1 6.1 8.5 6.4C8.9 5 8.8 3.6 8.5 2Z"
-          fill="#eb8a44"
+          fill="#e28743"
         />
       </svg>
     );
@@ -44,11 +55,11 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
         <path
           d="M2.5 8.5H13.5C13.5 11.4 11.1 13.5 8 13.5C4.9 13.5 2.5 11.4 2.5 8.5Z"
-          fill="#f4a261"
+          fill="#df9857"
         />
         <path
           d="M4.5 6.5C5.2 5 6.5 4.2 8 4.2C9.5 4.2 10.8 5 11.5 6.5"
-          stroke="#f4d5a6"
+          stroke="#f0e2c6"
           strokeWidth="1.3"
           fill="none"
         />
@@ -59,7 +70,7 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
     <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
       <path
         d="M2.5 8L8 3.2L13.5 8M4.5 7.5V13H11.5V7.5"
-        stroke="#e6be76"
+        stroke="#c89b4b"
         strokeWidth="1.4"
         fill="none"
         strokeLinecap="round"
@@ -78,17 +89,17 @@ export function AlertsColumn() {
 
   return (
     <aside
-      className="flex flex-col gap-1 sm:gap-1.5 max-w-[210px] sm:max-w-[245px]"
+      className="flex flex-col gap-1 sm:gap-1.5 max-w-[215px] sm:max-w-[250px]"
       aria-label="Слот оповещений"
       data-testid="alerts-slot"
     >
       {alerts.map((alert) => {
-        const styleClass =
+        const variantClass =
           alert.severity === 'danger'
-            ? 'bg-[#2c1714]/95 border-[#8f4438] text-[#f8dcd6] hover:bg-[#3b1f1a]'
+            ? 'btn-iron-crimson text-[#f7dcd6]'
             : alert.severity === 'info'
-              ? 'bg-[#262013]/95 border-[#b3863b] text-[#f6e3b9] hover:bg-[#352c1a]'
-              : 'bg-[#282014]/95 border-[#80653a] text-[#f5e3be] hover:bg-[#352a1b]';
+              ? 'border-[#8c6223] border-t-[#c89b4b] bg-[#2a2115] text-[#f4e4c2]'
+              : 'border-[#6b5332] border-t-[#9d7a46] bg-[#271f15] text-[#f0e2c6]';
 
         return (
           <button
@@ -108,7 +119,7 @@ export function AlertsColumn() {
               }
               e.currentTarget.blur();
             }}
-            className={`pointer-events-auto min-h-[34px] sm:min-h-[38px] flex items-center gap-1.5 sm:gap-2 px-2 py-1 rounded border text-left text-[11px] sm:text-xs font-semibold shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-colors cursor-pointer ${styleClass}`}
+            className={`pointer-events-auto btn-iron min-h-[34px] sm:min-h-[38px] flex items-center gap-1.5 sm:gap-2 px-2 py-1 text-left text-[11px] sm:text-xs font-semibold cursor-pointer ${variantClass}`}
           >
             <AlertGlyph kind={alert.kind} />
             <span className="truncate">{alert.message}</span>

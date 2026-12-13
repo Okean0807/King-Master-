@@ -37,13 +37,13 @@ export function PlacementConfirmBar() {
 
   return (
     <div
-      className="fixed bottom-[62px] sm:bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[calc(100vw-16px)] sm:w-auto max-w-md bg-[#1b1510]/96 border border-[#6e5940] rounded-md px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] flex flex-wrap items-center justify-center gap-2"
+      className="fixed bottom-[64px] sm:bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[calc(100vw-16px)] sm:w-auto max-w-md panel-wood frame-iron px-3 py-2 flex flex-wrap items-center justify-center gap-2"
       data-testid="placement-confirm-bar"
     >
       <div className="min-w-[160px]">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#f3e8d2]">
+        <div className="flex items-center gap-2 text-xs font-display font-bold text-[#f0e2c6]">
           <span>{cfg.name}</span>
-          <span className="font-mono-num text-[11px] text-[#c79443]">
+          <span className="font-mono-num text-[11px] font-semibold text-[#c89b4b]">
             {cfg.width}×{cfg.height}
           </span>
         </div>
@@ -51,9 +51,9 @@ export function PlacementConfirmBar() {
           className={`text-[11px] leading-snug ${
             buildPlacement.pinned
               ? validation.valid && resCheck.ok
-                ? 'text-[#97c978]'
-                : 'text-[#e37b6d]'
-              : 'text-[#bfb092]'
+                ? 'text-[#89be63]'
+                : 'text-[#df6a58]'
+              : 'text-[#c4b494]'
           }`}
           data-testid="placement-status-text"
         >
@@ -71,7 +71,7 @@ export function PlacementConfirmBar() {
               jumpToValidPierSpot();
               e.currentTarget.blur();
             }}
-            className="min-h-[44px] px-2.5 rounded border border-[#524331] bg-[#261e17] hover:bg-[#34291f] text-xs font-semibold text-[#e6d5b5] whitespace-nowrap cursor-pointer"
+            className="btn-iron min-h-[42px] px-2.5 text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             К берегу
           </button>
@@ -87,10 +87,8 @@ export function PlacementConfirmBar() {
               confirmPlacement();
               e.currentTarget.blur();
             }}
-            className={`min-h-[44px] px-3.5 rounded border text-xs font-semibold whitespace-nowrap transition-colors ${
-              canConfirm
-                ? 'bg-[#36562a] border-[#82b86a] text-[#f3f8ef] hover:bg-[#426934] cursor-pointer'
-                : 'bg-[#2a221b] border-[#46382b] text-[#8d7d66] cursor-not-allowed'
+            className={`btn-iron min-h-[42px] px-3.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+              canConfirm ? 'btn-iron-verdant' : ''
             }`}
           >
             ✓ Построить
@@ -105,7 +103,7 @@ export function PlacementConfirmBar() {
             cancelPlacement();
             e.currentTarget.blur();
           }}
-          className="min-h-[44px] px-3 rounded border border-[#5c3a32] bg-[#311d19] hover:bg-[#432721] text-xs font-semibold text-[#f1d5cf] whitespace-nowrap cursor-pointer"
+          className="btn-iron btn-iron-crimson min-h-[42px] px-3 text-xs font-semibold whitespace-nowrap cursor-pointer"
         >
           ✕ Отмена
         </button>

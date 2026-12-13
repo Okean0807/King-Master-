@@ -1,35 +1,131 @@
 import { useState } from 'react';
 import {
+  ALL_BUILDING_ORDER,
   BUILDING_CATEGORIES,
   BUILDINGS_CONFIG,
-  TIER1_BUILDING_ORDER,
   type BuildingCategory,
+  type BuildingTypeId,
 } from '../data/buildingsConfig';
 import { hasEnoughResources } from '../sim/buildingSystem';
+import { getTier2UpgradeStatus } from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
 
 export function BuildMenuPanel() {
   const [filter, setFilter] = useState<BuildingCategory | 'all'>('all');
+  const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const settlement = useGameStore((s) => s.settlement);
+  const instantBuild = useGameStore((s) => s.instantBuild);
   const closeMenu = useGameStore((s) => s.closeMenu);
   const startBuildingPlacement = useGameStore((s) => s.startBuildingPlacement);
+  const upgradeToTier2 = useGameStore((s) => s.upgradeToTier2);
 
-  const visibleIds = TIER1_BUILDING_ORDER.filter((id) =>
+  const visibleIds = ALL_BUILDING_ORDER.filter((id) =>
     filter === 'all' ? true : BUILDINGS_CONFIG[id].category === filter,
   );
+  const tier1Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 1);
+  const tier2Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 2);
+  const tierStatus = getTier2UpgradeStatus(settlement);
+
+  const renderCard = (id: BuildingTypeId) => {
+    const cfg = BUILDINGS_CONFIG[id];
+    const resCheck = hasEnoughResources(settlement.resources, cfg.cost);
+    const tierLocked = cfg.tier > settlement.settlementTier;
+    const canBuild = resCheck.ok && !tierLocked;
+
+    return (
+      <button
+        key={cfg.id}
+        type="button"
+        tabIndex={-1}
+        disabled={!canBuild}
+        data-testid={`build-card-${cfg.id}`}
+        onClick={(e) => {
+          startBuildingPlacement(cfg.id);
+          e.currentTarget.blur();
+        }}
+        className={`inset-slot text-left p-2 flex flex-col gap-1 transition-colors ${
+          canBuild
+            ? 'hover:border-[#c89b4b] hover:bg-[#231a12] active:translate-y-[1px] cursor-pointer'
+            : 'opacity-55 cursor-not-allowed'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-1.5 w-full">
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="font-display text-xs font-bold text-[#f0e2c6] leading-tight truncate">
+              {cfg.name}
+            </span>
+            {cfg.tier === 2 && (
+              <span
+                data-testid={`tier2-badge-${cfg.id}`}
+                className="font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#b7893a] bg-[#2e2212] text-[#f0cf88] shrink-0"
+              >
+                Тир 2
+              </span>
+            )}
+          </div>
+          <span className="font-mono-num text-[10px] font-semibold text-[#c89b4b] shrink-0">
+            {cfg.width}×{cfg.height}
+          </span>
+        </div>
+
+        <p className="text-[10px] text-[#baa98b] leading-snug">{cfg.shortEffect}</p>
+
+        {tierLocked && (
+          <div className="text-[10px] font-semibold text-[#df9c59]">
+            Откроется в «Укреплённом дворе»
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num pt-1 mt-auto border-t border-[#322b24] w-full">
+          {cfg.cost.logs > 0 && (
+            <span
+              className={
+                resCheck.missing.logs > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
+              }
+            >
+              Брёвна: {cfg.cost.logs} шт.
+            </span>
+          )}
+          {cfg.cost.stone > 0 && (
+            <span
+              className={
+                resCheck.missing.stone > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
+              }
+            >
+              Камень: {cfg.cost.stone} кг
+            </span>
+          )}
+          {cfg.cost.clay > 0 && (
+            <span
+              className={
+                resCheck.missing.clay > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
+              }
+            >
+              Глина: {cfg.cost.clay} кг
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  };
 
   return (
     <section
-      className="pointer-events-auto w-full sm:w-[400px] max-w-md max-h-[52vh] sm:max-h-[55vh] flex flex-col bg-[#1b1510]/96 border border-[#5c4a35] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
-      aria-label="Строительство Тира 1"
+      className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[58vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
+      aria-label="Строительство Тира 1 и Тира 2"
       data-testid="build-menu-panel"
     >
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#3f3224] bg-[#221a13]">
-        <div>
-          <h2 className="font-display text-xs sm:text-sm font-semibold text-[#f3e8d2] leading-tight">
-            Строительство · Тир 1
+      <div className="panel-wood-header flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
+        <div className="min-w-0">
+          <h2 className="font-display text-xs sm:text-sm font-bold text-[#f0e2c6] leading-tight">
+            Строительство · Тир {settlement.settlementTier >= 2 ? '1–2' : '1'}
+            {instantBuild && (
+              <span className="ml-1.5 font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#6f9e4c] bg-[#1d2c15] text-[#a9d888]">
+                INSTANT
+              </span>
+            )}
           </h2>
-          <p className="text-[10px] sm:text-[11px] text-[#baa98a]">
+          <p className="text-[10px] sm:text-[11px] text-[#baa98a] truncate">
             Выберите постройку и тапните по карте
           </p>
         </div>
@@ -38,25 +134,23 @@ export function BuildMenuPanel() {
           tabIndex={-1}
           aria-label="Закрыть меню стройки"
           onClick={closeMenu}
-          className="min-w-[36px] min-h-[36px] -my-0.5 -mr-0.5 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
+          className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer"
         >
           ×
         </button>
       </div>
 
-      {/* Compact category filter bar */}
-      <div className="flex items-center gap-1 px-2.5 py-1.5 border-b border-[#34291e] bg-[#18130e] overflow-x-auto hud-scroll-hide">
+      {/* Category filter bar — forged iron tabs */}
+      <div className="flex items-center gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#18120c] overflow-x-auto hud-scroll-hide shrink-0">
         <button
           type="button"
           tabIndex={-1}
           onClick={() => setFilter('all')}
-          className={`min-h-[32px] px-2.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
-            filter === 'all'
-              ? 'bg-[#c79443] text-[#17110b] border-[#e6be76]'
-              : 'bg-[#261e17] text-[#cbbba0] border-[#423527] hover:bg-[#32271e]'
+          className={`btn-iron min-h-[30px] px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            filter === 'all' ? 'btn-iron-active' : ''
           }`}
         >
-          Все ({TIER1_BUILDING_ORDER.length})
+          Все ({ALL_BUILDING_ORDER.length})
         </button>
         {BUILDING_CATEGORIES.map((cat) => (
           <button
@@ -64,10 +158,8 @@ export function BuildMenuPanel() {
             type="button"
             tabIndex={-1}
             onClick={() => setFilter(cat.id)}
-            className={`min-h-[32px] px-2.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
-              filter === cat.id
-                ? 'bg-[#c79443] text-[#17110b] border-[#e6be76]'
-                : 'bg-[#261e17] text-[#cbbba0] border-[#423527] hover:bg-[#32271e]'
+            className={`btn-iron min-h-[30px] px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+              filter === cat.id ? 'btn-iron-active' : ''
             }`}
           >
             {cat.label}
@@ -75,75 +167,106 @@ export function BuildMenuPanel() {
         ))}
       </div>
 
-      {/* Scrollable grid of Tier-1 buildings */}
-      <div className="flex-1 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-        {visibleIds.map((id) => {
-          const cfg = BUILDINGS_CONFIG[id];
-          const resCheck = hasEnoughResources(settlement.resources, cfg.cost);
-          const canAfford = resCheck.ok;
+      {/* Scrollable grid of Tier 1 & Tier 2 buildings with inline Tier 1 -> Tier 2 upgrade block */}
+      <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2 space-y-2">
+        {tier1Ids.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
+            {tier1Ids.map(renderCard)}
+          </div>
+        )}
 
-          return (
+        {tier2Ids.length > 0 && !tierStatus.isTier2 && (
+          <div
+            className="inset-slot !border-[#8b6b37] bg-[#1c150e] p-2.5 space-y-2"
+            data-testid="build-tier2-upgrade-card"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-xs font-bold text-[#f0cf88]">
+                Тир 1 → Тир 2 · Укреплённый двор
+              </span>
+              <span className="font-mono-num text-[10px] text-[#b8a586]">Herrenhof</span>
+            </div>
+
+            <div className="space-y-1 text-[11px]">
+              <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
+                <span className="text-[#c5b596]">Жители ≥ {tierStatus.populationRequired}</span>
+                <span
+                  className={`font-mono-num font-bold ${
+                    tierStatus.populationOk ? 'text-[#89be63]' : 'text-[#df6a58]'
+                  }`}
+                >
+                  {tierStatus.populationCount}/{tierStatus.populationRequired}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
+                <span className="text-[#c5b596]">Кузница + Погреб или Пристань</span>
+                <span
+                  className={`font-mono-num font-bold shrink-0 ${
+                    tierStatus.buildingsOk ? 'text-[#89be63]' : 'text-[#df6a58]'
+                  }`}
+                >
+                  {tierStatus.buildingsOk ? 'Готово' : 'Нет'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
+                <span className="text-[#c5b596]">Казна ≥ {tierStatus.treasuryRequired} пф.</span>
+                <span
+                  className={`font-mono-num font-bold ${
+                    tierStatus.treasuryOk ? 'text-[#89be63]' : 'text-[#df6a58]'
+                  }`}
+                >
+                  {Math.round(tierStatus.treasuryPfennigs)} пф.
+                </span>
+              </div>
+            </div>
+
             <button
-              key={cfg.id}
               type="button"
               tabIndex={-1}
-              disabled={!canAfford}
-              data-testid={`build-card-${cfg.id}`}
+              disabled={!tierStatus.canUpgrade}
+              data-testid="build-upgrade-tier2-btn"
               onClick={(e) => {
-                startBuildingPlacement(cfg.id);
+                const res = upgradeToTier2();
+                setUpgradeNotice(
+                  res.ok
+                    ? 'Поселение возведено в Укреплённый двор! Постройки Тира 2 открыты.'
+                    : res.reason ?? null,
+                );
                 e.currentTarget.blur();
               }}
-              className={`text-left p-2 rounded border flex flex-col gap-1 transition-colors ${
-                canAfford
-                  ? 'bg-[#251d16] border-[#4d3e2e] hover:bg-[#32271e] hover:border-[#c79443] cursor-pointer'
-                  : 'bg-[#1f1813] border-[#3a2e23] opacity-60 cursor-not-allowed'
+              className={`btn-iron w-full min-h-[38px] px-2.5 text-xs font-bold ${
+                tierStatus.canUpgrade
+                  ? 'btn-iron-active cursor-pointer'
+                  : 'opacity-55 cursor-not-allowed'
               }`}
             >
-              <div className="flex items-start justify-between gap-1.5 w-full">
-                <span className="text-xs font-semibold text-[#f3e8d2] leading-tight">
-                  {cfg.name}
-                </span>
-                <span className="font-mono-num text-[10px] text-[#c79443] shrink-0">
-                  {cfg.width}×{cfg.height}
-                </span>
-              </div>
-
-              <p className="text-[10px] text-[#b9a88a] leading-snug">
-                {cfg.shortEffect}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num pt-0.5 border-t border-[#362b20]">
-                {cfg.cost.logs > 0 && (
-                  <span
-                    className={
-                      resCheck.missing.logs > 0 ? 'text-[#e3786a] font-semibold' : 'text-[#d8c7a7]'
-                    }
-                  >
-                    Брёвна: {cfg.cost.logs} шт.
-                  </span>
-                )}
-                {cfg.cost.stone > 0 && (
-                  <span
-                    className={
-                      resCheck.missing.stone > 0 ? 'text-[#e3786a] font-semibold' : 'text-[#d8c7a7]'
-                    }
-                  >
-                    Камень: {cfg.cost.stone} кг
-                  </span>
-                )}
-                {cfg.cost.clay > 0 && (
-                  <span
-                    className={
-                      resCheck.missing.clay > 0 ? 'text-[#e3786a] font-semibold' : 'text-[#d8c7a7]'
-                    }
-                  >
-                    Глина: {cfg.cost.clay} кг
-                  </span>
-                )}
-              </div>
+              Повысить до Укреплённого двора (−{tierStatus.upgradeCostPfennigs} пф.)
             </button>
-          );
-        })}
+          </div>
+        )}
+
+        {upgradeNotice && (
+          <div
+            className="inset-slot !border-[#6f9e4c] bg-[#1b2914] px-2.5 py-1.5 text-[11px] text-[#c7e8ad]"
+            data-testid="build-tier2-upgrade-feedback"
+          >
+            {upgradeNotice}
+          </div>
+        )}
+
+        {tier2Ids.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+              <span>Постройки Тира 2</span>
+              <span className="font-mono-num text-[#9f8e71]">
+                {tierStatus.isTier2 ? 'Открыто' : 'Заблокировано'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
+              {tier2Ids.map(renderCard)}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

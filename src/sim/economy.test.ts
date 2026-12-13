@@ -194,6 +194,12 @@ test('Overland caravan & river ladya schedules, markups, cargo limits, deals, al
         harvestProgress: 0,
         seedSpent: true,
         frostDamaged: false,
+        fertility: 100,
+        harvestsCount: 0,
+        isFallow: false,
+        fertilizedByManure: false,
+        wasSownThisYear: true,
+        restedFullCycle: false,
       },
     },
   };

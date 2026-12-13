@@ -10,6 +10,7 @@ export type HudAlertKind =
   | 'cold'
   | 'homeless'
   | 'merchant'
+  | 'settler'
   | 'firewood_winter'
   | 'frost_harvest'
   | 'death';
@@ -38,6 +39,19 @@ export function buildAllSettlementAlerts(
       kind: 'death',
       severity: 'danger',
       message: latestDeath.text,
+    });
+  }
+
+  // 0b. Recent settler arrival alert (latest arrival within 3 days)
+  const latestSettler = settlement.eventLog.find((e) => e.id.startsWith('settler-'));
+  const settlerDayDiff = latestSettler ? dayOfYear - (((latestSettler.day - 1) % 180) + 1) : -1;
+  if (latestSettler && settlerDayDiff >= 0 && settlerDayDiff <= 3) {
+    alerts.push({
+      id: `alert-${latestSettler.id}`,
+      kind: 'settler',
+      severity: 'info',
+      villagerId: settlement.lastImmigrantVillagerId ?? undefined,
+      message: latestSettler.text.replace('По торговому тракту ', ''),
     });
   }
 

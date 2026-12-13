@@ -10,6 +10,7 @@ import {
 } from '../data/tradeConfig';
 import { getNextMerchantSchedule } from '../sim/trade';
 import { useGameStore } from '../store/gameStore';
+import { TradeLivestockList } from './TradeLivestockList';
 
 function formatNum(v: number): string {
   return Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1);
@@ -25,6 +26,7 @@ export function TradePanel() {
   const defaultChannel: MerchantChannelId =
     settlement.merchants.river && !settlement.merchants.overland ? 'river' : 'overland';
   const [selectedChannel, setSelectedChannel] = useState<MerchantChannelId>(defaultChannel);
+  const [subTab, setSubTab] = useState<'goods' | 'livestock'>('goods');
   const [notice, setNotice] = useState<string | null>(null);
 
   const activeVisit = settlement.merchants[selectedChannel];
@@ -48,14 +50,14 @@ export function TradePanel() {
 
   return (
     <section
-      className="pointer-events-auto w-full sm:w-[410px] max-w-md max-h-[52vh] sm:max-h-[55vh] flex flex-col bg-[#1b1510]/97 border border-[#614e38] rounded shadow-[0_10px_28px_rgba(0,0,0,0.62)] overflow-hidden"
+      className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[60vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
       aria-label="Торговля поселения"
       data-testid="trade-panel"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#3f3224] bg-[#221a13]">
+      <div className="panel-wood-header flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
         <div className="min-w-0">
-          <h2 className="font-display text-xs sm:text-sm font-semibold text-[#f3e8d2] leading-tight">
+          <h2 className="font-display text-xs sm:text-sm font-bold text-[#f0e2c6] leading-tight">
             Торговля и купцы
           </h2>
           <p className="text-[10px] sm:text-[11px] text-[#baa98a] font-mono-num">
@@ -67,14 +69,16 @@ export function TradePanel() {
           tabIndex={-1}
           aria-label="Закрыть панель торговли"
           onClick={closeMenu}
-          className="min-w-[36px] min-h-[36px] -my-0.5 -mr-0.5 flex items-center justify-center rounded border border-[#453829] bg-[#261e17] text-[#e8dac0] hover:bg-[#34291f] cursor-pointer"
+          className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer"
         >
           ×
         </button>
       </div>
 
-      {/* Two channel status tabs */}
-      <div className="grid grid-cols-2 gap-1.5 px-2.5 py-1.5 bg-[#16110d] border-b border-[#382d22]">
+      {/* Unified scrollable content so compact landscape viewports never clip the list */}
+      <div className="flex-1 min-h-0 overflow-y-auto iron-scroll">
+      {/* Two channel status forged tabs */}
+      <div className="grid grid-cols-2 gap-1.5 px-2.5 py-1.5 bg-[#17110c] border-b border-[#3d3a37]">
         {(['overland', 'river'] as const).map((ch) => {
           const visit = settlement.merchants[ch];
           const isSelected = selectedChannel === ch;
@@ -101,23 +105,25 @@ export function TradePanel() {
                 setNotice(null);
                 e.currentTarget.blur();
               }}
-              className={`min-h-[42px] px-2 py-1 rounded border text-left transition-colors cursor-pointer ${
+              className={`btn-iron min-h-[42px] px-2 py-1 text-left cursor-pointer ${
                 isSelected
-                  ? 'bg-[#33271a] border-[#c79443] text-[#f5e7c9]'
-                  : 'bg-[#221b14] border-[#403427] text-[#cbbba0] hover:bg-[#2b2219]'
+                  ? '!border-[#c89b4b] !border-t-[#e6c47e] shadow-[inset_0_0_12px_rgba(200,155,75,0.22),0_0_8px_rgba(200,155,75,0.18)]'
+                  : ''
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold truncate">{title}</span>
+                <span className="font-display text-xs font-bold text-[#f0e2c6] truncate">
+                  {title}
+                </span>
                 <span
                   className={`text-[10px] font-mono-num font-bold ${
-                    visit ? 'text-[#96cc6f]' : 'text-[#9d8b6c]'
+                    visit ? 'text-[#89be63]' : 'text-[#9d8e72]'
                   }`}
                 >
                   {visit ? `${visit.daysRemaining} дн.` : 'Нет'}
                 </span>
               </div>
-              <div className="text-[10px] text-[#a79578] truncate mt-0.5">
+              <div className="text-[10px] text-[#b4a386] truncate mt-0.5">
                 {visit
                   ? `В деревне · ${Math.round(visit.cargoCapacityKg - visit.cargoUsedKg)}/${visit.cargoCapacityKg} кг`
                   : sched.daysUntilArrival !== null
@@ -130,17 +136,18 @@ export function TradePanel() {
       </div>
 
       {/* Selected channel details */}
-      <div className="px-3 py-2 bg-[#1c1610] border-b border-[#352a1f] flex items-center justify-between gap-2 text-[11px]">
+      <div className="px-3 py-1.5 bg-[#1c150f] border-b border-[#3d3a37] flex items-center justify-between gap-2 text-[11px]">
         <div className="min-w-0">
           {activeVisit ? (
             <>
-              <div className="text-[#e6be76] font-semibold">
+              <div className="text-[#d9ad5c] font-semibold">
                 {selectedChannel === 'river'
                   ? 'Оптовые цены · Трюм 1500 кг'
                   : `Наценка +${markupPct}% · Обоз ${channelCfg.cargoCapacityKg} кг`}
               </div>
-              <div className="text-[#a89677] font-mono-num">
-                Кошель купца: {activeVisit.pfennigs} пф. · Загрузка: {Math.round(activeVisit.cargoUsedKg)}/{activeVisit.cargoCapacityKg} кг
+              <div className="text-[#b5a486] font-mono-num">
+                Кошель купца: {activeVisit.pfennigs} пф. · Загрузка:{' '}
+                {Math.round(activeVisit.cargoUsedKg)}/{activeVisit.cargoCapacityKg} кг
               </div>
             </>
           ) : (
@@ -158,23 +165,50 @@ export function TradePanel() {
             focusMerchant(selectedChannel);
             e.currentTarget.blur();
           }}
-          className="min-h-[36px] px-2.5 rounded border border-[#524130] bg-[#2a2118] hover:bg-[#382c20] text-[11px] font-semibold text-[#e8d5b3] whitespace-nowrap shrink-0 cursor-pointer"
+          className="btn-iron min-h-[34px] px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
         >
           {selectedChannel === 'river' ? 'К пристани' : 'К тракту'}
         </button>
       </div>
 
+      {/* Sub-tab toggle: Goods vs Livestock */}
+      <div className="grid grid-cols-2 gap-1.5 px-2.5 py-1.5 bg-[#150f0a] border-b border-[#3d3a37]">
+        {([
+          { id: 'goods', label: 'Товары и сырьё' },
+          { id: 'livestock', label: 'Скот (Тир 2)' },
+        ] as const).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            tabIndex={-1}
+            data-testid={`trade-subtab-${tab.id}`}
+            onClick={(e) => {
+              setSubTab(tab.id);
+              setNotice(null);
+              e.currentTarget.blur();
+            }}
+            className={`btn-iron min-h-[34px] px-2 text-xs font-semibold cursor-pointer ${
+              subTab === tab.id ? 'btn-iron-active' : ''
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {notice && (
         <div
-          className="px-3 py-1.5 bg-[#381d18] border-b border-[#723b31] text-[11px] text-[#f5d0c8]"
+          className="px-3 py-1.5 bg-[#381b16] border-b border-[#8f3f33] text-[11px] text-[#f5d0c8]"
           data-testid="trade-notice"
         >
           {notice}
         </div>
       )}
 
-      {/* Goods trade table */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1.5">
+      {subTab === 'livestock' ? (
+        <TradeLivestockList channel={selectedChannel} onNotice={setNotice} />
+      ) : (
+      <div className="px-2.5 py-2 space-y-1.5">
         {TRADE_GOOD_ORDER.map((goodId) => {
           const good = TRADE_GOODS[goodId];
           const prices = getMerchantLotPrices(goodId, selectedChannel, calendar.season);
@@ -198,16 +232,17 @@ export function TradePanel() {
           return (
             <div
               key={goodId}
-              className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#221b14] border border-[#3a2f23]"
+              className="inset-slot flex items-center justify-between gap-2 px-2 py-1.5"
               data-testid={`trade-row-${goodId}`}
             >
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-[#f3e8d2] truncate">
+                <div className="text-xs font-semibold text-[#f0e2c6] truncate">
                   {good.label}{' '}
                   <span className="text-[10px] font-normal text-[#a59373]">({good.lotLabel})</span>
                 </div>
                 <div className="text-[10px] text-[#a59373] font-mono-num">
-                  Склад: {formatNum(playerStock)} · У купца: {activeVisit ? merchantLots : '—'}
+                  Склад: <span className="text-[#e8dcc4]">{formatNum(playerStock)}</span> · У купца:{' '}
+                  <span className="text-[#e8dcc4]">{activeVisit ? merchantLots : '—'}</span>
                 </div>
               </div>
 
@@ -221,7 +256,7 @@ export function TradePanel() {
                     handleDeal(goodId, 'sell');
                     e.currentTarget.blur();
                   }}
-                  className="min-h-[34px] px-2 rounded border border-[#4c6b3d] bg-[#22331c] hover:bg-[#2c4224] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#cde7b8] cursor-pointer whitespace-nowrap"
+                  className="btn-iron btn-iron-verdant min-h-[34px] px-2 text-[11px] font-mono-num font-semibold cursor-pointer whitespace-nowrap"
                 >
                   +{prices.sellPfennigs} пф.
                 </button>
@@ -234,7 +269,7 @@ export function TradePanel() {
                     handleDeal(goodId, 'buy');
                     e.currentTarget.blur();
                   }}
-                  className="min-h-[34px] px-2 rounded border border-[#7c5d32] bg-[#362815] hover:bg-[#47341b] disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-mono-num font-semibold text-[#f3d49b] cursor-pointer whitespace-nowrap"
+                  className="btn-iron btn-iron-active min-h-[34px] px-2 text-[11px] font-mono-num font-bold cursor-pointer whitespace-nowrap"
                 >
                   −{prices.buyPfennigs} пф.
                 </button>
@@ -242,6 +277,8 @@ export function TradePanel() {
             </div>
           );
         })}
+      </div>
+      )}
       </div>
     </section>
   );

@@ -5,12 +5,24 @@ import {
   type SavePayload,
 } from '../sim/persistence';
 
+function getSafeStorage(): Storage | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function writeSaveToStorage(payload: SavePayload): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = getSafeStorage();
+  if (!storage) {
     return false;
   }
   try {
-    window.localStorage.setItem(SAVE_STORAGE_KEY, serializeSavePayload(payload));
+    storage.setItem(SAVE_STORAGE_KEY, serializeSavePayload(payload));
     return true;
   } catch {
     return false;
@@ -18,11 +30,12 @@ export function writeSaveToStorage(payload: SavePayload): boolean {
 }
 
 export function readSaveFromStorage(): SavePayload | null {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = getSafeStorage();
+  if (!storage) {
     return null;
   }
   try {
-    const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    const raw = storage.getItem(SAVE_STORAGE_KEY);
     return deserializeSavePayload(raw);
   } catch {
     return null;
@@ -30,12 +43,35 @@ export function readSaveFromStorage(): SavePayload | null {
 }
 
 export function clearSaveFromStorage(): void {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = getSafeStorage();
+  if (!storage) {
     return;
   }
   try {
-    window.localStorage.removeItem(SAVE_STORAGE_KEY);
+    storage.removeItem(SAVE_STORAGE_KEY);
   } catch {
-    // Ignore storage access errors in private contexts
+    // Ignore storage access errors in restricted iframe or private contexts
+  }
+}
+
+const DEV_MODE_STORAGE_KEY = 'king-master-dev-mode-v1';
+
+export function readDevModeFromStorage(): boolean {
+  const storage = getSafeStorage();
+  if (!storage) return false;
+  try {
+    return storage.getItem(DEV_MODE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeDevModeToStorage(enabled: boolean): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(DEV_MODE_STORAGE_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage access errors in restricted iframe or private contexts
   }
 }

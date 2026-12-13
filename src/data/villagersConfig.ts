@@ -5,6 +5,7 @@ export type SocialEstateId = 'edeling' | 'friling' | 'liti';
 export type VillagerRoleId =
   | 'laborer'
   | 'farmer'
+  | 'herder'
   | 'woodcutter'
   | 'hunter'
   | 'fisher'
@@ -17,7 +18,7 @@ export type TraitId = 'hardworking' | 'hardy' | 'glutton' | 'thrifty' | 'grumpy'
 
 export type GlobalPriorityId = 'normal' | 'build_and_fields' | 'firewood_survival';
 
-export type ToolVisualId = 'stave' | 'sickle' | 'axe' | 'spear' | 'rod' | 'hammer' | 'tongs';
+export type ToolVisualId = 'stave' | 'sickle' | 'crook' | 'axe' | 'spear' | 'rod' | 'hammer' | 'tongs';
 
 export type HeadgearId = 'none' | 'cap' | 'hood' | 'kerchief' | 'fur_cap';
 
@@ -75,6 +76,7 @@ export const VILLAGER_ROLE_ORDER: readonly VillagerRoleId[] = [
   'laborer',
   'builder',
   'farmer',
+  'herder',
   'woodcutter',
   'hunter',
   'fisher',
@@ -95,6 +97,13 @@ export const VILLAGER_ROLES: Record<VillagerRoleId, RoleConfig> = {
     shortLabel: 'Землед.',
     primarySkill: 'farming',
     tool: 'sickle',
+  },
+  herder: {
+    id: 'herder',
+    label: 'Скотник / Пастух',
+    shortLabel: 'Скотник',
+    primarySkill: 'farming',
+    tool: 'crook',
   },
   woodcutter: {
     id: 'woodcutter',

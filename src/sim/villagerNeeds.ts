@@ -98,10 +98,12 @@ export function serveVillagerMeal(settlement: SettlementState): SettlementState 
           ? Math.max(0, stock - settlement.seedReserveKg)
           : stock;
       if (available <= 0) continue;
-      const eaten = Math.min(available, needed);
-      nextResources[foodId] = round2(stock - eaten);
-      needed = round2(needed - eaten);
-      eatenTotal = round2(eatenTotal + eaten);
+      const nutritionMult = foodId === 'flour' ? ECONOMY_RULES.flourNutritionMultiplier : 1;
+      const eatenKg = round2(Math.min(available, needed / nutritionMult));
+      const satisfied = Math.min(needed, round2(eatenKg * nutritionMult));
+      nextResources[foodId] = round2(Math.max(0, stock - eatenKg));
+      needed = round2(Math.max(0, needed - satisfied));
+      eatenTotal = round2(eatenTotal + satisfied);
     }
 
     const ratio = eatenTotal / Math.max(0.1, baseNeed);

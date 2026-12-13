@@ -1,8 +1,16 @@
-import { RESOURCE_ORDER, STARTING_RESOURCES, type ResourceInventory } from '../data/resourcesConfig';
+import {
+  RESOURCE_ORDER,
+  STARTING_RESOURCES,
+  type ResourceId,
+  type ResourceInventory,
+} from '../data/resourcesConfig';
+import { TRADE_GOOD_ORDER, type TradeGoodId } from '../data/tradeConfig';
 import { SPEED_OPTIONS, type SimSpeed } from '../data/worldConfig';
+import { normalizeFieldPlot, type FieldPlotState } from './farming';
+import { normalizeLivestockHerd } from './livestock';
 import type { SettlementState } from './settlement';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS } from './survival';
-import { createInitialTradeChannels } from './trade';
+import { createInitialTradeChannels, type MerchantVisitState } from './trade';
 
 export const SAVE_STORAGE_KEY = 'king-master-save-v1';
 export const SAVE_SCHEMA_VERSION = 1;
@@ -18,6 +26,15 @@ export interface SavePayload {
   readonly settlement: SettlementState;
 }
 
+const OPTIONAL_TIER2_RESOURCES = new Set<ResourceId>([
+  'flour',
+  'dairy',
+  'wool',
+  'charcoal',
+  'leather',
+  'cloth',
+]);
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -31,10 +48,27 @@ function validateResources(raw: unknown): ResourceInventory | null {
   const out: ResourceInventory = { ...STARTING_RESOURCES };
   for (const key of RESOURCE_ORDER) {
     const val = raw[key];
+    if (val === undefined && OPTIONAL_TIER2_RESOURCES.has(key)) {
+      out[key] = 0;
+      continue;
+    }
     if (!isFiniteNum(val) || val < 0) return null;
     out[key] = val;
   }
   return out;
+}
+
+function normalizeMerchantVisit(raw: unknown): MerchantVisitState | null {
+  if (!isRecord(raw) || !isRecord(raw.stockLots)) return null;
+  const stockLots = {} as Record<TradeGoodId, number>;
+  for (const id of TRADE_GOOD_ORDER) {
+    const v = raw.stockLots[id];
+    stockLots[id] = isFiniteNum(v) && v >= 0 ? v : 0;
+  }
+  return {
+    ...(raw as unknown as MerchantVisitState),
+    stockLots,
+  };
 }
 
 function isValidBuilding(b: unknown): boolean {
@@ -128,8 +162,20 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
   }
 
   const merchants = isRecord(s.merchants)
-    ? (s.merchants as unknown as SettlementState['merchants'])
+    ? {
+        overland: normalizeMerchantVisit(s.merchants.overland),
+        river: normalizeMerchantVisit(s.merchants.river),
+      }
     : createInitialTradeChannels();
+
+  const fieldPlots: Record<string, FieldPlotState> = {};
+  if (isRecord(s.fieldPlots)) {
+    for (const [key, val] of Object.entries(s.fieldPlots)) {
+      if (isRecord(val)) {
+        fieldPlots[key] = normalizeFieldPlot(key, val as Partial<FieldPlotState>);
+      }
+    }
+  }
 
   const stats = isRecord(s.stats)
     ? {
@@ -163,12 +209,24 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
   const settlement: SettlementState = {
     ...(s as unknown as SettlementState),
     population: villagers.length,
+    settlementTier: s.settlementTier === 2 ? 2 : 1,
     resources,
     villagers,
     merchants,
-    fieldPlots: isRecord(s.fieldPlots)
-      ? (s.fieldPlots as unknown as SettlementState['fieldPlots'])
-      : {},
+    fieldPlots,
+    charcoalPitProgress: isFiniteNum(s.charcoalPitProgress) ? Math.max(0, s.charcoalPitProgress) : 0,
+    daysSinceLastImmigration: isFiniteNum(s.daysSinceLastImmigration)
+      ? Math.max(0, s.daysSinceLastImmigration)
+      : 0,
+    nextImmigrationInterval: isFiniteNum(s.nextImmigrationInterval)
+      ? Math.max(15, Math.min(20, Math.round(s.nextImmigrationInterval)))
+      : 16,
+    immigrationCount: isFiniteNum(s.immigrationCount) ? Math.max(0, s.immigrationCount) : 0,
+    lastImmigrantDay: isFiniteNum(s.lastImmigrantDay) ? s.lastImmigrantDay : null,
+    lastImmigrantVillagerId:
+      typeof s.lastImmigrantVillagerId === 'string' ? s.lastImmigrantVillagerId : null,
+    livestock: normalizeLivestockHerd(s.livestock),
+    pigBreedProgress: isFiniteNum(s.pigBreedProgress) ? Math.max(0, Math.floor(s.pigBreedProgress)) : 0,
     eventLog: Array.isArray(s.eventLog)
       ? (s.eventLog as unknown as SettlementState['eventLog'])
       : [],

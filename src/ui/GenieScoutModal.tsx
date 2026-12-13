@@ -146,19 +146,19 @@ export function GenieScoutModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-3"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#090604]/82 p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Осмотр земель Genie 4"
       data-testid="genie-modal"
     >
-      <div className="w-full max-w-2xl bg-[#1c1611] border border-[#5a4935] rounded p-3 flex flex-col gap-3 shadow-2xl">
-        <div className="flex items-center justify-between gap-2">
+      <div className="w-full max-w-2xl panel-wood frame-iron frame-iron-rivets overflow-hidden flex flex-col">
+        <div className="panel-wood-header flex items-center justify-between gap-2 px-3.5 py-2">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#f3e8d2]">
+            <h2 className="font-display text-base font-bold text-[#f0e2c6]">
               Осмотр земель · {SEASON_PALETTES[season].label}
             </h2>
-            <p className="text-xs text-[#b5a486]">
+            <p className="text-xs text-[#baa98a]">
               Интерактивный мир от первого лица (Genie 4 · до 120 сек)
             </p>
           </div>
@@ -166,84 +166,86 @@ export function GenieScoutModal() {
             type="button"
             aria-label="Закрыть осмотр земель"
             onClick={() => void handleClose()}
-            className="min-w-[44px] min-h-[44px] rounded border border-[#4a3c2d] bg-[#271f18] hover:bg-[#352a20] text-[#efe4cd] cursor-pointer"
+            className="btn-iron min-w-[38px] min-h-[38px] flex items-center justify-center text-lg leading-none cursor-pointer"
           >
             ×
           </button>
         </div>
 
-        <div className="relative aspect-video w-full bg-[#110d0a] border border-[#3e3224] rounded overflow-hidden flex items-center justify-center">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            className="w-full h-full object-cover"
-          />
-          {status !== 'live' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-[#140f0b]/85 gap-2">
-              {status === 'connecting' && (
-                <p className="text-sm text-[#e8dac0]">Подключение WebRTC к миру Genie 4…</p>
-              )}
-              {status === 'idle' && (
-                <p className="text-xs text-[#c5b596] max-w-md">
-                  Нажмите «Запустить осмотр», чтобы пройтись по саксонской поляне от первого лица (WASD и стрелки). Требуется платный ключ Gemini API.
-                </p>
-              )}
-              {status === 'error' && errorMessage && (
-                <p className="text-xs text-[#e89378] max-w-md">{errorMessage}</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            {status === 'live' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void handleRef.current?.steerWorld('Walk toward the broad navigable river bank')}
-                  className="min-h-[44px] px-3 rounded border border-[#4a3c2d] bg-[#271f18] hover:bg-[#352a20] text-xs text-[#efe4cd] cursor-pointer"
-                >
-                  К реке
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleRef.current?.steerWorld('Walk into the dense ancient oak forest')}
-                  className="min-h-[44px] px-3 rounded border border-[#4a3c2d] bg-[#271f18] hover:bg-[#352a20] text-xs text-[#efe4cd] cursor-pointer"
-                >
-                  К лесу
-                </button>
-                <span className="font-mono-num text-xs text-[#d8b878] pl-2">
-                  {remainingSec} с
-                </span>
-              </>
-            ) : (
-              <span className="text-xs text-[#9b8a6c]">
-                Управление: WASD · Стрелки
-              </span>
+        <div className="p-3 flex flex-col gap-3">
+          <div className="relative aspect-video w-full inset-slot overflow-hidden flex items-center justify-center">
+            <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+            {status !== 'live' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-[#130d09]/88 gap-2">
+                {status === 'connecting' && (
+                  <p className="text-sm text-[#e8dcc4]">Подключение WebRTC к миру Genie 4…</p>
+                )}
+                {status === 'idle' && (
+                  <p className="text-xs text-[#c5b596] max-w-md">
+                    Нажмите «Запустить осмотр», чтобы пройтись по саксонской поляне от первого лица
+                    (WASD и стрелки). Требуется платный ключ Gemini API.
+                  </p>
+                )}
+                {status === 'error' && errorMessage && (
+                  <p className="text-xs text-[#df6a58] max-w-md">{errorMessage}</p>
+                )}
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {status === 'live' ? (
-              <button
-                type="button"
-                onClick={() => void stopSession()}
-                className="min-h-[44px] px-4 rounded bg-[#7f3428] hover:bg-[#963f31] text-xs font-semibold text-[#f8ede5] cursor-pointer"
-              >
-                Завершить
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={status === 'connecting'}
-                onClick={() => void handleLaunch()}
-                className="min-h-[44px] px-5 rounded bg-[#c79443] hover:bg-[#d7a452] text-xs font-semibold text-[#17110b] disabled:opacity-50 cursor-pointer"
-              >
-                Запустить осмотр
-              </button>
-            )}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              {status === 'live' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleRef.current?.steerWorld(
+                        'Walk toward the broad navigable river bank',
+                      )
+                    }
+                    className="btn-iron min-h-[40px] px-3 text-xs font-semibold cursor-pointer"
+                  >
+                    К реке
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleRef.current?.steerWorld('Walk into the dense ancient oak forest')
+                    }
+                    className="btn-iron min-h-[40px] px-3 text-xs font-semibold cursor-pointer"
+                  >
+                    К лесу
+                  </button>
+                  <span className="font-mono-num text-xs text-[#d8b878] pl-2">
+                    {remainingSec} с
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-[#a59478]">Управление: WASD · Стрелки</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {status === 'live' ? (
+                <button
+                  type="button"
+                  onClick={() => void stopSession()}
+                  className="btn-iron btn-iron-crimson min-h-[40px] px-4 text-xs font-semibold cursor-pointer"
+                >
+                  Завершить
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={status === 'connecting'}
+                  onClick={() => void handleLaunch()}
+                  className="btn-iron btn-iron-active min-h-[40px] px-5 text-xs font-bold cursor-pointer"
+                >
+                  Запустить осмотр
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

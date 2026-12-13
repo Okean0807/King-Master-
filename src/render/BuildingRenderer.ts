@@ -23,6 +23,9 @@ import {
   drawWoodshed,
 } from './economyBuildingPainters';
 import { drawRiverPier, drawRiverPierGhostOverlay } from './pierPainter';
+import { drawBarnBaseAndPaddock, drawBarnShedAndRoof } from './barnPainter';
+import { drawPaddockLivestock } from './LivestockRenderer';
+import { drawCharcoalPit, drawMill, drawTanneryWeaver } from './tier2BuildingPainters';
 
 const ROOF_REVEAL_ZOOM = 2.0;
 const ROOF_TRANSLUCENT_ALPHA = 0.16;
@@ -65,7 +68,15 @@ export class BuildingRenderer {
   public hasAnimatedBuilding(buildings: readonly BuildingInstance[]): boolean {
     for (const b of buildings) {
       if (b.status === 'under_construction') return true;
-      if (b.typeId === 'cellar_smokehouse' || b.typeId === 'hearth_shrine') return true;
+      if (
+        b.typeId === 'cellar_smokehouse' ||
+        b.typeId === 'hearth_shrine' ||
+        b.typeId === 'mill' ||
+        b.typeId === 'charcoal_pit' ||
+        b.typeId === 'barn'
+      ) {
+        return true;
+      }
       if ((this.roofAlphas.get(b.id) ?? 1) < 0.92) return true;
     }
     return false;
@@ -134,7 +145,8 @@ export class BuildingRenderer {
     const { x: tx, y: ty } = placement.anchorTile;
     const check = validateBuildingPlacement(map, settlement.buildings, placement.typeId, tx, ty);
     const affordable = hasEnoughResources(settlement.resources, cfg.cost).ok;
-    const isOk = check.valid && affordable;
+    const tierUnlocked = cfg.tier <= settlement.settlementTier;
+    const isOk = check.valid && affordable && tierUnlocked;
 
     const px = tx * TILE_SIZE;
     const py = ty * TILE_SIZE;
@@ -220,6 +232,20 @@ export class BuildingRenderer {
         break;
       case 'hearth_shrine':
         drawHearthShrine(ctx, b, season, elapsedSec);
+        break;
+      case 'mill':
+        drawMill(ctx, b, roofAlpha, season, elapsedSec);
+        break;
+      case 'charcoal_pit':
+        drawCharcoalPit(ctx, b, season, elapsedSec);
+        break;
+      case 'tannery_weaver':
+        drawTanneryWeaver(ctx, b, roofAlpha, season);
+        break;
+      case 'barn':
+        drawBarnBaseAndPaddock(ctx, b, season, elapsedSec);
+        drawPaddockLivestock(ctx, b, settlement, elapsedSec);
+        drawBarnShedAndRoof(ctx, b, settlement, roofAlpha, season);
         break;
     }
   }

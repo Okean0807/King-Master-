@@ -11,13 +11,9 @@ import { CameraInputController, type CameraInputTarget } from './cameraInput';
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
 import { getOrBakeTerrainCanvas } from './terrainBaker';
+import { drawCachedVillagePaths } from './villagePathsPainter';
 import { VillagerRenderer } from './VillagerRenderer';
-import {
-  drawGroundLandmarks,
-  drawRiverRipples,
-  drawTacticalGrid,
-  drawTileSelection,
-} from './worldPropsPainter';
+import { drawGroundLandmarks, drawRiverRipples, drawTacticalGrid, drawTileSelection } from './worldPropsPainter';
 
 export class CanvasRenderer implements CameraInputTarget {
   private readonly canvas: HTMLCanvasElement;
@@ -252,7 +248,11 @@ export class CanvasRenderer implements CameraInputTarget {
       }
 
       if (this.needsRender) {
-        this.render();
+        try {
+          this.render();
+        } catch (err) {
+          console.error('Canvas render error:', err);
+        }
         this.needsRender = false;
         this.lastRenderTime = this.elapsedSec;
         this.lastRenderedSeason = store.calendar.season;
@@ -301,6 +301,7 @@ export class CanvasRenderer implements CameraInputTarget {
     if (sw > 0 && sh > 0) {
       ctx.drawImage(terrainSurface, sx, sy, sw, sh, sx, sy, sw, sh);
     }
+    drawCachedVillagePaths(ctx, map, settlement.buildings, calendar.season);
 
     const minTx = Math.max(0, Math.floor(sx / TILE_SIZE));
     const maxTx = Math.min(map.width - 1, Math.ceil(ex / TILE_SIZE));

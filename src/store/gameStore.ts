@@ -5,7 +5,13 @@ import { buildAllSettlementAlerts } from '../sim/alerts';
 import { findNearestValidPierPlacement, hasEnoughResources } from '../sim/buildingSystem';
 import { SimulationEngine } from '../sim/engine';
 import { generateWorldMap } from '../sim/mapGen';
-import { clearSaveFromStorage, readSaveFromStorage, writeSaveToStorage } from './saveStorage';
+import { createDevActions } from './devActions';
+import {
+  clearSaveFromStorage,
+  readDevModeFromStorage,
+  readSaveFromStorage,
+  writeSaveToStorage,
+} from './saveStorage';
 import {
   EMPTY_PLACEMENT,
   centerAnchorForTile,
@@ -20,12 +26,16 @@ import {
 export type { BuildPlacementState, GamePhase, HudAlert };
 
 function bootInitialSession() {
-  const saved = readSaveFromStorage();
-  if (saved) {
-    const map = generateWorldMap(saved.mapSeed);
-    const engine = new SimulationEngine(saved.speed, map);
-    engine.loadSaveState(saved);
-    return { map, engine, restoredFromSave: true };
+  try {
+    const saved = readSaveFromStorage();
+    if (saved) {
+      const map = generateWorldMap(saved.mapSeed);
+      const engine = new SimulationEngine(saved.speed, map);
+      engine.loadSaveState(saved);
+      return { map, engine, restoredFromSave: true };
+    }
+  } catch {
+    clearSaveFromStorage();
   }
   const map = generateWorldMap(DEFAULT_MAP_SEED);
   const engine = new SimulationEngine(1, map);
@@ -46,6 +56,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   warehouseOpen: false,
   settingsOpen: false,
   genieOpen: false,
+  devModeEnabled: readDevModeFromStorage(),
+  devPanelOpen: false,
+  instantBuild: false,
   lastSavedAt: null,
   restoredFromSave: booted.restoredFromSave,
   selectedTile: null,
@@ -61,23 +74,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   pendingZoomFactor: null,
   pendingCenterTarget: null,
 
-  startGame: () =>
-    set((s) => ({
-      phase: 'playing',
-      pendingCenterTarget: s.map.landmarks.clearingCenter,
-      cameraActionSeq: s.cameraActionSeq + 1,
-    })),
+  startGame: () => set((s) => ({ phase: 'playing', pendingCenterTarget: s.map.landmarks.clearingCenter, cameraActionSeq: s.cameraActionSeq + 1 })),
 
-  setSpeed: (speed) => {
-    const { engine } = get();
-    engine.setSpeed(speed);
-    set({ speed: engine.getSpeed() });
-  },
+  setSpeed: (speed) => { const { engine } = get(); engine.setSpeed(speed); set({ speed: engine.getSpeed() }); },
 
-  togglePause: () => {
-    const { engine } = get();
-    set({ speed: engine.togglePause() });
-  },
+  togglePause: () => set({ speed: get().engine.togglePause() }),
 
   tickEngine: (dtSeconds) => {
     const { engine, calendar, settlement, phase, speed } = get();
@@ -145,16 +146,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   })),
   closeMenu: () => set({ activeMenu: null }),
   toggleWarehouse: () => set((s) => ({
-    warehouseOpen: !s.warehouseOpen, settingsOpen: false, activeMenu: !s.warehouseOpen ? null : s.activeMenu, genieOpen: false,
+    warehouseOpen: !s.warehouseOpen, settingsOpen: false, devPanelOpen: false, activeMenu: !s.warehouseOpen ? null : s.activeMenu, genieOpen: false,
   })),
   closeWarehouse: () => set({ warehouseOpen: false }),
   toggleSettings: () => set((s) => ({
-    settingsOpen: !s.settingsOpen, warehouseOpen: false, activeMenu: !s.settingsOpen ? null : s.activeMenu, genieOpen: false,
+    settingsOpen: !s.settingsOpen, warehouseOpen: false, devPanelOpen: false, activeMenu: !s.settingsOpen ? null : s.activeMenu, genieOpen: false,
   })),
   closeSettings: () => set({ settingsOpen: false }),
   setGenieOpen: (open) => set((s) => ({
     genieOpen: open, activeMenu: open ? null : s.activeMenu, warehouseOpen: open ? false : s.warehouseOpen,
-    settingsOpen: open ? false : s.settingsOpen, buildPlacement: open ? EMPTY_PLACEMENT : s.buildPlacement,
+    settingsOpen: open ? false : s.settingsOpen, devPanelOpen: open ? false : s.devPanelOpen, buildPlacement: open ? EMPTY_PLACEMENT : s.buildPlacement,
   })),
 
   saveNow: () => {
@@ -170,23 +171,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const cal = engine.getCalendar();
     const nextSettlement = engine.getSettlement();
     set({
-      phase: 'playing',
-      calendar: cal,
-      settlement: nextSettlement,
-      speed: engine.getSpeed(),
-      activeMenu: null,
-      warehouseOpen: false,
-      settingsOpen: false,
-      genieOpen: false,
-      lastSavedAt: null,
-      restoredFromSave: false,
-      selectedTile: null,
-      selectedBuildingId: null,
-      selectedVillagerId: null,
-      buildPlacement: EMPTY_PLACEMENT,
+      phase: 'playing', calendar: cal, settlement: nextSettlement, speed: engine.getSpeed(),
+      activeMenu: null, warehouseOpen: false, settingsOpen: false, genieOpen: false, devPanelOpen: false,
+      lastSavedAt: null, restoredFromSave: false, selectedTile: null, selectedBuildingId: null,
+      selectedVillagerId: null, buildPlacement: EMPTY_PLACEMENT,
       alerts: buildAllSettlementAlerts(nextSettlement, cal.season, cal.dayOfYear),
-      pendingCenterTarget: map.landmarks.clearingCenter,
-      cameraActionSeq: cameraActionSeq + 1,
+      pendingCenterTarget: map.landmarks.clearingCenter, cameraActionSeq: cameraActionSeq + 1,
     });
   },
 
@@ -217,16 +207,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setGlobalPriority: (priority) => set({ settlement: get().engine.setGlobalPriority(priority) }),
   toggleSeedReserveLocked: () => set({ settlement: get().engine.toggleSeedReserveLocked() }),
 
-  startBuildingPlacement: (typeId) =>
-    set({
-      buildPlacement: { typeId, anchorTile: null, pinned: false },
-      activeMenu: null,
-      warehouseOpen: false,
-      settingsOpen: false,
-      selectedTile: null,
-      selectedBuildingId: null,
-      selectedVillagerId: null,
-    }),
+  startBuildingPlacement: (typeId) => set({
+    buildPlacement: { typeId, anchorTile: null, pinned: false },
+    activeMenu: null, warehouseOpen: false, settingsOpen: false,
+    selectedTile: null, selectedBuildingId: null, selectedVillagerId: null,
+  }),
 
   setPlacementPreviewTile: (tile) => {
     const { buildPlacement } = get();
@@ -262,18 +247,20 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   confirmPlacement: () => {
-    const { engine, buildPlacement } = get();
+    const { engine, buildPlacement, instantBuild } = get();
     if (!buildPlacement.typeId || !buildPlacement.anchorTile) return false;
-    const result = engine.placeConstruction(buildPlacement.typeId, buildPlacement.anchorTile.x, buildPlacement.anchorTile.y);
+    const result = engine.placeConstruction(buildPlacement.typeId, buildPlacement.anchorTile.x, buildPlacement.anchorTile.y, instantBuild);
     if (!result.ok) return false;
     const keepPalisade =
       buildPlacement.typeId === 'palisade' &&
       hasEnoughResources(result.settlement.resources, BUILDINGS_CONFIG.palisade.cost).ok;
+    const cal = engine.getCalendar();
     set({
       settlement: result.settlement,
       selectedBuildingId: keepPalisade ? null : result.building.id,
       selectedTile: null,
       buildPlacement: keepPalisade ? { typeId: 'palisade', anchorTile: null, pinned: false } : EMPTY_PLACEMENT,
+      alerts: buildAllSettlementAlerts(result.settlement, cal.season, cal.dayOfYear),
     });
     return true;
   },
@@ -283,27 +270,55 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({ settlement: get().engine.cancelConstruction(buildingId), selectedBuildingId: null }),
 
   executeTrade: (channel, goodId, side) => {
-    const { engine } = get();
-    const res = engine.executeTrade(channel, goodId, side);
+    const res = get().engine.executeTrade(channel, goodId, side);
     if (res.ok) {
-      const cal = engine.getCalendar();
-      set({
-        settlement: res.settlement,
-        alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear),
-      });
+      const cal = get().engine.getCalendar();
+      set({ settlement: res.settlement, alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear) });
     }
     return { ok: res.ok, reason: res.reason };
   },
 
   holdFeast: () => {
+    const res = get().engine.holdFeast();
+    if (res.ok) {
+      const cal = get().engine.getCalendar();
+      set({ settlement: res.settlement, alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear) });
+    }
+    return { ok: res.ok, reason: res.reason };
+  },
+
+  upgradeToTier2: () => {
     const { engine } = get();
-    const res = engine.holdFeast();
+    const res = engine.upgradeToTier2();
     if (res.ok) {
       const cal = engine.getCalendar();
-      set({
-        settlement: res.settlement,
-        alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear),
-      });
+      const okSave = writeSaveToStorage(engine.exportSaveState());
+      set({ settlement: res.settlement, lastSavedAt: okSave ? Date.now() : get().lastSavedAt, alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear) });
+    }
+    return { ok: res.ok, reason: res.reason };
+  },
+
+  toggleFieldFallow: (buildingId) => {
+    const { engine } = get();
+    const next = engine.toggleFieldFallow(buildingId);
+    const cal = engine.getCalendar();
+    set({ settlement: next, alerts: buildAllSettlementAlerts(next, cal.season, cal.dayOfYear) });
+  },
+
+  slaughterLivestock: (species) => {
+    const res = get().engine.slaughterLivestock(species);
+    if (res.ok) {
+      const cal = get().engine.getCalendar();
+      set({ settlement: res.settlement, alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear) });
+    }
+    return { ok: res.ok, reason: res.reason };
+  },
+
+  tradeLivestock: (channel, species, side) => {
+    const res = get().engine.tradeLivestock(channel, species, side);
+    if (res.ok) {
+      const cal = get().engine.getCalendar();
+      set({ settlement: res.settlement, alerts: buildAllSettlementAlerts(res.settlement, cal.season, cal.dayOfYear) });
     }
     return { ok: res.ok, reason: res.reason };
   },
@@ -316,10 +331,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const b = live.buildings.find((item) => item.id === buildingId);
     if (!b) return;
     set((s) => ({
-      settlement: live,
-      selectedBuildingId: b.id,
-      selectedVillagerId: null,
-      selectedTile: null,
+      settlement: live, selectedBuildingId: b.id, selectedVillagerId: null, selectedTile: null,
       pendingCenterTarget: { x: b.x + Math.floor(b.width / 2), y: b.y + Math.floor(b.height / 2) },
       cameraActionSeq: s.cameraActionSeq + 1,
     }));
@@ -328,12 +340,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   focusMerchant: (channel) => {
     const { map, engine } = get();
     const pier = engine.getSettlement().buildings.find((b) => b.typeId === 'river_pier' && b.status === 'completed');
-    const target =
-      channel === 'river' && pier
-        ? { x: pier.x + 2, y: pier.y + 1 }
-        : channel === 'river'
-          ? map.landmarks.portSite
-          : map.landmarks.roadCenter;
+    const target = channel === 'river' && pier ? { x: pier.x + 2, y: pier.y + 1 } : channel === 'river' ? map.landmarks.portSite : map.landmarks.roadCenter;
     set((s) => ({ pendingCenterTarget: target, cameraActionSeq: s.cameraActionSeq + 1 }));
   },
+
+  ...createDevActions(set, get),
 }));

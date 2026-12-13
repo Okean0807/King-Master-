@@ -6,6 +6,8 @@ export type MerchantChannelId = 'overland' | 'river';
 export type TradeGoodId =
   | 'furs'
   | 'hides'
+  | 'leather'
+  | 'cloth'
   | 'bones'
   | 'salt'
   | 'grain'
@@ -29,6 +31,8 @@ export interface TradeGoodConfig {
 export const TRADE_GOOD_ORDER: readonly TradeGoodId[] = [
   'furs',
   'hides',
+  'leather',
+  'cloth',
   'bones',
   'salt',
   'grain',
@@ -61,6 +65,30 @@ export const TRADE_GOODS: Record<TradeGoodId, TradeGoodConfig> = {
     baseBuyPfennigs: 15,
     overlandBaseLots: 3,
     riverBaseLots: 8,
+  },
+  leather: {
+    id: 'leather',
+    resourceId: 'leather',
+    label: 'Выделанная кожа',
+    lotSize: 1,
+    lotLabel: '1 шт.',
+    unitWeightKg: 3,
+    baseSellPfennigs: 10,
+    baseBuyPfennigs: 18,
+    overlandBaseLots: 3,
+    riverBaseLots: 9,
+  },
+  cloth: {
+    id: 'cloth',
+    resourceId: 'cloth',
+    label: 'Сукно',
+    lotSize: 1,
+    lotLabel: '1 м',
+    unitWeightKg: 1,
+    baseSellPfennigs: 4,
+    baseBuyPfennigs: 8,
+    overlandBaseLots: 6,
+    riverBaseLots: 16,
   },
   bones: {
     id: 'bones',

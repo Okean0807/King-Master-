@@ -189,7 +189,9 @@ export function calculateWinterForecast(
   const usableGrain = settlement.seedReserveLocked
     ? Math.max(0, settlement.resources.grain - settlement.seedReserveKg)
     : settlement.resources.grain;
-  const foodStock = getNonGrainFoodKg(settlement.resources) + usableGrain;
+  const flourBonus =
+    settlement.resources.flour * (ECONOMY_RULES.flourNutritionMultiplier - 1);
+  const foodStock = getNonGrainFoodKg(settlement.resources) + flourBonus + usableGrain;
 
   return {
     isWinterNow,

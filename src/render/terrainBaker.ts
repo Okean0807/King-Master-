@@ -40,10 +40,14 @@ function createSurface(width: number, height: number): {
   ctx: Render2DContext;
 } {
   if (typeof OffscreenCanvas !== 'undefined') {
-    const surface = new OffscreenCanvas(width, height);
-    const ctx = surface.getContext('2d', { alpha: false });
-    if (ctx) {
-      return { surface, ctx };
+    try {
+      const surface = new OffscreenCanvas(width, height);
+      const ctx = surface.getContext('2d', { alpha: false });
+      if (ctx) {
+        return { surface, ctx };
+      }
+    } catch {
+      // Fallback to HTMLCanvasElement on restricted WebViews/Safari
     }
   }
   const fallback = document.createElement('canvas');
@@ -132,22 +136,44 @@ function paintOrganicMeadow(
         continue;
       }
 
-      if (h < 0.32) {
-        ctx.strokeStyle = 'rgba(30, 48, 22, 0.26)';
-        ctx.lineWidth = 1.1;
+      if (h < 0.44) {
+        // Hand-drawn 3-blade grass tuft
+        ctx.strokeStyle = 'rgba(28, 46, 20, 0.34)';
+        ctx.lineWidth = 1.15;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.quadraticCurveTo(px - 1.5, py - 3.5, px - 2.5, py - 5);
-        ctx.moveTo(px + 2.5, py + 0.5);
-        ctx.quadraticCurveTo(px + 3.5, py - 2.5, px + 4.5, py - 4);
+        ctx.quadraticCurveTo(px - 1.6, py - 3.6, px - 3.0, py - 5.4);
+        ctx.moveTo(px + 1.2, py + 0.4);
+        ctx.quadraticCurveTo(px + 0.8, py - 3.4, px + 0.4, py - 6.0);
+        ctx.moveTo(px + 2.6, py + 0.5);
+        ctx.quadraticCurveTo(px + 4.0, py - 2.6, px + 5.2, py - 4.4);
         ctx.stroke();
-      } else if (h > 0.91 && palette.flowerColors.length > 0) {
+      } else if (h >= 0.44 && h < 0.54) {
+        // Tiny meadow pebble cluster with soft drop shadow
+        const r = 1.4 + (h - 0.44) * 14;
+        ctx.fillStyle = 'rgba(22, 26, 16, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(px + 0.8, py + 1.0, r + 0.3, r * 0.65, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = h < 0.49 ? '#938f82' : '#7f7868';
+        ctx.strokeStyle = 'rgba(34, 28, 20, 0.55)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.ellipse(px, py, r, r * 0.72, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (h > 0.88 && palette.flowerColors.length > 0) {
         const col = palette.flowerColors[Math.floor(h * 100) % palette.flowerColors.length];
         ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.arc(px, py, 1.4, 0, Math.PI * 2);
-        ctx.arc(px + 3.2, py + 1.8, 1.1, 0, Math.PI * 2);
-        ctx.arc(px - 2.4, py + 2.4, 1.0, 0, Math.PI * 2);
+        ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+        ctx.arc(px + 3.4, py + 1.8, 1.25, 0, Math.PI * 2);
+        ctx.arc(px - 2.5, py + 2.4, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#c89b3b';
+        ctx.beginPath();
+        ctx.arc(px, py, 0.55, 0, Math.PI * 2);
         ctx.fill();
       }
     }

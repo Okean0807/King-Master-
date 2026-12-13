@@ -38,12 +38,13 @@ export function VillagerPortrait({ villager, size, className }: VillagerPortrait
     ctx.fillRect(0, 0, size, size);
 
     ctx.save();
-    ctx.translate(size * 0.48, size * 0.62);
+    ctx.translate(size * 0.48, size * 0.64);
     drawBattleBrothersFigure(ctx, villager, {
-      scale: size / 34,
+      scale: size / 40,
       showShadow: false,
       bobOffset: 0,
       toolSwing: 0,
+      isPortrait: true,
     });
     ctx.restore();
   }, [villager, size]);

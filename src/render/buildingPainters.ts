@@ -1,5 +1,6 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
+import { drawLanghausRoof, drawSpeicherRoof } from './roofPainters';
 
 const BLANKET_COLORS = [
   '#8f4a39',
@@ -183,50 +184,7 @@ export function drawLanghaus(
   ctx.fill();
 
   drawTimberWalls(ctx, ix, iy, iw, ih, 22);
-
-  if (roofAlpha > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = roofAlpha;
-    const rx = ix - 4;
-    const ry = iy - 4;
-    const rw = iw + 8;
-    const rh = ih + 8;
-    const midY = ry + rh * 0.5;
-
-    ctx.fillStyle = isWinter ? '#d7e2ea' : '#a18652';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#bdccd8' : '#7f673e';
-    ctx.fillRect(rx, midY, rw, rh * 0.5);
-
-    ctx.strokeStyle = isWinter ? 'rgba(130, 152, 168, 0.35)' : 'rgba(66, 49, 25, 0.32)';
-    ctx.lineWidth = 1;
-    for (let tx = rx + 8; tx < rx + rw - 4; tx += 8) {
-      ctx.beginPath();
-      ctx.moveTo(tx, ry + 2);
-      ctx.lineTo(tx, ry + rh - 2);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#3c2a1b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rx, ry, rw, rh);
-
-    ctx.strokeStyle = '#4f3824';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(rx - 2, midY);
-    ctx.lineTo(rx + rw + 2, midY);
-    ctx.stroke();
-
-    ctx.fillStyle = '#2c2017';
-    ctx.fillRect(cx - 5, midY - 4, 10, 8);
-    if (isWinter) {
-      ctx.strokeStyle = '#8b734b';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(cx - 6, midY - 5, 12, 10);
-    }
-    ctx.restore();
-  }
+  drawLanghausRoof(ctx, ix, iy, iw, ih, cx, roofAlpha, isWinter);
 }
 
 export function drawSpeicher(
@@ -305,40 +263,5 @@ export function drawSpeicher(
   }
 
   drawTimberWalls(ctx, ix, iy, iw, ih, 20);
-
-  if (roofAlpha > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = roofAlpha;
-    const rx = ix - 4;
-    const ry = iy - 4;
-    const rw = iw + 8;
-    const rh = ih + 8;
-    const midY = ry + rh * 0.5;
-
-    ctx.fillStyle = isWinter ? '#d5e0e8' : '#745a43';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#bac9d5' : '#594432';
-    ctx.fillRect(rx, midY, rw, rh * 0.5);
-
-    ctx.strokeStyle = isWinter ? 'rgba(128, 148, 164, 0.35)' : 'rgba(34, 24, 15, 0.36)';
-    ctx.lineWidth = 1;
-    for (let sy = ry + 9; sy < ry + rh - 4; sy += 9) {
-      ctx.beginPath();
-      ctx.moveTo(rx + 2, sy);
-      ctx.lineTo(rx + rw - 2, sy);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#332316';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rx, ry, rw, rh);
-
-    ctx.strokeStyle = '#3f2d1e';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(rx - 1, midY);
-    ctx.lineTo(rx + rw + 1, midY);
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawSpeicherRoof(ctx, ix, iy, iw, ih, roofAlpha, isWinter);
 }

@@ -26,6 +26,7 @@ export interface SettlementStats {
   readonly hasCellarSmokehouse: boolean;
   readonly spoilageRates: {
     readonly offal: number;
+    readonly dairy: number;
     readonly meatFresh: number;
     readonly meatSalted: number;
     readonly grain: number;
@@ -194,16 +195,14 @@ export function getSettlementStats(settlement: SettlementState): SettlementStats
     }
   }
 
-  const rates = hasCellarSmokehouse
-    ? ECONOMY_RULES.cellarSpoilageRates
-    : ECONOMY_RULES.dailySpoilageRates;
-
+  const rates = hasCellarSmokehouse ? ECONOMY_RULES.cellarSpoilageRates : ECONOMY_RULES.dailySpoilageRates;
   return {
     housingCapacity,
     grainCapacityKg,
     hasCellarSmokehouse,
     spoilageRates: {
       offal: rates.offal,
+      dairy: rates.dairy,
       meatFresh: rates.meatFresh,
       meatSalted: rates.meatSalted,
       grain: rates.grain,
@@ -237,6 +236,9 @@ export function placeBuildingConstruction(
   y: number,
 ): PlaceBuildingResult {
   const cfg = BUILDINGS_CONFIG[typeId];
+  if (cfg.tier > settlement.settlementTier) {
+    return { ok: false, error: 'Требуется статус «Укреплённый двор» (Тир 2)' };
+  }
   const placement = validateBuildingPlacement(map, settlement.buildings, typeId, x, y);
   if (!placement.valid) {
     return { ok: false, error: placement.reason ?? 'Недопустимое место для стройки' };

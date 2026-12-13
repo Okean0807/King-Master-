@@ -261,6 +261,9 @@ export function drawActiveMerchants(
           : (pier.x - 0.65) * TILE_SIZE;
       const boatY = (pier.y + pier.height * 0.5) * TILE_SIZE;
       drawRiverLadya(ctx, boatX, boatY, elapsedSec);
+    } else {
+      const port = map.landmarks.portSite;
+      drawRiverLadya(ctx, (port.x + 2.5) * TILE_SIZE, (port.y + 0.5) * TILE_SIZE, elapsedSec);
     }
   }
 }

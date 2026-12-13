@@ -15,12 +15,12 @@ function StatCell({
 }) {
   const valColor =
     tone === 'good'
-      ? 'text-[#9bd17b]'
+      ? 'text-[#89be63]'
       : tone === 'warn'
-        ? 'text-[#e59866]'
-        : 'text-[#f3e8d2]';
+        ? 'text-[#df745c]'
+        : 'text-[#e8dcc4]';
   return (
-    <div className="rounded bg-[#221b14] border border-[#3d3023] px-2.5 py-2">
+    <div className="inset-slot px-2.5 py-2">
       <div className="text-[10px] text-[#a99878] leading-tight">{label}</div>
       <div className={`font-mono-num text-sm font-semibold mt-0.5 ${valColor}`}>{value}</div>
       {sub && <div className="text-[10px] text-[#9b8a6c] leading-tight mt-0.5">{sub}</div>}
@@ -41,15 +41,15 @@ export function OutcomeModal() {
   if (outcome.status === 'defeat') {
     return (
       <div
-        className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#0b0706]/85 p-2 sm:p-4"
+        className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#090504]/86 p-2 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Поселение погибло"
         data-testid="defeat-modal"
       >
-        <div className="w-full max-w-md max-h-[88vh] flex flex-col bg-[#1b1210] border border-[#8f4438] rounded-md shadow-[0_16px_48px_rgba(0,0,0,0.8)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#4d2721] bg-[#271512]">
-            <p className="text-[11px] uppercase tracking-wider text-[#df8679] font-semibold">
+        <div className="w-full max-w-md max-h-[88vh] flex flex-col panel-wood frame-iron frame-iron-rivets !border-[#853b30] overflow-hidden">
+          <div className="panel-wood-header px-4 py-3 !border-b-[#6e3128] shrink-0">
+            <p className="text-[11px] uppercase tracking-wider text-[#df6a58] font-semibold">
               Конец летописи
             </p>
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#f7e7e2] mt-0.5">
@@ -57,8 +57,10 @@ export function OutcomeModal() {
             </h2>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto iron-scroll p-4 space-y-3">
             <p className="text-xs sm:text-sm text-[#e6cbc4] leading-relaxed">{outcome.cause}</p>
+
+            <div className="divider-iron" />
 
             <div className="grid grid-cols-2 gap-2">
               <StatCell label="Продержались" value={`${outcome.dayReached} дн.`} />
@@ -82,7 +84,7 @@ export function OutcomeModal() {
               tabIndex={-1}
               data-testid="outcome-restart-btn"
               onClick={startNewGame}
-              className="w-full min-h-[46px] px-4 rounded border border-[#e6be76] bg-[#c79443] hover:bg-[#d8a552] text-sm font-semibold text-[#17110b] cursor-pointer"
+              className="btn-iron btn-iron-active w-full min-h-[44px] px-4 text-sm font-bold cursor-pointer"
             >
               Начать заново
             </button>
@@ -102,18 +104,18 @@ export function OutcomeModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#0d0a07]/82 p-2 sm:p-4"
+      className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#090604]/84 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Первая зима пережита!"
       data-testid="victory-modal"
     >
-      <div className="w-full max-w-lg max-h-[88vh] flex flex-col bg-[#1b1510] border border-[#c79443] rounded-md shadow-[0_18px_52px_rgba(0,0,0,0.82)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#4c3b25] bg-gradient-to-r from-[#2c2114] to-[#211911]">
-          <p className="text-[11px] uppercase tracking-wider text-[#d8b36a] font-semibold">
+      <div className="w-full max-w-lg max-h-[88vh] flex flex-col panel-wood frame-iron frame-iron-rivets !border-[#8c6223] overflow-hidden">
+        <div className="panel-wood-header px-4 py-3 !border-b-[#785726] shrink-0">
+          <p className="text-[11px] uppercase tracking-wider text-[#d8b060] font-semibold">
             Весна 2-го года · 180 дней позади
           </p>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#f6ecd7] mt-0.5">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#f0e2c6] mt-0.5">
             Первая зима пережита!
           </h2>
           <p className="text-xs text-[#cbbba0] mt-1 leading-snug">
@@ -121,7 +123,7 @@ export function OutcomeModal() {
           </p>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto iron-scroll p-3.5 sm:p-4 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <StatCell
               label="Выжившие жители"
@@ -161,13 +163,15 @@ export function OutcomeModal() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <div className="divider-iron" />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               tabIndex={-1}
               data-testid="outcome-continue-btn"
               onClick={continueAfterVictory}
-              className="min-h-[44px] px-4 rounded border border-[#e6be76] bg-[#c79443] hover:bg-[#d8a552] text-xs sm:text-sm font-semibold text-[#17110b] cursor-pointer"
+              className="btn-iron btn-iron-active min-h-[44px] px-4 text-xs sm:text-sm font-bold cursor-pointer"
             >
               Продолжить игру (Год 2+)
             </button>
@@ -176,7 +180,7 @@ export function OutcomeModal() {
               tabIndex={-1}
               data-testid="outcome-new-game-btn"
               onClick={startNewGame}
-              className="min-h-[44px] px-4 rounded border border-[#5a4935] bg-[#261e17] hover:bg-[#34291f] text-xs sm:text-sm font-semibold text-[#efe4cd] cursor-pointer"
+              className="btn-iron min-h-[44px] px-4 text-xs sm:text-sm font-semibold cursor-pointer"
             >
               Начать новую деревню
             </button>

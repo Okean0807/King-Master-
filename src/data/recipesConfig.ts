@@ -78,6 +78,10 @@ export const PRODUCTION_RULES = {
     frostDayOfYear: 125,
     frostWarningStartDayOfYear: 118,
     frostPenaltyMultiplier: 0.75,
+    fullFertilityHarvests: 3,
+    fourthHarvestFertility: 75,
+    exhaustedFertility: 55,
+    fallowRestoredFertility: 95,
   },
 
   hunting: {
@@ -131,12 +135,48 @@ export const PRODUCTION_RULES = {
   smithy: {
     smeltBogOreInKg: 10,
     smeltFirewoodInKg: 40,
+    smeltCharcoalInKg: 8,
     smeltIronOutKg: 2,
     forgeIronInKg: 1.5,
     forgeFirewoodInKg: 10,
+    forgeCharcoalInKg: 2,
     forgeBonesInKg: 0.5,
     forgeToolsOut: 1,
     targetIronReserveKg: 6,
+  },
+
+  mill: {
+    maxGrainMilledPerDayKg: 40,
+    flourPerGrainRatio: 1,
+  },
+
+  charcoalPit: {
+    firewoodInKg: 400,
+    charcoalOutKg: 120,
+    cycleDays: 3,
+    minFirewoodReserveKg: 180,
+  },
+
+  tanneryWeaver: {
+    hidesInPerDay: 1,
+    leatherOutPerHide: 2,
+    clothWeavePerDayM: 4,
+    tailorLeatherIn: 1,
+    tailorClothInM: 2,
+    maxFastTailorPerDay: 2,
+  },
+
+  tier2Upgrade: {
+    minPopulation: 12,
+    minTreasuryPfennigs: 100,
+    upgradeCostPfennigs: 60,
+  },
+
+  immigration: {
+    minAvgMood: 60,
+    minDaysInterval: 15,
+    maxDaysInterval: 20,
+    maxPopulationCap: 35,
   },
 
   feast: {

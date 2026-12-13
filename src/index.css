@@ -9,21 +9,336 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #181410;
-    color: #efe4cd;
+    background-color: #16100b;
+    color: #e8dcc4;
     font-family: "Manrope", system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
   }
 }
 
+/* ==========================================================================
+   Typography — Early Medieval Saxony (IX–XI c.)
+   ========================================================================== */
 .font-display {
-  font-family: "Cinzel", Georgia, serif;
+  font-family: "Cinzel", Georgia, "Palatino Linotype", Palatino, serif;
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88);
 }
 
 .font-mono-num {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Dark Stained Oak Wood Surface (.panel-wood)
+   ========================================================================== */
+.panel-wood {
+  background-color: #21170f;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 178, 0.024) 0px,
+      rgba(255, 224, 178, 0.024) 2px,
+      transparent 2px,
+      transparent 7px,
+      rgba(0, 0, 0, 0.14) 7px,
+      rgba(0, 0, 0, 0.14) 8px,
+      transparent 8px,
+      transparent 19px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.1) 0px,
+      transparent 1px,
+      transparent 22px,
+      rgba(255, 220, 172, 0.018) 23px,
+      transparent 24px
+    ),
+    linear-gradient(180deg, #2b2017 0%, #231911 48%, #1c140d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 206, 158, 0.09),
+    inset 0 0 22px rgba(7, 4, 2, 0.72),
+    0 8px 24px rgba(0, 0, 0, 0.72);
+  border-radius: 2px;
+}
+
+.panel-wood-beam {
+  background-color: #251b12;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 226, 182, 0.026) 0px,
+      rgba(255, 226, 182, 0.026) 1px,
+      transparent 1px,
+      transparent 5px,
+      rgba(0, 0, 0, 0.16) 5px,
+      rgba(0, 0, 0, 0.16) 6px,
+      transparent 6px,
+      transparent 13px
+    ),
+    linear-gradient(180deg, #2f2319 0%, #241a12 52%, #1b130c 100%);
+  border-bottom: 2px solid #3d3a37;
+  box-shadow:
+    inset 0 1px 0 rgba(132, 122, 108, 0.34),
+    inset 0 -1px 0 rgba(10, 8, 6, 0.9),
+    0 4px 16px rgba(0, 0, 0, 0.72);
+}
+
+.panel-wood-header {
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 226, 180, 0.024) 0px,
+      transparent 2px,
+      transparent 9px,
+      rgba(0, 0, 0, 0.14) 10px
+    ),
+    linear-gradient(180deg, #32251a 0%, #241a12 100%);
+  border-bottom: 1px solid #3d3a37;
+  box-shadow:
+    inset 0 1px 0 rgba(126, 118, 106, 0.25),
+    0 1px 0 rgba(12, 9, 7, 0.75);
+}
+
+/* ==========================================================================
+   Forged Iron Frame & Corner Rivets (.frame-iron)
+   ========================================================================== */
+.frame-iron {
+  border: 2px solid #3d3a37;
+  border-radius: 2px;
+  outline: 1px solid #12100e;
+  box-shadow:
+    inset 0 1px 0 rgba(145, 136, 124, 0.42),
+    inset 0 -2px 0 rgba(15, 13, 12, 0.88),
+    inset 1px 0 0 rgba(107, 100, 92, 0.22),
+    inset -1px 0 0 rgba(18, 16, 14, 0.72),
+    0 10px 28px rgba(0, 0, 0, 0.78);
+}
+
+.frame-iron-rivets {
+  position: relative;
+}
+
+.frame-iron-rivets::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(circle at 3px 3px, #8a8278 0, #514b45 1.7px, #171513 2.7px, transparent 3.1px),
+    radial-gradient(circle at calc(100% - 3px) 3px, #8a8278 0, #514b45 1.7px, #171513 2.7px, transparent 3.1px),
+    radial-gradient(circle at 3px calc(100% - 3px), #8a8278 0, #514b45 1.7px, #171513 2.7px, transparent 3.1px),
+    radial-gradient(circle at calc(100% - 3px) calc(100% - 3px), #8a8278 0, #514b45 1.7px, #171513 2.7px, transparent 3.1px);
+}
+
+/* ==========================================================================
+   Forged Iron Action Plates (.btn-iron)
+   ========================================================================== */
+.btn-iron {
+  background-image: linear-gradient(180deg, #3c3733 0%, #2a2623 54%, #1e1b18 100%);
+  border: 1px solid #4d4843;
+  border-top-color: #6b645c;
+  border-bottom-color: #211e1c;
+  border-radius: 2px;
+  color: #e8dcc4;
+  box-shadow:
+    inset 0 1px 0 rgba(168, 158, 144, 0.26),
+    inset 0 -2px 0 rgba(12, 10, 9, 0.76),
+    0 1px 3px rgba(0, 0, 0, 0.55);
+  transition:
+    background-image 140ms ease,
+    border-color 140ms ease,
+    box-shadow 120ms ease,
+    transform 90ms ease,
+    color 140ms ease;
+}
+
+.btn-iron:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #49433d 0%, #342f2b 54%, #25211e 100%);
+  border-color: #6b645c;
+  border-top-color: #847c72;
+  color: #f4e8cf;
+}
+
+.btn-iron:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.82),
+    inset 0 -1px 0 rgba(120, 112, 102, 0.18);
+}
+
+.btn-iron:focus-visible {
+  outline: 2px solid #c89b4b;
+  outline-offset: 1px;
+}
+
+.btn-iron:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-iron-active {
+  background-image: linear-gradient(180deg, #d7aa58 0%, #c89b4b 46%, #8c6223 100%);
+  border: 1px solid #a87c35;
+  border-top-color: #ecd08d;
+  border-bottom-color: #5b3e14;
+  color: #171008;
+  text-shadow: 0 1px 0 rgba(255, 232, 184, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.52),
+    inset 0 -2px 0 rgba(70, 46, 12, 0.65),
+    0 0 10px rgba(200, 155, 75, 0.34),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.btn-iron-active:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #e1b564 0%, #d2a452 46%, #996b27 100%);
+  border-top-color: #f5dba0;
+  color: #140d06;
+}
+
+.btn-iron-verdant {
+  background-image: linear-gradient(180deg, #344d26 0%, #24371b 55%, #192613 100%);
+  border: 1px solid #4d6e39;
+  border-top-color: #6f9e4c;
+  border-bottom-color: #162210;
+  color: #e4f2d6;
+  box-shadow:
+    inset 0 1px 0 rgba(162, 208, 126, 0.25),
+    inset 0 -2px 0 rgba(10, 16, 8, 0.72),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.btn-iron-verdant:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #3f5d2e 0%, #2c4321 55%, #1e2f16 100%);
+  border-top-color: #89b963;
+  color: #f2fae9;
+}
+
+.btn-iron-crimson {
+  background-image: linear-gradient(180deg, #4b221c 0%, #361713 55%, #26100d 100%);
+  border: 1px solid #75342a;
+  border-top-color: #9e483a;
+  border-bottom-color: #210d0a;
+  color: #f4d6cf;
+  box-shadow:
+    inset 0 1px 0 rgba(226, 134, 118, 0.22),
+    inset 0 -2px 0 rgba(18, 7, 5, 0.78),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.btn-iron-crimson:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #5c2a22 0%, #431d18 55%, #301410 100%);
+  border-top-color: #c84b3a;
+  color: #fdeae5;
+}
+
+/* ==========================================================================
+   Recessed Wooden/Stone Slots (.inset-slot) & Iron Dividers (.divider-iron)
+   ========================================================================== */
+.inset-slot {
+  background-image: linear-gradient(180deg, #16100b 0%, #1c150f 100%);
+  border: 1px solid #3c342d;
+  border-top-color: #201a15;
+  border-bottom-color: #4d453d;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(107, 100, 92, 0.16);
+}
+
+.divider-iron {
+  position: relative;
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(61, 58, 55, 0.15) 0%,
+    #4d4843 22%,
+    #6b645c 50%,
+    #4d4843 78%,
+    rgba(61, 58, 55, 0.15) 100%
+  );
+  box-shadow: 0 1px 0 rgba(10, 8, 6, 0.75);
+}
+
+.divider-iron::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(135deg, #877e74 0%, #3d3935 65%, #1d1b19 100%);
+  border: 1px solid #23201d;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+/* Forged-iron version nameplate with twin side rivets */
+.plate-version {
+  position: relative;
+  padding: 2px 11px;
+  background-image: linear-gradient(180deg, #332f2b 0%, #221f1c 55%, #181614 100%);
+  border: 1px solid #4a453f;
+  border-top-color: #6b645c;
+  border-bottom-color: #161412;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(162, 152, 138, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.plate-version::before,
+.plate-version::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #9b9287, #3d3935 70%, #151311);
+}
+
+.plate-version::before {
+  left: 4px;
+}
+
+.plate-version::after {
+  right: 4px;
+}
+
+/* ==========================================================================
+   Scrollbars (dark oak track + forged iron thumb)
+   ========================================================================== */
+.iron-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #4f4943 #17110c;
+}
+
+.iron-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.iron-scroll::-webkit-scrollbar-track {
+  background: #17110c;
+  border-left: 1px solid #2b241e;
+}
+
+.iron-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #5e5750 0%, #3c3733 100%);
+  border: 1px solid #211d1a;
+  border-radius: 1px;
+}
+
+.iron-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #746c63 0%, #4d4741 100%);
 }
 
 .hud-scroll-hide {

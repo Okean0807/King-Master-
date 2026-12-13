@@ -16,8 +16,44 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#181410] text-[#efe4cd] overflow-hidden select-none">
+  <body class="bg-[#181410] text-[#efe4cd] overflow-hidden select-none" style="background-color:#16100b;color:#e8dcc4;margin:0">
     <div id="root"></div>
+    <script>
+      (function () {
+        function patchRoundRect(proto) {
+          if (!proto || typeof proto.roundRect === 'function') return;
+          proto.roundRect = function (x, y, w, h, r) {
+            var rad = typeof r === 'number' ? r : Array.isArray(r) ? (r[0] || 0) : 0;
+            rad = Math.max(0, Math.min(rad, Math.abs(w) * 0.5, Math.abs(h) * 0.5));
+            this.moveTo(x + rad, y);
+            this.lineTo(x + w - rad, y);
+            this.quadraticCurveTo(x + w, y, x + w, y + rad);
+            this.lineTo(x + w, y + h - rad);
+            this.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+            this.lineTo(x + rad, y + h);
+            this.quadraticCurveTo(x, y + h, x, y + h - rad);
+            this.lineTo(x, y + rad);
+            this.quadraticCurveTo(x, y, x + rad, y);
+            this.closePath();
+          };
+        }
+        if (typeof CanvasRenderingContext2D !== 'undefined') patchRoundRect(CanvasRenderingContext2D.prototype);
+        if (typeof OffscreenCanvasRenderingContext2D !== 'undefined') patchRoundRect(OffscreenCanvasRenderingContext2D.prototype);
+        window.addEventListener('error', function (ev) {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount > 0) return;
+          var msg = (ev && ev.message) || 'Ошибка загрузки скриптов';
+          if (msg.indexOf('WebSocket') !== -1) return;
+          root.innerHTML =
+            '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#16100b;color:#e8dcc4;font-family:sans-serif;padding:24px;text-align:center">' +
+            '<div style="max-width:360px;background:#231911;border:2px solid #4d4843;padding:20px;border-radius:4px">' +
+            '<div style="font-weight:700;margin-bottom:8px">Не удалось загрузить King-Master</div>' +
+            '<div style="font-size:12px;color:#cbbba0;margin-bottom:14px">' + String(msg).replace(/</g, '&lt;') + '</div>' +
+            '<button onclick="location.reload()" style="background:#c89b4b;color:#171008;border:0;padding:10px 18px;font-weight:700;border-radius:2px;cursor:pointer">Обновить</button>' +
+            '</div></div>';
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

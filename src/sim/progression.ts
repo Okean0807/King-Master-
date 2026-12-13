@@ -1,0 +1,300 @@
+import { PRODUCTION_RULES } from '../data/recipesConfig';
+import {
+  APPEARANCE_PALETTES,
+  SAXON_FEMALE_NAMES,
+  SAXON_MALE_NAMES,
+  type HeadgearId,
+  type SocialEstateId,
+  type TraitId,
+  type VillagerGender,
+} from '../data/villagersConfig';
+import { getSettlementStats } from './buildingSystem';
+import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
+import type { WorldMap } from './mapGen';
+import type { SettlementEventLogEntry, SettlementState } from './settlement';
+import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
+
+export type SettlementTier = 1 | 2;
+
+export const SETTLEMENT_TIER_META: Record<
+  SettlementTier,
+  { readonly title: string; readonly historicalName: string; readonly shortLabel: string }
+> = {
+  1: { title: 'Выселок', historicalName: 'Dorf', shortLabel: 'Тир 1 · Выселок' },
+  2: { title: 'Укреплённый двор', historicalName: 'Herrenhof', shortLabel: 'Тир 2 · Двор' },
+};
+
+export interface Tier2UpgradeStatus {
+  readonly isTier2: boolean;
+  readonly populationCount: number;
+  readonly populationRequired: number;
+  readonly populationOk: boolean;
+  readonly hasSmithy: boolean;
+  readonly hasCellarOrPier: boolean;
+  readonly buildingsOk: boolean;
+  readonly treasuryPfennigs: number;
+  readonly treasuryRequired: number;
+  readonly treasuryOk: boolean;
+  readonly upgradeCostPfennigs: number;
+  readonly canUpgrade: boolean;
+}
+
+export interface TierUpgradeResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly settlement: SettlementState;
+}
+
+const IMMIGRANT_TRAIT_POOL: readonly TraitId[] = [
+  'hardworking',
+  'hardy',
+  'thrifty',
+  'glutton',
+  'grumpy',
+];
+
+const MALE_HEADGEAR: readonly HeadgearId[] = ['none', 'cap', 'hood', 'fur_cap'];
+const FEMALE_HEADGEAR: readonly HeadgearId[] = ['kerchief', 'hood', 'none'];
+
+export function getTier2UpgradeStatus(settlement: SettlementState): Tier2UpgradeStatus {
+  const rules = PRODUCTION_RULES.tier2Upgrade;
+  const populationCount = settlement.villagers.length;
+  const hasSmithy = hasCompletedBuilding(settlement.buildings, 'smithy');
+  const hasCellarOrPier =
+    hasCompletedBuilding(settlement.buildings, 'cellar_smokehouse') ||
+    hasCompletedBuilding(settlement.buildings, 'river_pier');
+  const treasuryPfennigs = settlement.resources.pfennigs;
+
+  const isTier2 = settlement.settlementTier >= 2;
+  const populationOk = populationCount >= rules.minPopulation;
+  const buildingsOk = hasSmithy && hasCellarOrPier;
+  const treasuryOk = treasuryPfennigs >= rules.minTreasuryPfennigs;
+
+  return {
+    isTier2,
+    populationCount,
+    populationRequired: rules.minPopulation,
+    populationOk,
+    hasSmithy,
+    hasCellarOrPier,
+    buildingsOk,
+    treasuryPfennigs,
+    treasuryRequired: rules.minTreasuryPfennigs,
+    treasuryOk,
+    upgradeCostPfennigs: rules.upgradeCostPfennigs,
+    canUpgrade: !isTier2 && populationOk && buildingsOk && treasuryOk,
+  };
+}
+
+export function upgradeSettlementToTier2(
+  settlement: SettlementState,
+  dayNumber: number,
+): TierUpgradeResult {
+  const status = getTier2UpgradeStatus(settlement);
+  if (status.isTier2) {
+    return { ok: false, reason: 'Поселение уже имеет статус «Укреплённый двор»', settlement };
+  }
+  if (!status.populationOk) {
+    return { ok: false, reason: `Нужно не менее ${status.populationRequired} жителей`, settlement };
+  }
+  if (!status.buildingsOk) {
+    return {
+      ok: false,
+      reason: 'Нужны готовые Кузница и Погреб/Коптильня (или Речная пристань)',
+      settlement,
+    };
+  }
+  if (!status.treasuryOk) {
+    return { ok: false, reason: `В казне должно быть ≥ ${status.treasuryRequired} пф.`, settlement };
+  }
+
+  const nextPfennigs = round2(settlement.resources.pfennigs - status.upgradeCostPfennigs);
+  const log: SettlementEventLogEntry = {
+    id: `tier2-upgrade-${dayNumber}`,
+    day: dayNumber,
+    kind: 'feast',
+    text: `Статус повышен до «Укреплённый двор (Herrenhof)»! (−${status.upgradeCostPfennigs} пф. на пир и грамоту). Открыты постройки Тира 2.`,
+  };
+
+  return {
+    ok: true,
+    settlement: {
+      ...settlement,
+      settlementTier: 2,
+      resources: { ...settlement.resources, pfennigs: nextPfennigs },
+      eventLog: appendEventLogs(settlement.eventLog, [log]),
+    },
+  };
+}
+
+export function computeAverageVillageMood(villagers: readonly Villager[]): number {
+  if (villagers.length === 0) return 0;
+  let sum = 0;
+  for (const v of villagers) sum += v.needs.mood;
+  return sum / villagers.length;
+}
+
+export function nextDeterministicImmigrationInterval(seed: number): number {
+  const rules = PRODUCTION_RULES.immigration;
+  const span = rules.maxDaysInterval - rules.minDaysInterval + 1;
+  return rules.minDaysInterval + (Math.abs(seed) % Math.max(1, span));
+}
+
+export function createImmigrantVillager(
+  map: WorldMap,
+  existing: readonly Villager[],
+  ordinal: number,
+  seed: number,
+  offsetIdx: number,
+): Villager {
+  const gender: VillagerGender = seed % 2 === 0 ? 'male' : 'female';
+  const namePool = gender === 'male' ? SAXON_MALE_NAMES : SAXON_FEMALE_NAMES;
+  const usedNames = new Set(existing.map((v) => v.name));
+  const baseIdx = Math.abs(seed + ordinal * 3) % namePool.length;
+  let chosenName = namePool[baseIdx];
+  for (let i = 0; i < namePool.length; i += 1) {
+    const cand = namePool[(baseIdx + i) % namePool.length];
+    if (!usedNames.has(cand)) {
+      chosenName = cand;
+      break;
+    }
+  }
+
+  const estate: SocialEstateId = seed % 3 === 0 ? 'friling' : 'liti';
+  const trait = IMMIGRANT_TRAIT_POOL[Math.abs(seed * 5 + ordinal) % IMMIGRANT_TRAIT_POOL.length];
+  const age = 19 + (Math.abs(seed * 7 + ordinal * 11) % 24);
+  const road = map.landmarks.roadCenter;
+  const spawnX = Math.max(2, Math.min(map.width - 3, road.x + 1.5 + offsetIdx * 0.9));
+  const spawnY = Math.max(2, Math.min(map.height - 3, road.y + (offsetIdx === 0 ? -0.6 : 0.7)));
+  const headgearPool = gender === 'male' ? MALE_HEADGEAR : FEMALE_HEADGEAR;
+  const headgear = headgearPool[Math.abs(seed + ordinal) % headgearPool.length];
+
+  return {
+    id: `villager-${ordinal}`,
+    name: chosenName,
+    gender,
+    age,
+    estate,
+    role: 'laborer',
+    hasWarmClothes: false,
+    homeId: null,
+    homeSlot: 0,
+    traits: [trait],
+    skills: {
+      farming: 1 + (Math.abs(seed + 1) % 5),
+      craft: 1 + (Math.abs(seed + 2) % 5),
+      hunting: 1 + (Math.abs(seed + 3) % 4),
+      smithing: Math.abs(seed + 4) % 3,
+      combat: 1 + (Math.abs(seed + 5) % 4),
+    },
+    needs: {
+      hunger: 76,
+      warmth: 78,
+      energy: 86,
+      mood: trait === 'grumpy' ? 62 : 74,
+    },
+    appearance: {
+      skinTone: APPEARANCE_PALETTES.skinTones[ordinal % APPEARANCE_PALETTES.skinTones.length],
+      hairColor: APPEARANCE_PALETTES.hairColors[(ordinal + seed) % APPEARANCE_PALETTES.hairColors.length],
+      tunicColor: APPEARANCE_PALETTES.tunicColors[(ordinal + 2) % APPEARANCE_PALETTES.tunicColors.length],
+      cloakColor: APPEARANCE_PALETTES.cloakColors[ordinal % APPEARANCE_PALETTES.cloakColors.length],
+      headgear,
+      headgearColor:
+        APPEARANCE_PALETTES.headgearColors[(ordinal + 1) % APPEARANCE_PALETTES.headgearColors.length],
+      hasBeard: gender === 'male' && age >= 24 && seed % 3 !== 0,
+      beardStyle: (ordinal % 3) as 0 | 1 | 2,
+    },
+    x: spawnX,
+    y: spawnY,
+    targetX: spawnX,
+    targetY: spawnY,
+    facing: 1,
+    walkPhase: ordinal * 0.6,
+    activity: 'idle',
+    activityLabel: 'Прибыл по торговому тракту',
+    targetBuildingId: null,
+    isIndoors: false,
+    health: 100,
+  };
+}
+
+export function nextVillagerOrdinal(villagers: readonly Villager[]): number {
+  let maxId = villagers.length;
+  for (const v of villagers) {
+    if (v.id.startsWith('villager-')) {
+      const n = Number.parseInt(v.id.slice('villager-'.length), 10);
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  }
+  return maxId + 1;
+}
+
+export function stepSettlerImmigration(
+  map: WorldMap,
+  settlement: SettlementState,
+  dayNumber: number,
+): SettlementState {
+  const rules = PRODUCTION_RULES.immigration;
+  const stats = getSettlementStats(settlement);
+  const freeBeds = stats.housingCapacity - settlement.villagers.length;
+  const avgMood = computeAverageVillageMood(settlement.villagers);
+
+  if (
+    freeBeds <= 0 ||
+    avgMood < rules.minAvgMood ||
+    settlement.villagers.length >= rules.maxPopulationCap
+  ) {
+    return settlement;
+  }
+
+  const daysSince = settlement.daysSinceLastImmigration + 1;
+  const targetInterval = Math.max(rules.minDaysInterval, settlement.nextImmigrationInterval);
+  if (daysSince < targetInterval) {
+    return { ...settlement, daysSinceLastImmigration: daysSince };
+  }
+
+  const maxRoom = Math.min(freeBeds, rules.maxPopulationCap - settlement.villagers.length);
+  const arriveCount = Math.min(maxRoom, 1 + ((dayNumber + settlement.immigrationCount) % 2));
+  const startOrdinal = nextVillagerOrdinal(settlement.villagers);
+  const arrivals: Villager[] = [];
+  const combined = [...settlement.villagers];
+
+  for (let i = 0; i < arriveCount; i += 1) {
+    const newcomer = createImmigrantVillager(
+      map,
+      combined,
+      startOrdinal + i,
+      dayNumber * 13 + settlement.immigrationCount * 7 + i * 5,
+      i,
+    );
+    arrivals.push(newcomer);
+    combined.push(newcomer);
+  }
+
+  const synced = reassignHomesAndSyncOccupants(combined, settlement.buildings);
+  const names = arrivals.map((a) => a.name).join(' и ');
+  const log: SettlementEventLogEntry = {
+    id: `settler-${dayNumber}-${startOrdinal}`,
+    day: dayNumber,
+    kind: 'feast',
+    text:
+      arrivals.length === 1
+        ? `По торговому тракту прибыл новый поселенец: ${names}`
+        : `По торговому тракту прибыли новые поселенцы (${arrivals.length}): ${names}`,
+  };
+
+  return {
+    ...settlement,
+    population: synced.villagers.length,
+    villagers: synced.villagers,
+    buildings: synced.buildings,
+    daysSinceLastImmigration: 0,
+    nextImmigrationInterval: nextDeterministicImmigrationInterval(
+      dayNumber * 7 + (settlement.immigrationCount + 1) * 11,
+    ),
+    immigrationCount: settlement.immigrationCount + 1,
+    lastImmigrantDay: dayNumber,
+    lastImmigrantVillagerId: arrivals[0]?.id ?? settlement.lastImmigrantVillagerId,
+    eventLog: appendEventLogs(settlement.eventLog, [log]),
+  };
+}

@@ -54,7 +54,7 @@ function hasCompletedPier(buildings: readonly BuildingInstance[]): boolean {
   return buildings.some((b) => b.typeId === 'river_pier' && b.status === 'completed');
 }
 
-function createMerchantStock(channel: MerchantChannelId): Record<TradeGoodId, number> {
+export function createMerchantStock(channel: MerchantChannelId): Record<TradeGoodId, number> {
   const stock = {} as Record<TradeGoodId, number>;
   for (const id of TRADE_GOOD_ORDER) {
     stock[id] =
@@ -93,6 +93,20 @@ export function syncMerchantsForDay(
     current: MerchantVisitState | null,
   ): MerchantVisitState | null => {
     const cfg = MERCHANT_CHANNELS[channel];
+    if (current && current.visitKey.startsWith('dev-')) {
+      const elapsed =
+        dayOfYear >= current.arrivalDayOfYear
+          ? dayOfYear - current.arrivalDayOfYear
+          : DAYS_PER_YEAR - current.arrivalDayOfYear + dayOfYear;
+      if (elapsed < cfg.stayDays) {
+        return {
+          ...current,
+          daysRemaining: Math.max(1, cfg.stayDays - elapsed),
+          isWinterSled: channel === 'overland' && season === 'winter',
+        };
+      }
+      return null;
+    }
     if (channel === 'river' && (!pierReady || season === 'winter')) {
       return null;
     }

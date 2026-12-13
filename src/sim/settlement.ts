@@ -9,6 +9,7 @@ import type { SeasonId } from '../data/worldConfig';
 import { getTerrainAt, type WorldMap } from './mapGen';
 import { getSettlementStats } from './buildingSystem';
 import type { FieldPlotState } from './farming';
+import { createEmptyHerd, type LivestockHerd } from './livestock';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
 import {
   INITIAL_OUTCOME,
@@ -66,6 +67,7 @@ export interface SettlementEventLogEntry {
 
 export interface SettlementState {
   readonly population: number;
+  readonly settlementTier: 1 | 2;
   readonly resources: Readonly<ResourceInventory>;
   readonly buildings: readonly BuildingInstance[];
   readonly villagers: readonly Villager[];
@@ -77,6 +79,14 @@ export interface SettlementState {
   readonly toolWearAccumulator: number;
   readonly huntingProgress: number;
   readonly huntingCatchCount: number;
+  readonly charcoalPitProgress: number;
+  readonly daysSinceLastImmigration: number;
+  readonly nextImmigrationInterval: number;
+  readonly immigrationCount: number;
+  readonly lastImmigrantDay: number | null;
+  readonly lastImmigrantVillagerId: string | null;
+  readonly livestock: Readonly<LivestockHerd>;
+  readonly pigBreedProgress: number;
   readonly lastFeastDay: number | null;
   readonly dailyFlows: DailyResourceFlows;
   readonly eventLog: readonly SettlementEventLogEntry[];
@@ -144,75 +154,26 @@ function findSpotNear(
 }
 
 export function placeStartingVillage(map: WorldMap): readonly BuildingInstance[] {
-  const center = map.landmarks.clearingCenter;
+  const c = map.landmarks.clearingCenter;
   const placed: BuildingInstance[] = [];
+  const lang = BUILDINGS_CONFIG.langhaus;
+  const spCfg = BUILDINGS_CONFIG.speicher;
 
-  const langCfg = BUILDINGS_CONFIG.langhaus;
-  const speicherCfg = BUILDINGS_CONFIG.speicher;
-
-  const h1 = findSpotNear(
-    map,
-    placed,
-    center.x - 6,
-    center.y - 4,
-    langCfg.width,
-    langCfg.height,
-  );
+  const h1 = findSpotNear(map, placed, c.x - 6, c.y - 4, lang.width, lang.height);
   placed.push({
-    id: 'langhaus-1',
-    typeId: 'langhaus',
-    x: h1.x,
-    y: h1.y,
-    width: langCfg.width,
-    height: langCfg.height,
-    label: 'Длинный дом I',
-    occupants: 6,
-    status: 'completed',
-    progress: 1,
+    id: 'langhaus-1', typeId: 'langhaus', x: h1.x, y: h1.y, width: lang.width, height: lang.height,
+    label: 'Длинный дом I', occupants: 6, status: 'completed', progress: 1,
   });
-
-  const h2 = findSpotNear(
-    map,
-    placed,
-    center.x + 2,
-    center.y - 4,
-    langCfg.width,
-    langCfg.height,
-  );
+  const h2 = findSpotNear(map, placed, c.x + 2, c.y - 4, lang.width, lang.height);
   placed.push({
-    id: 'langhaus-2',
-    typeId: 'langhaus',
-    x: h2.x,
-    y: h2.y,
-    width: langCfg.width,
-    height: langCfg.height,
-    label: 'Длинный дом II',
-    occupants: 6,
-    status: 'completed',
-    progress: 1,
+    id: 'langhaus-2', typeId: 'langhaus', x: h2.x, y: h2.y, width: lang.width, height: lang.height,
+    label: 'Длинный дом II', occupants: 6, status: 'completed', progress: 1,
   });
-
-  const sp = findSpotNear(
-    map,
-    placed,
-    center.x - 2,
-    center.y + 2,
-    speicherCfg.width,
-    speicherCfg.height,
-  );
+  const sp = findSpotNear(map, placed, c.x - 2, c.y + 2, spCfg.width, spCfg.height);
   placed.push({
-    id: 'speicher-1',
-    typeId: 'speicher',
-    x: sp.x,
-    y: sp.y,
-    width: speicherCfg.width,
-    height: speicherCfg.height,
-    label: 'Амбар',
-    occupants: 0,
-    status: 'completed',
-    progress: 1,
+    id: 'speicher-1', typeId: 'speicher', x: sp.x, y: sp.y, width: spCfg.width, height: spCfg.height,
+    label: 'Амбар', occupants: 0, status: 'completed', progress: 1,
   });
-
   return placed;
 }
 
@@ -221,6 +182,7 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
   const villagers = createStartingVillagers(buildings);
   return {
     population: villagers.length,
+    settlementTier: 1,
     resources: { ...STARTING_RESOURCES },
     buildings,
     villagers,
@@ -232,14 +194,18 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
     toolWearAccumulator: 0,
     huntingProgress: 0,
     huntingCatchCount: 0,
+    charcoalPitProgress: 0,
+    daysSinceLastImmigration: 0,
+    nextImmigrationInterval: 16,
+    immigrationCount: 0,
+    lastImmigrantDay: null,
+    lastImmigrantVillagerId: null,
+    livestock: createEmptyHerd(),
+    pigBreedProgress: 0,
     lastFeastDay: null,
     dailyFlows: {
-      grainDeltaKg: 0,
-      foodProducedKg: 0,
-      firewoodProducedKg: 0,
-      logsDelta: 0,
-      ironDeltaKg: 0,
-      hidesAndFursDelta: 0,
+      grainDeltaKg: 0, foodProducedKg: 0, firewoodProducedKg: 0,
+      logsDelta: 0, ironDeltaKg: 0, hidesAndFursDelta: 0,
     },
     eventLog: [],
     merchants: createInitialTradeChannels(),
@@ -303,10 +269,13 @@ export function processDailyEconomy(
           : stock;
       if (available <= 0) continue;
 
-      const eaten = Math.min(available, remainingFoodNeed);
-      next[foodId] = round2(stock - eaten);
-      remainingFoodNeed = round2(remainingFoodNeed - eaten);
-      foodConsumedKg = round2(foodConsumedKg + eaten);
+      const nutritionMult = foodId === 'flour' ? ECONOMY_RULES.flourNutritionMultiplier : 1;
+      const maxEatableKg = remainingFoodNeed / nutritionMult;
+      const eatenKg = round2(Math.min(available, maxEatableKg));
+      const satisfiedNeed = Math.min(remainingFoodNeed, round2(eatenKg * nutritionMult));
+      next[foodId] = round2(Math.max(0, stock - eatenKg));
+      remainingFoodNeed = round2(Math.max(0, remainingFoodNeed - satisfiedNeed));
+      foodConsumedKg = round2(foodConsumedKg + eatenKg);
     }
   }
 
@@ -319,8 +288,11 @@ export function processDailyEconomy(
   // 3. Daily food spoilage (grain in Speicher = 0%; cellar/smokehouse reduces fresh meat & offal spoilage)
   const { spoilageRates } = getSettlementStats(state);
   let spoiledKg = 0;
-  const spoilagePairs: ReadonlyArray<readonly ['offal' | 'meatFresh' | 'meatSalted', number]> = [
+  const spoilagePairs: ReadonlyArray<
+    readonly ['offal' | 'dairy' | 'meatFresh' | 'meatSalted', number]
+  > = [
     ['offal', spoilageRates.offal],
+    ['dairy', spoilageRates.dairy],
     ['meatFresh', spoilageRates.meatFresh],
     ['meatSalted', spoilageRates.meatSalted],
   ];

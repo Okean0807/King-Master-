@@ -1,8 +1,10 @@
 import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
+import type { LivestockSpeciesId } from '../data/livestockConfig';
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
 import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
 import type { HudMenuId, SimSpeed } from '../data/worldConfig';
 import type { HudAlertItem } from '../sim/alerts';
+import type { DevMerchantTarget } from '../sim/devTools';
 import type { CalendarState, SimulationEngine } from '../sim/engine';
 import type { TileCoord, WorldMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
@@ -28,6 +30,9 @@ export interface GameStoreState {
   readonly warehouseOpen: boolean;
   readonly settingsOpen: boolean;
   readonly genieOpen: boolean;
+  readonly devModeEnabled: boolean;
+  readonly devPanelOpen: boolean;
+  readonly instantBuild: boolean;
   readonly lastSavedAt: number | null;
   readonly restoredFromSave: boolean;
   readonly selectedTile: TileCoord | null;
@@ -78,9 +83,33 @@ export interface GameStoreState {
     side: 'sell' | 'buy',
   ) => { ok: boolean; reason?: string };
   holdFeast: () => { ok: boolean; reason?: string };
+  upgradeToTier2: () => { ok: boolean; reason?: string };
+  toggleFieldFallow: (buildingId: string) => void;
+  slaughterLivestock: (species: LivestockSpeciesId) => { ok: boolean; reason?: string };
+  tradeLivestock: (
+    channel: MerchantChannelId,
+    species: LivestockSpeciesId,
+    side: 'buy' | 'sell',
+  ) => { ok: boolean; reason?: string };
   openTradePanel: () => void;
   focusBuilding: (buildingId: string) => void;
   focusMerchant: (channel: MerchantChannelId) => void;
+  setDevModeEnabled: (enabled: boolean) => void;
+  toggleDevMode: () => void;
+  toggleDevPanel: () => void;
+  closeDevPanel: () => void;
+  toggleInstantBuild: () => void;
+  forceUnlockTier2: () => void;
+  finishAllConstructions: () => number;
+  addPfennigs: (amount: number) => void;
+  addBuildingResources: () => void;
+  addSurvivalResources: () => void;
+  refillVillagerNeeds: () => void;
+  skipDays: (days: number) => void;
+  jumpToNextSeason: () => void;
+  spawnVillagers: (count: number) => void;
+  spawnMerchant: (channel: DevMerchantTarget) => void;
+  populateBarnTestHerd: () => { ok: boolean; added: number; reason?: string };
 }
 
 export const EMPTY_PLACEMENT: BuildPlacementState = {

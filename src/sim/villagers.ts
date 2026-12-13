@@ -7,6 +7,7 @@ import {
 import { DAY_DURATION_SECONDS_1X, type SeasonId } from '../data/worldConfig';
 import type { WorldMap } from './mapGen';
 import type { BuildingInstance, SettlementState } from './settlement';
+import { computeDraftBonuses } from './livestock';
 import { buildingWorkSpot, chooseWorkDestination, isNearBuilding, steerTowardPoint } from './villagerMovement';
 import { buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal } from './villagerNeeds';
 import { applyMortalityAndReassign, updateVillagerHealth } from './survival';
@@ -146,6 +147,7 @@ export function stepVillagersAndConstruction(
     dayProgress >= VILLAGER_NEEDS_RULES.nightStartProgress ||
     dayProgress < VILLAGER_NEEDS_RULES.nightEndProgress;
   const hasFirewood = settlement.resources.firewood > 0.5;
+  const horseWalkMult = computeDraftBonuses(settlement.livestock, 1, 1).walkSpeedMultiplier;
   const houseMap = new Map<string, BuildingInstance>();
   for (const b of settlement.buildings) {
     if (b.status === 'completed') houseMap.set(b.id, b);
@@ -204,7 +206,7 @@ export function stepVillagersAndConstruction(
       targetBuildingId = dest.targetBuildingId;
     }
 
-    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * dtSimSeconds;
+    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * dtSimSeconds;
     const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, targetX, targetY, walkStep);
     const atHome = home !== null && isNearBuilding(moved.x, moved.y, home, 0.3);
     const isIndoors = atHome && (activity === 'sleeping' || activity === 'warming');

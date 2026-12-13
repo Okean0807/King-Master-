@@ -1,3 +1,4 @@
+import { LIVESTOCK_RULES } from '../data/livestockConfig';
 import { PRODUCTION_RULES } from '../data/recipesConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
 import type { SeasonId } from '../data/worldConfig';
@@ -12,12 +13,14 @@ import {
   type FeastResult,
 } from './economyHelpers';
 import { stepDailyFarming } from './farming';
+import { computeDraftBonuses, hasActiveHerder, stepDailyLivestock } from './livestock';
 import {
   calculateDailyDemand,
   type DailyResourceFlows,
   type SettlementEventLogEntry,
   type SettlementState,
 } from './settlement';
+import { stepTier2CraftBuildings } from './tier2Economy';
 import { computeWorkSpeedMultiplier, type Villager } from './villagers';
 
 export {
@@ -49,6 +52,11 @@ export function processDailyProduction(
   const priority = state.globalPriority;
   const isWinter = season === 'winter';
   const rules = PRODUCTION_RULES;
+  const completedFieldsCount = state.buildings.filter(
+    (b) => b.typeId === 'field' && b.status === 'completed',
+  ).length;
+  const woodcuttersCount = villagers.filter((v) => v.role === 'woodcutter').length;
+  const draft = computeDraftBonuses(state.livestock, completedFieldsCount, woodcuttersCount);
 
   let toolWorkerDays = 0;
   const hasTools = () => res.tools >= 1;
@@ -103,7 +111,10 @@ export function processDailyProduction(
         }
       } else {
         const baseLogs = usesTool ? rules.woodcutting.logsPerDayWithTool : rules.woodcutting.logsPerDayNoTool;
-        res.logs = round2(res.logs + baseLogs * (isWinter ? rules.woodcutting.winterMultiplier : 1) * baseMult);
+        res.logs = round2(
+          res.logs +
+            baseLogs * (isWinter ? rules.woodcutting.winterMultiplier : 1) * baseMult * draft.logHaulMultiplier,
+        );
       }
       continue;
     }
@@ -139,34 +150,32 @@ export function processDailyProduction(
       if (hasSmithy) {
         if (usesTool) toolWorkerDays += 0.5;
         const sm = rules.smithy;
-        if (
-          res.iron < sm.targetIronReserveKg &&
-          res.bogOre >= sm.smeltBogOreInKg &&
-          res.firewood >= sm.smeltFirewoodInKg
-        ) {
+        const canSmeltFuel = res.charcoal >= sm.smeltCharcoalInKg || res.firewood >= sm.smeltFirewoodInKg;
+        const canForgeFuel = res.charcoal >= sm.forgeCharcoalInKg || res.firewood >= sm.forgeFirewoodInKg;
+        if (res.iron < sm.targetIronReserveKg && res.bogOre >= sm.smeltBogOreInKg && canSmeltFuel) {
           res.bogOre = round2(res.bogOre - sm.smeltBogOreInKg);
-          res.firewood = round2(res.firewood - sm.smeltFirewoodInKg);
+          const usedCharcoal = res.charcoal >= sm.smeltCharcoalInKg;
+          if (usedCharcoal) res.charcoal = round2(res.charcoal - sm.smeltCharcoalInKg);
+          else res.firewood = round2(res.firewood - sm.smeltFirewoodInKg);
           res.iron = round2(res.iron + sm.smeltIronOutKg);
           logs.push({
             id: `smelt-${dayNumber}-${v.id}`,
             day: dayNumber,
             kind: 'craft',
-            text: `Кузница: ${v.name} выплавил +${sm.smeltIronOutKg} кг железа`,
+            text: `Кузница: ${v.name} выплавил +${sm.smeltIronOutKg} кг железа (${usedCharcoal ? 'на угле' : 'на дровах'})`,
           });
-        } else if (
-          res.iron >= sm.forgeIronInKg &&
-          res.firewood >= sm.forgeFirewoodInKg &&
-          res.bones >= sm.forgeBonesInKg
-        ) {
+        } else if (res.iron >= sm.forgeIronInKg && res.bones >= sm.forgeBonesInKg && canForgeFuel) {
           res.iron = round2(res.iron - sm.forgeIronInKg);
-          res.firewood = round2(res.firewood - sm.forgeFirewoodInKg);
+          const usedCharcoal = res.charcoal >= sm.forgeCharcoalInKg;
+          if (usedCharcoal) res.charcoal = round2(res.charcoal - sm.forgeCharcoalInKg);
+          else res.firewood = round2(res.firewood - sm.forgeFirewoodInKg);
           res.bones = round2(res.bones - sm.forgeBonesInKg);
           res.tools = round2(res.tools + sm.forgeToolsOut);
           logs.push({
             id: `forge-${dayNumber}-${v.id}`,
             day: dayNumber,
             kind: 'craft',
-            text: `Кузница: ${v.name} выковал +1 инструмент`,
+            text: `Кузница: ${v.name} выковал +1 инструмент (${usedCharcoal ? 'на угле' : 'на дровах'})`,
           });
         }
       }
@@ -190,9 +199,21 @@ export function processDailyProduction(
     }
   }
 
+  const livestockStep = stepDailyLivestock(state, res, dayOfYear, dayNumber);
+  logs.push(...livestockStep.logs);
+  const manureYieldMult = hasActiveHerder(state)
+    ? LIVESTOCK_RULES.manureYieldMultiplierHerder
+    : LIVESTOCK_RULES.manureYieldMultiplierBase;
   const farmRes = stepDailyFarming(
-    state.buildings, state.fieldPlots, res, season, dayOfYear, dayNumber,
-    farmerLaborDays, farmerHasSkillOrTool,
+    state.buildings,
+    livestockStep.fieldPlots,
+    res,
+    season,
+    dayOfYear,
+    dayNumber,
+    farmerLaborDays * draft.farmLaborMultiplier,
+    farmerHasSkillOrTool,
+    manureYieldMult,
   );
   logs.push(...farmRes.logs);
 
@@ -211,6 +232,17 @@ export function processDailyProduction(
       text: `Охота (${leadHunterName}): ${prey.label} — +${prey.meatFreshKg} кг мяса, ${peltText}, +${prey.bonesKg} кг костей`,
     });
   }
+
+  const tier2Step = stepTier2CraftBuildings(
+    state,
+    res,
+    villagers,
+    season,
+    dayNumber,
+    demand.firewoodKgPerDay,
+  );
+  villagers = tier2Step.villagers;
+  logs.push(...tier2Step.logs);
 
   const unclothedIdx = villagers.findIndex((v) => !v.hasWarmClothes);
   if (
@@ -265,8 +297,13 @@ export function processDailyProduction(
     });
   }
 
-  const prevFood = state.resources.offal + state.resources.meatFresh + state.resources.meatSalted;
-  const nextFood = res.offal + res.meatFresh + res.meatSalted;
+  const prevFood =
+    state.resources.offal +
+    state.resources.dairy +
+    state.resources.meatFresh +
+    state.resources.meatSalted +
+    state.resources.flour;
+  const nextFood = res.offal + res.dairy + res.meatFresh + res.meatSalted + res.flour;
   const dailyFlows: DailyResourceFlows = {
     grainDeltaKg: round2(res.grain - state.resources.grain),
     foodProducedKg: round2(nextFood - prevFood),
@@ -281,9 +318,12 @@ export function processDailyProduction(
     resources: res,
     villagers,
     fieldPlots: farmRes.fieldPlots,
+    livestock: livestockStep.herd,
+    pigBreedProgress: livestockStep.pigBreedProgress,
     toolWearAccumulator: round2(nextToolWear),
     huntingProgress: round2(nextHuntingProgress),
     huntingCatchCount: nextCatchCount,
+    charcoalPitProgress: tier2Step.charcoalPitProgress,
     dailyFlows,
     eventLog: appendEventLogs(state.eventLog, logs),
     stats: {

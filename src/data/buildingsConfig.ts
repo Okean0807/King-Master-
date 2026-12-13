@@ -1,4 +1,11 @@
 import type { TerrainType } from './worldConfig';
+import {
+  TIER2_BUILDINGS_CONFIG,
+  TIER2_BUILDING_ORDER,
+  type Tier2BuildingTypeId,
+} from './tier2BuildingsConfig';
+
+export { TIER2_BUILDING_ORDER };
 
 export type BuildingCategory = 'housing' | 'food' | 'craft' | 'defense';
 
@@ -15,7 +22,8 @@ export type BuildingTypeId =
   | 'smithy'
   | 'palisade'
   | 'gate'
-  | 'hearth_shrine';
+  | 'hearth_shrine'
+  | Tier2BuildingTypeId;
 
 export interface BuildingCost {
   readonly logs: number;
@@ -28,7 +36,7 @@ export interface BuildingConfig {
   readonly name: string;
   readonly historicalName: string;
   readonly category: BuildingCategory;
-  readonly tier: 1;
+  readonly tier: 1 | 2;
   readonly width: number;
   readonly height: number;
   readonly cost: BuildingCost;
@@ -68,6 +76,11 @@ export const TIER1_BUILDING_ORDER: readonly BuildingTypeId[] = [
   'palisade',
   'gate',
   'hearth_shrine',
+];
+
+export const ALL_BUILDING_ORDER: readonly BuildingTypeId[] = [
+  ...TIER1_BUILDING_ORDER,
+  ...TIER2_BUILDING_ORDER,
 ];
 
 export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
@@ -319,4 +332,5 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     shortEffect: 'Сход общины, костёр и стойкость духа',
     description: 'Каменный круг с общинным костром и резными саксонскими столбами.',
   },
+  ...TIER2_BUILDINGS_CONFIG,
 };

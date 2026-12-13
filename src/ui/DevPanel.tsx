@@ -1,0 +1,318 @@
+import { useState } from 'react';
+import { SEASON_PALETTES } from '../data/worldConfig';
+import { useGameStore } from '../store/gameStore';
+
+export function DevPanel() {
+  const devModeEnabled = useGameStore((s) => s.devModeEnabled);
+  const devPanelOpen = useGameStore((s) => s.devPanelOpen);
+  const instantBuild = useGameStore((s) => s.instantBuild);
+  const settlement = useGameStore((s) => s.settlement);
+  const calendar = useGameStore((s) => s.calendar);
+
+  const closeDevPanel = useGameStore((s) => s.closeDevPanel);
+  const forceUnlockTier2 = useGameStore((s) => s.forceUnlockTier2);
+  const finishAllConstructions = useGameStore((s) => s.finishAllConstructions);
+  const toggleInstantBuild = useGameStore((s) => s.toggleInstantBuild);
+  const addPfennigs = useGameStore((s) => s.addPfennigs);
+  const addBuildingResources = useGameStore((s) => s.addBuildingResources);
+  const addSurvivalResources = useGameStore((s) => s.addSurvivalResources);
+  const refillVillagerNeeds = useGameStore((s) => s.refillVillagerNeeds);
+  const skipDays = useGameStore((s) => s.skipDays);
+  const jumpToNextSeason = useGameStore((s) => s.jumpToNextSeason);
+  const spawnVillagers = useGameStore((s) => s.spawnVillagers);
+  const spawnMerchant = useGameStore((s) => s.spawnMerchant);
+  const populateBarnTestHerd = useGameStore((s) => s.populateBarnTestHerd);
+
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  if (!devModeEnabled || !devPanelOpen) {
+    return null;
+  }
+
+  const pendingSites = settlement.buildings.filter((b) => b.status === 'under_construction').length;
+  const seasonLabel = SEASON_PALETTES[calendar.season].label;
+
+  return (
+    <div className="pointer-events-none fixed right-2 top-[114px] sm:top-[82px] z-30 w-[min(calc(100vw-1rem),356px)]">
+      <aside
+        className="pointer-events-auto w-full max-h-[min(65dvh,calc(100dvh-180px))] sm:max-h-[calc(100dvh-146px)] lg:max-h-[65vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.82)]"
+        aria-label="Панель разработчика"
+        data-testid="dev-panel"
+      >
+      <div className="panel-wood-header flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
+        <div className="min-w-0">
+          <h2 className="font-display text-xs sm:text-sm font-bold text-[#f0cf88] leading-tight">
+            Панель разработчика (DEV)
+          </h2>
+          <p className="text-[10px] text-[#baa98a] font-mono-num truncate">
+            Тир {settlement.settlementTier} · {seasonLabel} Д.{calendar.dayInSeason} · Жит.{' '}
+            {settlement.villagers.length}
+          </p>
+        </div>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Закрыть панель разработчика"
+          onClick={closeDevPanel}
+          className="btn-iron min-w-[32px] min-h-[32px] flex items-center justify-center text-base leading-none cursor-pointer"
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2.5 space-y-2.5">
+        {feedback && (
+          <div
+            className="inset-slot !border-[#6f9e4c] bg-[#1a2614] px-2 py-1 text-[11px] text-[#c7e8ad] font-mono-num"
+            data-testid="dev-feedback"
+          >
+            {feedback}
+          </div>
+        )}
+
+        {/* Section 1: Tier & Construction */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+            Тир и стройка
+          </h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-force-tier2"
+              onClick={(e) => {
+                forceUnlockTier2();
+                setFeedback('Тир 2 (Укреплённый двор) разблокирован');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Открыть Тир 2
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-finish-all"
+              onClick={(e) => {
+                const done = finishAllConstructions();
+                setFeedback(
+                  done > 0 ? `Завершено строек: ${done} шт.` : 'Активных стройплощадок нет',
+                );
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Достроить всё ({pendingSites})
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={instantBuild}
+              tabIndex={-1}
+              data-testid="dev-instant-build"
+              onClick={(e) => {
+                toggleInstantBuild();
+                setFeedback(
+                  !instantBuild ? 'Мгновенная стройка: ВКЛ' : 'Мгновенная стройка: ВЫКЛ',
+                );
+                e.currentTarget.blur();
+              }}
+              className={`col-span-2 btn-iron min-h-[36px] px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold cursor-pointer ${
+                instantBuild ? 'btn-iron-verdant' : ''
+              }`}
+            >
+              <span>Мгновенная стройка при установке</span>
+              <span className="font-mono-num text-[10px] font-bold">
+                {instantBuild ? 'ВКЛ' : 'ВЫКЛ'}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 2: Resources */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+            Ресурсы
+          </h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-add-pfennigs"
+              onClick={(e) => {
+                addPfennigs(500);
+                setFeedback('Казна: +500 пф.');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
+            >
+              +500 пф.
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-refill-needs"
+              onClick={(e) => {
+                refillVillagerNeeds();
+                setFeedback('Сытость, тепло, бодрость и настрой = 100%');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Нужды 100%
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-add-build-res"
+              onClick={(e) => {
+                addBuildingResources();
+                setFeedback('+100 брёвен, +2000 камня, +1500 глины, +50 жел., +10 инстр.');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              +Стройматериалы
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-add-survival-res"
+              onClick={(e) => {
+                addSurvivalResources();
+                setFeedback('+500 зерна, +300 мяса, +50 соли, +3000 дров, +200 угля, +20 шкур');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              +Запасы и дрова
+            </button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 3: Time & Seasons */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+            Время и сезоны
+          </h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-skip-1d"
+              onClick={(e) => {
+                skipDays(1);
+                setFeedback('Промотан +1 игровой день');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
+            >
+              +1 день
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-skip-10d"
+              onClick={(e) => {
+                skipDays(10);
+                setFeedback('Промотано +10 игровых дней');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
+            >
+              +10 дней
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-next-season"
+              onClick={(e) => {
+                jumpToNextSeason();
+                const nextCal = useGameStore.getState().calendar;
+                setFeedback(
+                  `Переход: ${SEASON_PALETTES[nextCal.season].label}, День 1 (Год ${nextCal.year})`,
+                );
+                e.currentTarget.blur();
+              }}
+              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Следующий сезон (День 1) →
+            </button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 4: Villagers & Merchants */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+            Жители и купцы
+          </h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-spawn-villagers"
+              onClick={(e) => {
+                spawnVillagers(2);
+                setFeedback('Добавлено +2 новых жителя');
+                e.currentTarget.blur();
+              }}
+              className="col-span-2 btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              +2 жителя в деревню
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-spawn-road-merchant"
+              onClick={(e) => {
+                spawnMerchant('road');
+                setFeedback('Вызван сухопутный обоз (4 дн.)');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Купец (тракт)
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-spawn-river-merchant"
+              onClick={(e) => {
+                spawnMerchant('river');
+                setFeedback('Вызвана речная ладья (5 дн.)');
+                e.currentTarget.blur();
+              }}
+              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Ладья (река)
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-populate-barn"
+              onClick={(e) => {
+                const res = populateBarnTestHerd();
+                setFeedback(
+                  res.ok
+                    ? `Хлев заселён тест-стадом (+${res.added}: корова, вол, овца, свинья, куры)`
+                    : res.reason ?? 'Нет свободных мест в хлеву',
+                );
+                e.currentTarget.blur();
+              }}
+              className="col-span-2 btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Заселить хлев (тест-стадо)
+            </button>
+          </div>
+        </section>
+      </div>
+      </aside>
+    </div>
+  );
+}
