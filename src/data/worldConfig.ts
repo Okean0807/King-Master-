@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.2.2.2';
+export const APP_VERSION = 'v0.3.2.1';
 
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;
@@ -261,8 +261,8 @@ export const HUD_MENU_STUBS: readonly HudMenuStub[] = [
   },
   {
     id: 'world',
-    label: 'Армия/Мир',
-    plannedStep: 'Шаг 5+',
-    summary: 'Окрестные саксонские земли, походы и разведка территории.',
+    label: 'Армия',
+    plannedStep: 'Тир 3 · Шаг 2',
+    summary: 'Ополчение (Heerbann), Дружина (Gefolgschaft), наёмники и знамёна отрядов.',
   },
 ];

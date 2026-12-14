@@ -50,19 +50,10 @@ export function appendEventLogs(
   return [...added.slice().reverse(), ...existing].slice(0, 18);
 }
 
-export function holdHearthFeast(
+function consumeFeastFood(
   state: SettlementState,
-  currentTotalDay: number,
-): FeastResult {
-  if (!hasCompletedBuilding(state.buildings, 'hearth_shrine')) {
-    return { ok: false, reason: 'Нет достроенного Общего очага', settlement: state };
-  }
-  const rules = PRODUCTION_RULES.feast;
-  if (state.lastFeastDay !== null && currentTotalDay - state.lastFeastDay < rules.cooldownDays) {
-    const wait = rules.cooldownDays - (currentTotalDay - state.lastFeastDay);
-    return { ok: false, reason: `Пир доступен через ${wait} дн.`, settlement: state };
-  }
-
+  foodCostKg: number,
+): ResourceInventory | null {
   let totalAvail = 0;
   for (const foodId of ECONOMY_RULES.foodConsumptionOrder) {
     const stock = state.resources[foodId];
@@ -71,12 +62,10 @@ export function holdHearthFeast(
         ? Math.max(0, stock - state.seedReserveKg)
         : stock;
   }
-  if (totalAvail < rules.foodCostKg) {
-    return { ok: false, reason: `Нужно минимум ${rules.foodCostKg} кг еды`, settlement: state };
-  }
+  if (totalAvail < foodCostKg) return null;
 
   const nextRes: ResourceInventory = { ...state.resources };
-  let rem: number = rules.foodCostKg;
+  let rem = foodCostKg;
   for (const foodId of ECONOMY_RULES.foodConsumptionOrder) {
     if (rem <= 0) break;
     const stock = nextRes[foodId];
@@ -89,19 +78,36 @@ export function holdHearthFeast(
     nextRes[foodId] = round2(stock - take);
     rem = round2(rem - take);
   }
+  return nextRes;
+}
+
+export function holdHearthFeast(
+  state: SettlementState,
+  currentTotalDay: number,
+): FeastResult {
+  if (!hasCompletedBuilding(state.buildings, 'hearth_shrine')) {
+    return { ok: false, reason: 'Нет достроенного Общего очага', settlement: state };
+  }
+  const rules = PRODUCTION_RULES.feast;
+  if (state.lastFeastDay !== null && currentTotalDay - state.lastFeastDay < rules.cooldownDays) {
+    const wait = rules.cooldownDays - (currentTotalDay - state.lastFeastDay);
+    return { ok: false, reason: `Пир доступен через ${wait} дн.`, settlement: state };
+  }
+  const nextRes = consumeFeastFood(state, rules.foodCostKg);
+  if (!nextRes) {
+    return { ok: false, reason: `Нужно минимум ${rules.foodCostKg} кг еды`, settlement: state };
+  }
 
   const nextVillagers = state.villagers.map((v) => ({
     ...v,
     needs: { ...v.needs, mood: Math.min(100, v.needs.mood + rules.moodBonus) },
   }));
-
   const entry: SettlementEventLogEntry = {
     id: `feast-${currentTotalDay}`,
     day: currentTotalDay,
     kind: 'feast',
     text: `Пир у общего очага: −${rules.foodCostKg} кг еды, +${rules.moodBonus} Настроя всем жителям`,
   };
-
   return {
     ok: true,
     settlement: {
@@ -109,6 +115,45 @@ export function holdHearthFeast(
       resources: nextRes,
       villagers: nextVillagers,
       lastFeastDay: currentTotalDay,
+      eventLog: appendEventLogs(state.eventLog, [entry]),
+    },
+  };
+}
+
+export function holdMeadHallGreatFeast(
+  state: SettlementState,
+  currentTotalDay: number,
+): FeastResult {
+  if (!hasCompletedBuilding(state.buildings, 'mead_hall')) {
+    return { ok: false, reason: 'Нет достроенного Медового зала', settlement: state };
+  }
+  const rules = PRODUCTION_RULES.greatFeast;
+  if (state.lastGreatFeastDay !== null && currentTotalDay - state.lastGreatFeastDay < rules.cooldownDays) {
+    const wait = rules.cooldownDays - (currentTotalDay - state.lastGreatFeastDay);
+    return { ok: false, reason: `Великий пир доступен через ${wait} дн.`, settlement: state };
+  }
+  const nextRes = consumeFeastFood(state, rules.foodCostKg);
+  if (!nextRes) {
+    return { ok: false, reason: `Нужно минимум ${rules.foodCostKg} кг еды`, settlement: state };
+  }
+
+  const nextVillagers = state.villagers.map((v) => ({
+    ...v,
+    needs: { ...v.needs, mood: Math.min(100, v.needs.mood + rules.moodBonus) },
+  }));
+  const entry: SettlementEventLogEntry = {
+    id: `great-feast-${currentTotalDay}`,
+    day: currentTotalDay,
+    kind: 'feast',
+    text: `Великий пир в Медовом зале: −${rules.foodCostKg} кг еды, +${rules.moodBonus} Настроя всей общине!`,
+  };
+  return {
+    ok: true,
+    settlement: {
+      ...state,
+      resources: nextRes,
+      villagers: nextVillagers,
+      lastGreatFeastDay: currentTotalDay,
       eventLog: appendEventLogs(state.eventLog, [entry]),
     },
   };

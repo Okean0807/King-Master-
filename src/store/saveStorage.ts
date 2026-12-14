@@ -36,8 +36,17 @@ export function readSaveFromStorage(): SavePayload | null {
   }
   try {
     const raw = storage.getItem(SAVE_STORAGE_KEY);
-    return deserializeSavePayload(raw);
+    if (!raw) {
+      return null;
+    }
+    const parsed = deserializeSavePayload(raw);
+    if (!parsed) {
+      clearSaveFromStorage();
+      return null;
+    }
+    return parsed;
   } catch {
+    clearSaveFromStorage();
     return null;
   }
 }

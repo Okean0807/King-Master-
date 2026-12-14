@@ -13,6 +13,7 @@ export type HudAlertKind =
   | 'settler'
   | 'firewood_winter'
   | 'frost_harvest'
+  | 'mercenary_unpaid'
   | 'death';
 
 export interface HudAlertItem {
@@ -39,6 +40,16 @@ export function buildAllSettlementAlerts(
       kind: 'death',
       severity: 'danger',
       message: latestDeath.text,
+    });
+  }
+
+  // 0a. Mercenary unpaid wages red danger alert
+  if (settlement.mercenaryUnpaidDays > 0) {
+    alerts.push({
+      id: 'alert-mercenary-unpaid',
+      kind: 'mercenary_unpaid',
+      severity: 'danger',
+      message: `Долг наёмникам ${settlement.mercenaryDebtPfennigs} пф. (${settlement.mercenaryUnpaidDays}/3 дн. до дезертирства)`,
     });
   }
 

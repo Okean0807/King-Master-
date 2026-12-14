@@ -11,6 +11,9 @@ export function DevPanel() {
 
   const closeDevPanel = useGameStore((s) => s.closeDevPanel);
   const forceUnlockTier2 = useGameStore((s) => s.forceUnlockTier2);
+  const forceUnlockTier3 = useGameStore((s) => s.forceUnlockTier3);
+  const addDevEquipmentKit = useGameStore((s) => s.addDevEquipmentKit);
+  const assembleDevTestRetinue = useGameStore((s) => s.assembleDevTestRetinue);
   const finishAllConstructions = useGameStore((s) => s.finishAllConstructions);
   const toggleInstantBuild = useGameStore((s) => s.toggleInstantBuild);
   const addPfennigs = useGameStore((s) => s.addPfennigs);
@@ -22,6 +25,8 @@ export function DevPanel() {
   const spawnVillagers = useGameStore((s) => s.spawnVillagers);
   const spawnMerchant = useGameStore((s) => s.spawnMerchant);
   const populateBarnTestHerd = useGameStore((s) => s.populateBarnTestHerd);
+  const addHay = useGameStore((s) => s.addHay);
+  const jumpToStMartinsSlaughter = useGameStore((s) => s.jumpToStMartinsSlaughter);
 
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -77,44 +82,35 @@ export function DevPanel() {
           </h3>
           <div className="grid grid-cols-2 gap-1.5">
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-force-tier2"
-              onClick={(e) => {
-                forceUnlockTier2();
-                setFeedback('Тир 2 (Укреплённый двор) разблокирован');
-                e.currentTarget.blur();
-              }}
+              type="button" tabIndex={-1} data-testid="dev-force-tier2"
+              onClick={(e) => { forceUnlockTier2(); setFeedback('Тир 2 (Укреплённый двор) разблокирован'); e.currentTarget.blur(); }}
               className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               Открыть Тир 2
             </button>
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-finish-all"
+              type="button" tabIndex={-1} data-testid="dev-force-tier3"
+              onClick={(e) => { forceUnlockTier3(); setFeedback('Тир 3 (Деревянный бург) разблокирован'); e.currentTarget.blur(); }}
+              className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Открыть Тир 3 (Бург)
+            </button>
+            <button
+              type="button" tabIndex={-1} data-testid="dev-finish-all"
               onClick={(e) => {
                 const done = finishAllConstructions();
-                setFeedback(
-                  done > 0 ? `Завершено строек: ${done} шт.` : 'Активных стройплощадок нет',
-                );
+                setFeedback(done > 0 ? `Завершено строек: ${done} шт.` : 'Активных стройплощадок нет');
                 e.currentTarget.blur();
               }}
-              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+              className="col-span-2 btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               Достроить всё ({pendingSites})
             </button>
             <button
-              type="button"
-              role="switch"
-              aria-checked={instantBuild}
-              tabIndex={-1}
-              data-testid="dev-instant-build"
+              type="button" role="switch" aria-checked={instantBuild} tabIndex={-1} data-testid="dev-instant-build"
               onClick={(e) => {
                 toggleInstantBuild();
-                setFeedback(
-                  !instantBuild ? 'Мгновенная стройка: ВКЛ' : 'Мгновенная стройка: ВЫКЛ',
-                );
+                setFeedback(!instantBuild ? 'Мгновенная стройка: ВКЛ' : 'Мгновенная стройка: ВЫКЛ');
                 e.currentTarget.blur();
               }}
               className={`col-span-2 btn-iron min-h-[36px] px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold cursor-pointer ${
@@ -122,9 +118,7 @@ export function DevPanel() {
               }`}
             >
               <span>Мгновенная стройка при установке</span>
-              <span className="font-mono-num text-[10px] font-bold">
-                {instantBuild ? 'ВКЛ' : 'ВЫКЛ'}
-              </span>
+              <span className="font-mono-num text-[10px] font-bold">{instantBuild ? 'ВКЛ' : 'ВЫКЛ'}</span>
             </button>
           </div>
         </section>
@@ -189,6 +183,27 @@ export function DevPanel() {
             >
               +Запасы и дрова
             </button>
+            <button
+              type="button" tabIndex={-1} data-testid="dev-add-hay"
+              onClick={(e) => { addHay(1000); setFeedback('Добавлено +1000 кг сена'); e.currentTarget.blur(); }}
+              className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              +1000 кг сена
+            </button>
+            <button
+              type="button" tabIndex={-1} data-testid="dev-add-equipment-kit"
+              onClick={(e) => { addDevEquipmentKit(); setFeedback('Выдан комплект снаряжения дружины'); e.currentTarget.blur(); }}
+              className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate"
+            >
+              +Снаряжение
+            </button>
+            <button
+              type="button" tabIndex={-1} data-testid="dev-assemble-retinue"
+              onClick={(e) => { assembleDevTestRetinue(); setFeedback('Собрана тест-дружина (4 бойца в броне)'); e.currentTarget.blur(); }}
+              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Собрать тест-дружину (4 бойца в броне)
+            </button>
           </div>
         </section>
 
@@ -242,6 +257,19 @@ export function DevPanel() {
             >
               Следующий сезон (День 1) →
             </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dev-jump-st-martin"
+              onClick={(e) => {
+                jumpToStMartinsSlaughter();
+                setFeedback('Переход к Мартынову дню (Осень, День 35)');
+                e.currentTarget.blur();
+              }}
+              className="col-span-2 btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              К Мартынову дню (Осень Д.35)
+            </button>
           </div>
         </section>
 
@@ -293,16 +321,10 @@ export function DevPanel() {
               Ладья (река)
             </button>
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-populate-barn"
+              type="button" tabIndex={-1} data-testid="dev-populate-barn"
               onClick={(e) => {
                 const res = populateBarnTestHerd();
-                setFeedback(
-                  res.ok
-                    ? `Хлев заселён тест-стадом (+${res.added}: корова, вол, овца, свинья, куры)`
-                    : res.reason ?? 'Нет свободных мест в хлеву',
-                );
+                setFeedback(res.ok ? `Хлев заселён тест-стадом (+${res.added}: корова, вол, овца, свинья, куры)` : res.reason ?? 'Нет мест в хлеву');
                 e.currentTarget.blur();
               }}
               className="col-span-2 btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"

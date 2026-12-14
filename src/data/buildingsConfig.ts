@@ -4,8 +4,13 @@ import {
   TIER2_BUILDING_ORDER,
   type Tier2BuildingTypeId,
 } from './tier2BuildingsConfig';
+import {
+  TIER3_BUILDINGS_CONFIG,
+  TIER3_BUILDING_ORDER,
+  type Tier3BuildingTypeId,
+} from './tier3BuildingsConfig';
 
-export { TIER2_BUILDING_ORDER };
+export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER };
 
 export type BuildingCategory = 'housing' | 'food' | 'craft' | 'defense';
 
@@ -23,7 +28,8 @@ export type BuildingTypeId =
   | 'palisade'
   | 'gate'
   | 'hearth_shrine'
-  | Tier2BuildingTypeId;
+  | Tier2BuildingTypeId
+  | Tier3BuildingTypeId;
 
 export interface BuildingCost {
   readonly logs: number;
@@ -36,7 +42,7 @@ export interface BuildingConfig {
   readonly name: string;
   readonly historicalName: string;
   readonly category: BuildingCategory;
-  readonly tier: 1 | 2;
+  readonly tier: 1 | 2 | 3;
   readonly width: number;
   readonly height: number;
   readonly cost: BuildingCost;
@@ -81,6 +87,7 @@ export const TIER1_BUILDING_ORDER: readonly BuildingTypeId[] = [
 export const ALL_BUILDING_ORDER: readonly BuildingTypeId[] = [
   ...TIER1_BUILDING_ORDER,
   ...TIER2_BUILDING_ORDER,
+  ...TIER3_BUILDING_ORDER,
 ];
 
 export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
@@ -333,4 +340,5 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     description: 'Каменный круг с общинным костром и резными саксонскими столбами.',
   },
   ...TIER2_BUILDINGS_CONFIG,
+  ...TIER3_BUILDINGS_CONFIG,
 };

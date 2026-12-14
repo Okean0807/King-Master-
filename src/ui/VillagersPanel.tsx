@@ -6,6 +6,8 @@ import {
   VILLAGER_ROLE_ORDER,
   type VillagerRoleId,
 } from '../data/villagersConfig';
+import { getRetainerVillagers, getRetinueCapacity } from '../sim/army';
+import { canAssignVillagerRole } from '../sim/estates';
 import type { Villager } from '../sim/villagers';
 import { useGameStore } from '../store/gameStore';
 import { VillagerPortrait } from './VillagerPortrait';
@@ -66,11 +68,13 @@ function WarmCloakIcon({ active }: { readonly active: boolean }) {
 function VillagerRow({
   villager,
   isSelected,
+  retinueFull,
   onSelect,
   onRoleChange,
 }: {
   readonly villager: Villager;
   readonly isSelected: boolean;
+  readonly retinueFull: boolean;
   readonly onSelect: () => void;
   readonly onRoleChange: (role: VillagerRoleId) => void;
 }) {
@@ -113,21 +117,32 @@ function VillagerRow({
         </div>
       </button>
 
-      <WarmCloakIcon active={villager.hasWarmClothes} />
+      <WarmCloakIcon active={villager.hasWarmClothes || villager.equipment.armor === 'gambeson'} />
 
-      <select
-        aria-label={`Роль для ${villager.name}`}
-        data-testid={`role-select-${villager.id}`}
-        value={villager.role}
-        onChange={(e) => onRoleChange(e.target.value as VillagerRoleId)}
-        className="min-h-[34px] max-w-[116px] px-1.5 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-[11px] font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
-      >
-        {VILLAGER_ROLE_ORDER.map((roleId) => (
-          <option key={roleId} value={roleId}>
-            {VILLAGER_ROLES[roleId].label}
-          </option>
-        ))}
-      </select>
+      {villager.isMercenary ? (
+        <span className="min-h-[34px] px-2 flex items-center rounded-[2px] border border-[#6e5630] bg-[#2a2013] text-[10px] font-semibold text-[#f0cf88] shrink-0">
+          Наёмник
+        </span>
+      ) : (
+        <select
+          aria-label={`Роль для ${villager.name}`}
+          data-testid={`role-select-${villager.id}`}
+          value={villager.role}
+          onChange={(e) => onRoleChange(e.target.value as VillagerRoleId)}
+          className="min-h-[34px] max-w-[116px] px-1.5 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-[11px] font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
+        >
+          {VILLAGER_ROLE_ORDER.map((roleId) => {
+            const allowed =
+              canAssignVillagerRole(villager.estate, roleId).ok &&
+              !(roleId === 'retainer' && villager.role !== 'retainer' && retinueFull);
+            return (
+              <option key={roleId} value={roleId} disabled={!allowed}>
+                {VILLAGER_ROLES[roleId].label}
+              </option>
+            );
+          })}
+        </select>
+      )}
     </div>
   );
 }
@@ -140,7 +155,8 @@ export function VillagersPanel() {
   const setVillagerRole = useGameStore((s) => s.setVillagerRole);
   const setGlobalPriority = useGameStore((s) => s.setGlobalPriority);
 
-  const warmCount = settlement.villagers.filter((v) => v.hasWarmClothes).length;
+  const warmCount = settlement.villagers.filter((v) => v.hasWarmClothes || v.equipment.armor === 'gambeson').length;
+  const retinueFull = getRetainerVillagers(settlement.villagers).length >= getRetinueCapacity(settlement.buildings);
   const activePriority = GLOBAL_PRIORITIES[settlement.globalPriority];
 
   return (
@@ -214,6 +230,7 @@ export function VillagersPanel() {
             key={v.id}
             villager={v}
             isSelected={selectedVillagerId === v.id}
+            retinueFull={retinueFull}
             onSelect={() => focusVillager(v.id)}
             onRoleChange={(role) => setVillagerRole(v.id, role)}
           />

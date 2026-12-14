@@ -172,6 +172,12 @@ export const PRODUCTION_RULES = {
     upgradeCostPfennigs: 60,
   },
 
+  tier3Upgrade: {
+    minPopulation: 20,
+    minTreasuryPfennigs: 300,
+    upgradeCostPfennigs: 150,
+  },
+
   immigration: {
     minAvgMood: 60,
     minDaysInterval: 15,
@@ -182,6 +188,12 @@ export const PRODUCTION_RULES = {
   feast: {
     foodCostKg: 30,
     moodBonus: 25,
+    cooldownDays: 15,
+  },
+
+  greatFeast: {
+    foodCostKg: 50,
+    moodBonus: 35,
     cooldownDays: 15,
   },
 } as const;

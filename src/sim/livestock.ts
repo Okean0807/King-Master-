@@ -10,6 +10,7 @@ import type { MerchantChannelId } from '../data/tradeConfig';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { syncFieldPlots, type FieldPlotState } from './farming';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
+import { isOnMilitaryDuty } from './squads';
 
 export type LivestockHerd = Record<LivestockSpeciesId, number>;
 
@@ -75,7 +76,7 @@ export function countManureProducers(herd: Readonly<LivestockHerd>): number {
 }
 
 export function hasActiveHerder(settlement: SettlementState): boolean {
-  return settlement.villagers.some((v) => v.role === 'herder');
+  return settlement.villagers.some((v) => v.role === 'herder' && !isOnMilitaryDuty(settlement, v));
 }
 
 export function computeDailyDairyEstimate(herd: Readonly<LivestockHerd>, hasHerder: boolean): number {

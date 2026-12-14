@@ -94,7 +94,7 @@ export function isNearBuilding(
 }
 
 export function buildingWorkSpot(b: BuildingInstance, slotIdx: number): WorldPoint {
-  if (b.typeId === 'langhaus') {
+  if (b.typeId === 'langhaus' || b.typeId === 'garrison_house') {
     const col = slotIdx % 3;
     const row = Math.floor(slotIdx / 3) % 2;
     return {
@@ -165,6 +165,7 @@ export function chooseWorkDestination(
   x: number,
   y: number,
   slotIdx: number,
+  hasActiveArmoryJob = false,
 ): DestinationChoice {
   const site = findNearestBuilding(buildings, x, y, (b) => b.status === 'under_construction');
   const shouldBuild =
@@ -233,6 +234,12 @@ export function chooseWorkDestination(
   }
 
   if (role === 'smith') {
+    if (hasActiveArmoryJob) {
+      const armory = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'armory');
+      if (armory) {
+        return { target: buildingWorkSpot(armory, slotIdx), activity: 'working', targetBuildingId: armory.id, label: 'Куёт оружие в оружейной' };
+      }
+    }
     const smithy = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'smithy');
     if (smithy) {
       return { target: buildingWorkSpot(smithy, slotIdx), activity: 'working', targetBuildingId: smithy.id, label: 'Работает в кузнице' };
@@ -308,27 +315,20 @@ export function chooseWorkDestination(
     };
   }
 
+  if (role === 'retainer') {
+    const g = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'garrison_house');
+    if (g) return { target: buildingWorkSpot(g, slotIdx), activity: 'idle', targetBuildingId: g.id, label: 'Патрулирует у Дома дружины' };
+    const c = map.landmarks.clearingCenter;
+    const angle = (slotIdx * 1.15) % (Math.PI * 2);
+    return { target: { x: c.x + 0.5 + Math.cos(angle) * 3.1, y: c.y + 0.5 + Math.sin(angle) * 3.1 }, activity: 'idle', targetBuildingId: null, label: 'Патрулирует бург' };
+  }
+
   // Fallback for laborer, builder without sites, smith without smithy, farmer without field:
-  const hub = findNearestBuilding(
-    buildings,
-    x,
-    y,
-    (b) => b.status === 'completed' && (b.typeId === 'speicher' || b.typeId === 'well' || b.typeId === 'hearth_shrine'),
-  );
+  const hub = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && (b.typeId === 'speicher' || b.typeId === 'well' || b.typeId === 'hearth_shrine'));
   if (hub) {
-    return {
-      target: buildingWorkSpot(hub, slotIdx),
-      activity: 'working',
-      targetBuildingId: hub.id,
-      label: role === 'builder' ? 'Готовит брёвна у амбара' : 'Помогает по хозяйству',
-    };
+    return { target: buildingWorkSpot(hub, slotIdx), activity: 'working', targetBuildingId: hub.id, label: role === 'builder' ? 'Готовит брёвна у амбара' : 'Помогает по хозяйству' };
   }
   const c = map.landmarks.clearingCenter;
   const angle = (slotIdx * 0.85) % (Math.PI * 2);
-  return {
-    target: { x: c.x + 0.5 + Math.cos(angle) * 2.4, y: c.y + 0.5 + Math.sin(angle) * 2.4 },
-    activity: 'idle',
-    targetBuildingId: null,
-    label: 'На деревенской площади',
-  };
+  return { target: { x: c.x + 0.5 + Math.cos(angle) * 2.4, y: c.y + 0.5 + Math.sin(angle) * 2.4 }, activity: 'idle', targetBuildingId: null, label: 'На деревенской площади' };
 }

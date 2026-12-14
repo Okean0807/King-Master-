@@ -8,6 +8,7 @@ export type TradeGoodId =
   | 'hides'
   | 'leather'
   | 'cloth'
+  | 'hay'
   | 'bones'
   | 'salt'
   | 'grain'
@@ -33,6 +34,7 @@ export const TRADE_GOOD_ORDER: readonly TradeGoodId[] = [
   'hides',
   'leather',
   'cloth',
+  'hay',
   'bones',
   'salt',
   'grain',
@@ -89,6 +91,18 @@ export const TRADE_GOODS: Record<TradeGoodId, TradeGoodConfig> = {
     baseBuyPfennigs: 8,
     overlandBaseLots: 6,
     riverBaseLots: 16,
+  },
+  hay: {
+    id: 'hay',
+    resourceId: 'hay',
+    label: 'Сено',
+    lotSize: 50,
+    lotLabel: '50 кг',
+    unitWeightKg: 50,
+    baseSellPfennigs: 2,
+    baseBuyPfennigs: 4,
+    overlandBaseLots: 6,
+    riverBaseLots: 20,
   },
   bones: {
     id: 'bones',

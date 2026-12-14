@@ -9,9 +9,11 @@ import {
   type ResourcePlaceholderItem,
   type SimSpeed,
 } from '../data/worldConfig';
-import { SETTLEMENT_TIER_META, getTier2UpgradeStatus } from '../sim/progression';
+import { SETTLEMENT_TIER_META, getTier2UpgradeStatus, getTier3UpgradeStatus } from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
 import { AlertsColumn } from './AlertsColumn';
+import { ArmyPanel } from './ArmyPanel';
+import { BannerPlacementBar } from './BannerPlacementBar';
 import { BuildMenuPanel } from './BuildMenuPanel';
 import { DevPanel } from './DevPanel';
 import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
@@ -234,7 +236,9 @@ export function Hud() {
                 e.currentTarget.blur();
               }}
               className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${
-                getTier2UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''
+                getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade
+                  ? 'btn-iron-active'
+                  : ''
               }`}
             >
               {SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel}
@@ -280,10 +284,12 @@ export function Hud() {
             {activeMenu === 'build' && <BuildMenuPanel />}
             {activeMenu === 'villagers' && <VillagersPanel />}
             {activeMenu === 'trade' && <TradePanel />}
+            {activeMenu === 'world' && <ArmyPanel />}
             {activeStub &&
               activeStub.id !== 'build' &&
               activeStub.id !== 'villagers' &&
-              activeStub.id !== 'trade' && <WorldStubPanel stub={activeStub} />}
+              activeStub.id !== 'trade' &&
+              activeStub.id !== 'world' && <WorldStubPanel stub={activeStub} />}
 
             {/* Main bottom navigation: 4 forged plates separated by iron seams */}
             <nav
@@ -321,6 +327,7 @@ export function Hud() {
       </div>
 
       <DevPanel />
+      <BannerPlacementBar />
       <PlacementConfirmBar />
       <WarehouseModal />
       <SettingsModal />

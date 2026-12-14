@@ -1,10 +1,15 @@
 import { buildAllSettlementAlerts } from '../sim/alerts';
 import {
   addBuildingResourcesState,
+  addDevEquipmentKitState,
+  addHayState,
   addPfennigsState,
   addSurvivalResourcesState,
+  assembleDevTestRetinueState,
   finishAllConstructionsState,
   forceUnlockTier2State,
+  forceUnlockTier3State,
+  jumpToStMartinsSlaughterState,
   populateBarnTestHerdState,
   refillVillagerNeedsState,
   spawnDevMerchantState,
@@ -30,6 +35,9 @@ export type DevStoreActions = Pick<
   | 'closeDevPanel'
   | 'toggleInstantBuild'
   | 'forceUnlockTier2'
+  | 'forceUnlockTier3'
+  | 'addDevEquipmentKit'
+  | 'assembleDevTestRetinue'
   | 'finishAllConstructions'
   | 'addPfennigs'
   | 'addBuildingResources'
@@ -40,6 +48,8 @@ export type DevStoreActions = Pick<
   | 'spawnVillagers'
   | 'spawnMerchant'
   | 'populateBarnTestHerd'
+  | 'addHay'
+  | 'jumpToStMartinsSlaughter'
 >;
 
 export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions {
@@ -99,6 +109,15 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
     forceUnlockTier2: () =>
       runTransform((s, cal) => forceUnlockTier2State(s, cal.totalDaysElapsed + 1)),
 
+    forceUnlockTier3: () =>
+      runTransform((s, cal) => forceUnlockTier3State(s, cal.totalDaysElapsed + 1)),
+
+    addDevEquipmentKit: () =>
+      runTransform((s, cal) => addDevEquipmentKitState(s, cal.totalDaysElapsed + 1)),
+
+    assembleDevTestRetinue: () =>
+      runTransform((s, cal) => assembleDevTestRetinueState(s, cal.totalDaysElapsed + 1)),
+
     finishAllConstructions: () => {
       let completed = 0;
       runTransform((s, cal) => {
@@ -150,6 +169,18 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
         return res.settlement;
       });
       return { ok: added > 0, added, reason };
+    },
+
+    addHay: (amount) =>
+      runTransform((s, cal) => addHayState(s, amount, cal.totalDaysElapsed + 1)),
+
+    jumpToStMartinsSlaughter: () => {
+      const cal = get().engine.getCalendar();
+      const res = jumpToStMartinsSlaughterState(get().engine.getSettlement(), cal.totalDaysElapsed);
+      get().engine.advanceDays(Math.max(1, (res.targetTotalDays - cal.totalDaysElapsed)));
+      get().engine.setSpeed(0);
+      set({ stMartinsSlaughterOpen: true });
+      syncFromEngine();
     },
   };
 }

@@ -8,13 +8,21 @@ import {
   type TraitId,
   type VillagerGender,
 } from '../data/villagersConfig';
+import { createEmptyVillagerEquipment } from '../data/equipmentConfig';
 import { getSettlementStats } from './buildingSystem';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
 import type { WorldMap } from './mapGen';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
+import {
+  getTier3UpgradeStatus,
+  upgradeSettlementToTier3,
+  type Tier3UpgradeStatus,
+} from './tier3Progression';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
-export type SettlementTier = 1 | 2;
+export { getTier3UpgradeStatus, upgradeSettlementToTier3, type Tier3UpgradeStatus };
+
+export type SettlementTier = 1 | 2 | 3;
 
 export const SETTLEMENT_TIER_META: Record<
   SettlementTier,
@@ -22,6 +30,7 @@ export const SETTLEMENT_TIER_META: Record<
 > = {
   1: { title: 'Выселок', historicalName: 'Dorf', shortLabel: 'Тир 1 · Выселок' },
   2: { title: 'Укреплённый двор', historicalName: 'Herrenhof', shortLabel: 'Тир 2 · Двор' },
+  3: { title: 'Деревянный бург', historicalName: 'Wallburg', shortLabel: 'Тир 3 · Бург' },
 };
 
 export interface Tier2UpgradeStatus {
@@ -160,7 +169,8 @@ export function createImmigrantVillager(
     }
   }
 
-  const estate: SocialEstateId = seed % 3 === 0 ? 'friling' : 'liti';
+  const estate: SocialEstateId =
+    Math.abs(seed) % 4 === 0 ? 'knecht' : Math.abs(seed) % 3 === 0 ? 'friling' : 'lat';
   const trait = IMMIGRANT_TRAIT_POOL[Math.abs(seed * 5 + ordinal) % IMMIGRANT_TRAIT_POOL.length];
   const age = 19 + (Math.abs(seed * 7 + ordinal * 11) % 24);
   const road = map.landmarks.roadCenter;
@@ -215,6 +225,12 @@ export function createImmigrantVillager(
     targetBuildingId: null,
     isIndoors: false,
     health: 100,
+    equipment: createEmptyVillagerEquipment(),
+    lowMoodDays: 0,
+    squadId: null,
+    isMercenary: false,
+    mercenaryOrigin: null,
+    mercenaryWagePerSeason: 0,
   };
 }
 

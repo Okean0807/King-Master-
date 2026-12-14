@@ -1,12 +1,17 @@
+import { ARMY_RULES } from '../data/armyConfig';
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
+import { ESTATES_CONFIG } from '../data/estatesConfig';
 import { ECONOMY_RULES, type ResourceInventory } from '../data/resourcesConfig';
 import {
   TRAITS_CONFIG,
   VILLAGER_NEEDS_RULES,
   VILLAGER_ROLES,
 } from '../data/villagersConfig';
+import type { SeasonId } from '../data/worldConfig';
+import { getEstateWorkSpeedBonus } from './estates';
 import type { BuildingInstance, SettlementState } from './settlement';
-import type { Villager, VillagerAlert } from './villagers';
+import { isMilitiaActiveMember } from './squads';
+import type { Villager, VillagerActivity, VillagerAlert, VillagerNeeds } from './villagers';
 
 function clamp100(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v * 10) / 10));
@@ -17,7 +22,7 @@ function round2(v: number): number {
 }
 
 export function computeWorkSpeedMultiplier(v: Villager): number {
-  let mult = 1;
+  let mult = 1 + getEstateWorkSpeedBonus(v.estate, v.role);
   for (const t of v.traits) {
     mult += TRAITS_CONFIG[t].workSpeedMod;
   }
@@ -35,12 +40,24 @@ export function computeWorkSpeedMultiplier(v: Villager): number {
   return Math.max(0.25, Math.round(mult * 100) / 100);
 }
 
-export function getFoodMultiplier(v: Villager): number {
-  let mult = 1;
+export function getFoodMultiplier(v: Villager, isMilitiaActive = false): number {
+  if (v.isMercenary || v.role === 'retainer') {
+    return ARMY_RULES.retainerFoodPerDayKg;
+  }
+  if (isMilitiaActive) {
+    return ARMY_RULES.militiaFoodPerDayKg;
+  }
+  let mult = ESTATES_CONFIG[v.estate].foodMultiplier;
   for (const t of v.traits) {
     mult += TRAITS_CONFIG[t].foodUseMod;
   }
   return Math.max(0.5, mult);
+}
+
+export function getMilitaryOrBaseFoodDemandKg(v: Villager, settlement: SettlementState): number {
+  if (v.isMercenary || v.role === 'retainer') return ARMY_RULES.retainerFoodPerDayKg;
+  if (isMilitiaActiveMember(settlement, v)) return ARMY_RULES.militiaFoodPerDayKg;
+  return ECONOMY_RULES.foodPerVillagerKgPerDay;
 }
 
 export function reassignHomesAndSyncOccupants(
@@ -86,7 +103,8 @@ export function reassignHomesAndSyncOccupants(
 export function serveVillagerMeal(settlement: SettlementState): SettlementState {
   const nextResources: ResourceInventory = { ...settlement.resources };
   const nextVillagers = settlement.villagers.map((v) => {
-    const baseNeed = VILLAGER_NEEDS_RULES.foodPerMealKg * getFoodMultiplier(v);
+    const baseNeed =
+      VILLAGER_NEEDS_RULES.foodPerMealKg * getFoodMultiplier(v, isMilitiaActiveMember(settlement, v));
     let needed = round2(baseNeed);
     let eatenTotal = 0;
 
@@ -163,4 +181,46 @@ export function buildVillagerAlerts(villagers: readonly Villager[]): readonly Vi
     });
   }
   return alerts;
+}
+
+export function stepSingleVillagerNeeds(
+  v: Villager,
+  season: SeasonId,
+  activity: VillagerActivity,
+  isIndoors: boolean,
+  hasFirewood: boolean,
+  hasGarrisonHouse: boolean,
+  hasMeadHall: boolean,
+  deltaDays: number,
+): VillagerNeeds {
+  const hunger = clamp100(v.needs.hunger - VILLAGER_NEEDS_RULES.hungerDrainPerDay * deltaDays);
+  let warmthDelta: number;
+  if (isIndoors && hasFirewood) {
+    warmthDelta = VILLAGER_NEEDS_RULES.warmthGainIndoorPerDay * deltaDays;
+  } else {
+    let drain = VILLAGER_NEEDS_RULES.warmthDrainOutdoorPerDay[season];
+    const keepsWarm = v.hasWarmClothes || v.equipment.armor === 'gambeson';
+    if (season === 'winter' && !keepsWarm) drain *= VILLAGER_NEEDS_RULES.winterNoWarmClothesMultiplier;
+    let traitWarmthMod = 1;
+    for (const t of v.traits) traitWarmthMod += TRAITS_CONFIG[t].warmthLossMod;
+    warmthDelta = -drain * Math.max(0.3, traitWarmthMod) * deltaDays;
+  }
+  const warmth = clamp100(v.needs.warmth + warmthDelta);
+  const energyDelta =
+    activity === 'sleeping' && isIndoors
+      ? VILLAGER_NEEDS_RULES.energyGainPerDaySleep * deltaDays
+      : -VILLAGER_NEEDS_RULES.energyDrainPerDayAwake * deltaDays;
+  const energy = clamp100(v.needs.energy + energyDelta);
+
+  let moodBias = ESTATES_CONFIG[v.estate].moodModifier;
+  if (hasGarrisonHouse) moodBias += 10;
+  if (hasMeadHall) moodBias += 15;
+  for (const t of v.traits) moodBias += TRAITS_CONFIG[t].moodBias;
+  const shelterScore = v.homeId ? 85 : 30;
+  const targetMood = Math.max(
+    5,
+    Math.min(100, hunger * 0.34 + warmth * 0.3 + shelterScore * 0.22 + energy * 0.14 + moodBias),
+  );
+  const mood = clamp100(v.needs.mood + (targetMood - v.needs.mood) * Math.min(1, deltaDays * 3.5));
+  return { hunger, warmth, energy, mood };
 }

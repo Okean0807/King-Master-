@@ -7,6 +7,7 @@ import {
   getTier2UpgradeStatus,
 } from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
+import { Tier3UpgradeCard } from './Tier3UpgradeSection';
 
 export function TierStatusCard() {
   const settlement = useGameStore((s) => s.settlement);
@@ -110,10 +111,16 @@ export function TierStatusCard() {
             </div>
           )}
         </div>
+      ) : settlement.settlementTier === 2 ? (
+        <div className="space-y-2">
+          <div className="text-[11px] text-[#a9d888]">
+            Открыты постройки Тира 2 (Мельница, Углежогная яма, Кожевня и Ткацкая, Хлев и Сенник).
+          </div>
+          <Tier3UpgradeCard testIdPrefix="status" />
+        </div>
       ) : (
         <div className="text-[11px] text-[#a9d888]">
-          Открыты постройки Тира 2 (Мельница, Углежогная яма, Кожевня и Ткацкая, Хлев и Сенник).
-          Новые поселенцы приходят по тракту каждые 15–20 дней при наличии свободного жилья.
+          Поселение возведено в Деревянный бург (Тир 3). Открыты Оружейная и Бронник, Дом дружины и Медовый зал.
         </div>
       )}
     </section>

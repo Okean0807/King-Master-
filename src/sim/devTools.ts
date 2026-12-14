@@ -1,6 +1,13 @@
 import { LIVESTOCK_CONFIG, type LivestockSpeciesId } from '../data/livestockConfig';
 import { MERCHANT_CHANNELS, type MerchantChannelId } from '../data/tradeConfig';
 import { DAYS_PER_SEASON, type SeasonId } from '../data/worldConfig';
+import { createMerchantEquipmentStock } from './armory';
+import {
+  addDevEquipmentKitState,
+  assembleDevTestRetinueState,
+  DEV_EQUIPMENT_KIT,
+  forceUnlockTier3State,
+} from './devToolsTier3';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { syncFieldPlots } from './farming';
 import { getBarnCapacitySlots, getUsedLivestockSlots } from './livestock';
@@ -10,32 +17,12 @@ import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from 
 import { createMerchantStock, type MerchantVisitState } from './trade';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
+export { addDevEquipmentKitState, assembleDevTestRetinueState, DEV_EQUIPMENT_KIT, forceUnlockTier3State };
 export type DevMerchantTarget = 'road' | 'river';
 
-export const DEV_TEST_HERD_SPECIES: readonly LivestockSpeciesId[] = [
-  'cow',
-  'ox',
-  'sheep',
-  'pig',
-  'chickens',
-];
-
-export const DEV_BUILDING_RESOURCES = {
-  logs: 100,
-  stone: 2000,
-  clay: 1500,
-  iron: 50,
-  tools: 10,
-} as const;
-
-export const DEV_SURVIVAL_RESOURCES = {
-  grain: 500,
-  meatSalted: 300,
-  salt: 50,
-  firewood: 3000,
-  charcoal: 200,
-  hides: 20,
-} as const;
+export const DEV_TEST_HERD_SPECIES: readonly LivestockSpeciesId[] = ['cow', 'ox', 'sheep', 'pig', 'chickens'];
+export const DEV_BUILDING_RESOURCES = { logs: 100, stone: 2000, clay: 1500, iron: 50, tools: 10 } as const;
+export const DEV_SURVIVAL_RESOURCES = { grain: 500, meatSalted: 300, salt: 50, firewood: 3000, charcoal: 200, hides: 20 } as const;
 
 export function forceUnlockTier2State(
   settlement: SettlementState,
@@ -131,99 +118,54 @@ export function finishAllConstructionsState(
   };
 }
 
-export function addPfennigsState(
-  settlement: SettlementState,
-  amount: number,
-  dayNumber: number,
-): SettlementState {
+export function addPfennigsState(settlement: SettlementState, amount: number, dayNumber: number): SettlementState {
   if (!Number.isFinite(amount) || amount <= 0) return settlement;
   const log: SettlementEventLogEntry = {
     id: `dev-pfennigs-${dayNumber}-${Math.round(settlement.resources.pfennigs + amount)}`,
-    day: dayNumber,
-    kind: 'trade',
-    text: `[DEV] Казна пополнена на +${amount} пф.`,
+    day: dayNumber, kind: 'trade', text: `[DEV] Казна пополнена на +${amount} пф.`,
   };
-  return {
-    ...settlement,
-    resources: {
-      ...settlement.resources,
-      pfennigs: round2(settlement.resources.pfennigs + amount),
-    },
-    eventLog: appendEventLogs(settlement.eventLog, [log]),
-  };
+  return { ...settlement, resources: { ...settlement.resources, pfennigs: round2(settlement.resources.pfennigs + amount) }, eventLog: appendEventLogs(settlement.eventLog, [log]) };
 }
 
-export function addBuildingResourcesState(
-  settlement: SettlementState,
-  dayNumber: number,
-): SettlementState {
+export function addBuildingResourcesState(settlement: SettlementState, dayNumber: number): SettlementState {
   const r = settlement.resources;
   const log: SettlementEventLogEntry = {
     id: `dev-build-res-${dayNumber}-${Math.round(r.logs + DEV_BUILDING_RESOURCES.logs)}`,
-    day: dayNumber,
-    kind: 'craft',
-    text: '[DEV] Выданы стройматериалы (+100 брёвен, +2000 камня, +1500 глины, +50 железа, +10 инстр.).',
+    day: dayNumber, kind: 'craft', text: '[DEV] Выданы стройматериалы (+100 брёвен, +2000 камня, +1500 глины, +50 железа, +10 инстр.).',
   };
   return {
     ...settlement,
     resources: {
-      ...r,
-      logs: round2(r.logs + DEV_BUILDING_RESOURCES.logs),
-      stone: round2(r.stone + DEV_BUILDING_RESOURCES.stone),
-      clay: round2(r.clay + DEV_BUILDING_RESOURCES.clay),
-      iron: round2(r.iron + DEV_BUILDING_RESOURCES.iron),
-      tools: round2(r.tools + DEV_BUILDING_RESOURCES.tools),
+      ...r, logs: round2(r.logs + DEV_BUILDING_RESOURCES.logs), stone: round2(r.stone + DEV_BUILDING_RESOURCES.stone),
+      clay: round2(r.clay + DEV_BUILDING_RESOURCES.clay), iron: round2(r.iron + DEV_BUILDING_RESOURCES.iron), tools: round2(r.tools + DEV_BUILDING_RESOURCES.tools),
     },
     eventLog: appendEventLogs(settlement.eventLog, [log]),
   };
 }
 
-export function addSurvivalResourcesState(
-  settlement: SettlementState,
-  dayNumber: number,
-): SettlementState {
+export function addSurvivalResourcesState(settlement: SettlementState, dayNumber: number): SettlementState {
   const r = settlement.resources;
   const log: SettlementEventLogEntry = {
     id: `dev-surv-res-${dayNumber}-${Math.round(r.grain + DEV_SURVIVAL_RESOURCES.grain)}`,
-    day: dayNumber,
-    kind: 'farm',
-    text: '[DEV] Выданы запасы выживания (+500 зерна, +300 солёного мяса, +50 соли, +3000 дров, +200 угля, +20 шкур).',
+    day: dayNumber, kind: 'farm', text: '[DEV] Выданы запасы выживания (+500 зерна, +300 солёного мяса, +50 соли, +3000 дров, +200 угля, +20 шкур).',
   };
   return {
     ...settlement,
     resources: {
-      ...r,
-      grain: round2(r.grain + DEV_SURVIVAL_RESOURCES.grain),
-      meatSalted: round2(r.meatSalted + DEV_SURVIVAL_RESOURCES.meatSalted),
-      salt: round2(r.salt + DEV_SURVIVAL_RESOURCES.salt),
-      firewood: round2(r.firewood + DEV_SURVIVAL_RESOURCES.firewood),
-      charcoal: round2(r.charcoal + DEV_SURVIVAL_RESOURCES.charcoal),
-      hides: round2(r.hides + DEV_SURVIVAL_RESOURCES.hides),
+      ...r, grain: round2(r.grain + DEV_SURVIVAL_RESOURCES.grain), meatSalted: round2(r.meatSalted + DEV_SURVIVAL_RESOURCES.meatSalted),
+      salt: round2(r.salt + DEV_SURVIVAL_RESOURCES.salt), firewood: round2(r.firewood + DEV_SURVIVAL_RESOURCES.firewood),
+      charcoal: round2(r.charcoal + DEV_SURVIVAL_RESOURCES.charcoal), hides: round2(r.hides + DEV_SURVIVAL_RESOURCES.hides),
     },
     eventLog: appendEventLogs(settlement.eventLog, [log]),
   };
 }
 
-export function refillVillagerNeedsState(
-  settlement: SettlementState,
-  dayNumber: number,
-): SettlementState {
-  const nextVillagers: Villager[] = settlement.villagers.map((v) => ({
-    ...v,
-    health: 100,
-    needs: { hunger: 100, warmth: 100, energy: 100, mood: 100 },
-  }));
+export function refillVillagerNeedsState(settlement: SettlementState, dayNumber: number): SettlementState {
+  const nextVillagers: Villager[] = settlement.villagers.map((v) => ({ ...v, health: 100, needs: { hunger: 100, warmth: 100, energy: 100, mood: 100 } }));
   const log: SettlementEventLogEntry = {
-    id: `dev-refill-${dayNumber}-${nextVillagers.length}`,
-    day: dayNumber,
-    kind: 'feast',
-    text: '[DEV] Потребности и здоровье всех жителей восстановлены до 100%.',
+    id: `dev-refill-${dayNumber}-${nextVillagers.length}`, day: dayNumber, kind: 'feast', text: '[DEV] Потребности и здоровье всех жителей восстановлены до 100%.',
   };
-  return {
-    ...settlement,
-    villagers: nextVillagers,
-    eventLog: appendEventLogs(settlement.eventLog, [log]),
-  };
+  return { ...settlement, villagers: nextVillagers, eventLog: appendEventLogs(settlement.eventLog, [log]) };
 }
 
 export function spawnDevVillagersState(
@@ -284,21 +226,63 @@ export function spawnDevMerchantState(
     channel, visitKey, arrivalDayOfYear: dayOfYear, departDayOfYear: dayOfYear + cfg.stayDays,
     daysRemaining: cfg.stayDays, isWinterSled, pfennigs: cfg.initialPursePfennigs,
     cargoCapacityKg: cfg.cargoCapacityKg, cargoUsedKg: 0, stockLots: createMerchantStock(channel),
+    equipmentStock: createMerchantEquipmentStock(channel),
   };
   const label = channel === 'overland' ? (isWinterSled ? 'зимние сани купца' : 'сухопутный обоз') : 'речная торговая ладья';
   const log: SettlementEventLogEntry = {
     id: `dev-merchant-${visitKey}`, day: dayNumber, kind: 'trade',
     text: `[DEV] Вне расписания вызван купец: ${label} (${cfg.stayDays} дн.).`,
   };
-  return {
-    ...settlement,
-    merchants: { ...settlement.merchants, [channel]: visit },
-    eventLog: appendEventLogs(settlement.eventLog, [log]),
-  };
+  return { ...settlement, merchants: { ...settlement.merchants, [channel]: visit }, eventLog: appendEventLogs(settlement.eventLog, [log]) };
 }
 
 export function computeDaysUntilNextSeason(dayInSeason: number): number {
   return Math.max(1, DAYS_PER_SEASON - dayInSeason + 1);
+}
+
+export function addHayState(
+  settlement: SettlementState,
+  amount: number,
+  dayNumber: number,
+): SettlementState {
+  if (!Number.isFinite(amount) || amount <= 0) return settlement;
+  const log: SettlementEventLogEntry = {
+    id: `dev-hay-${dayNumber}-${Math.round(settlement.resources.hay + amount)}`,
+    day: dayNumber,
+    kind: 'farm',
+    text: `[DEV] Добавлено сена: +${amount} кг в амбар/сенник.`,
+  };
+  return {
+    ...settlement,
+    resources: {
+      ...settlement.resources,
+      hay: round2(settlement.resources.hay + amount),
+    },
+    eventLog: appendEventLogs(settlement.eventLog, [log]),
+  };
+}
+
+export function jumpToStMartinsSlaughterState(
+  settlement: SettlementState,
+  currentTotalDays: number,
+): { readonly settlement: SettlementState; readonly targetTotalDays: number } {
+  const DAYS_PER_YEAR = 180;
+  const currentYearZero = Math.floor(currentTotalDays / DAYS_PER_YEAR);
+  // Autumn starts at yearStart + 2 * 45 = yearStart + 90. Day 35 of autumn = yearStart + 90 + 34 = yearStart + 124.
+  const targetTotalDays = currentYearZero * DAYS_PER_YEAR + 90 + 34;
+  const log: SettlementEventLogEntry = {
+    id: `dev-st-martin-${currentTotalDays}`,
+    day: currentTotalDays + 1,
+    kind: 'feast',
+    text: '[DEV] Переход к Мартынову дню (Осень, День 35).',
+  };
+  return {
+    targetTotalDays,
+    settlement: {
+      ...settlement,
+      eventLog: appendEventLogs(settlement.eventLog, [log]),
+    },
+  };
 }
 
 export function populateBarnTestHerdState(
@@ -336,3 +320,4 @@ export function populateBarnTestHerdState(
     settlement: { ...settlement, livestock: nextLivestock, eventLog: appendEventLogs(settlement.eventLog, [log]) },
   };
 }
+

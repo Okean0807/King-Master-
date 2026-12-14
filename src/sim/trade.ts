@@ -1,3 +1,4 @@
+import type { EquipmentItemId } from '../data/equipmentConfig';
 import {
   MERCHANT_CHANNELS,
   TRADE_GOODS,
@@ -8,6 +9,7 @@ import {
 } from '../data/tradeConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
 import { DAYS_PER_YEAR, type SeasonId } from '../data/worldConfig';
+import { createMerchantEquipmentStock } from './armory';
 import { appendEventLogs } from './economy';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 
@@ -22,6 +24,7 @@ export interface MerchantVisitState {
   readonly cargoCapacityKg: number;
   readonly cargoUsedKg: number;
   readonly stockLots: Readonly<Record<TradeGoodId, number>>;
+  readonly equipmentStock: Readonly<Record<EquipmentItemId, number>>;
 }
 
 export interface TradeChannelsState {
@@ -150,6 +153,7 @@ export function syncMerchantsForDay(
       cargoCapacityKg: cfg.cargoCapacityKg,
       cargoUsedKg: 0,
       stockLots: createMerchantStock(channel),
+      equipmentStock: createMerchantEquipmentStock(channel),
     };
   };
 

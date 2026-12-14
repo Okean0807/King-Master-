@@ -1,3 +1,4 @@
+import { EQUIPMENT_CONFIG, EQUIPMENT_ORDER } from '../data/equipmentConfig';
 import {
   RESOURCE_META,
   RESOURCE_ORDER,
@@ -240,6 +241,34 @@ export function WarehouseModal() {
               </section>
             );
           })}
+
+          <section data-testid="warehouse-equipment-section">
+            <div className="divider-iron mb-2.5" />
+            <h3 className="font-display text-[11px] font-bold text-[#c89b4b] mb-1.5">
+              Вооружение и броня (Оружейная)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {EQUIPMENT_ORDER.map((itemId) => {
+                const cfg = EQUIPMENT_CONFIG[itemId];
+                const qty = settlement.equipmentStock[itemId] ?? 0;
+                return (
+                  <div
+                    key={itemId}
+                    className="inset-slot flex items-center justify-between gap-2 px-2.5 py-1.5"
+                    data-testid={`warehouse-eq-${itemId}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs text-[#f0e2c6] font-medium truncate">{cfg.label}</div>
+                      <div className="text-[10px] text-[#9b8a6c] truncate">{cfg.statSummary}</div>
+                    </div>
+                    <div className="font-mono-num text-xs font-semibold text-[#e8dcc4] whitespace-nowrap shrink-0">
+                      {qty} <span className="text-[#a59373] font-normal">шт.</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
       </div>
     </div>

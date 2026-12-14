@@ -14,6 +14,7 @@ export type ResourceId =
   | 'bones'
   | 'firewood'
   | 'charcoal'
+  | 'hay'
   | 'stone'
   | 'clay'
   | 'bogOre'
@@ -49,6 +50,7 @@ export const RESOURCE_ORDER: readonly ResourceId[] = [
   'salt',
   'firewood',
   'charcoal',
+  'hay',
   'logs',
   'stone',
   'clay',
@@ -146,6 +148,14 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
     category: 'materials',
     note: 'В кузнице заменяет дрова (8 кг / 2 кг)',
   },
+  hay: {
+    id: 'hay',
+    label: 'Сено',
+    unit: 'кг',
+    category: 'materials',
+    note: 'Зимний корм для скота (хранение в хлеву 0%, без хлева 5%/день)',
+    dailySpoilageRate: 0.05,
+  },
   stone: {
     id: 'stone',
     label: 'Камень',
@@ -235,6 +245,7 @@ export const STARTING_RESOURCES: Readonly<ResourceInventory> = {
   logs: 30,
   firewood: 900,
   charcoal: 0,
+  hay: 0,
   stone: 600,
   clay: 400,
   wool: 0,

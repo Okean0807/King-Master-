@@ -26,6 +26,7 @@ import { drawRiverPier, drawRiverPierGhostOverlay } from './pierPainter';
 import { drawBarnBaseAndPaddock, drawBarnShedAndRoof } from './barnPainter';
 import { drawPaddockLivestock } from './LivestockRenderer';
 import { drawCharcoalPit, drawMill, drawTanneryWeaver } from './tier2BuildingPainters';
+import { drawArmory, drawGarrisonHouse, drawMeadHall } from './tier3BuildingPainters';
 
 const ROOF_REVEAL_ZOOM = 2.0;
 const ROOF_TRANSLUCENT_ALPHA = 0.16;
@@ -69,14 +70,10 @@ export class BuildingRenderer {
     for (const b of buildings) {
       if (b.status === 'under_construction') return true;
       if (
-        b.typeId === 'cellar_smokehouse' ||
-        b.typeId === 'hearth_shrine' ||
-        b.typeId === 'mill' ||
-        b.typeId === 'charcoal_pit' ||
-        b.typeId === 'barn'
-      ) {
-        return true;
-      }
+        b.typeId === 'cellar_smokehouse' || b.typeId === 'hearth_shrine' ||
+        b.typeId === 'mill' || b.typeId === 'charcoal_pit' || b.typeId === 'barn' ||
+        b.typeId === 'armory' || b.typeId === 'garrison_house' || b.typeId === 'mead_hall'
+      ) return true;
       if ((this.roofAlphas.get(b.id) ?? 1) < 0.92) return true;
     }
     return false;
@@ -239,14 +236,15 @@ export class BuildingRenderer {
       case 'charcoal_pit':
         drawCharcoalPit(ctx, b, season, elapsedSec);
         break;
-      case 'tannery_weaver':
-        drawTanneryWeaver(ctx, b, roofAlpha, season);
-        break;
+      case 'tannery_weaver': drawTanneryWeaver(ctx, b, roofAlpha, season); break;
       case 'barn':
         drawBarnBaseAndPaddock(ctx, b, season, elapsedSec);
         drawPaddockLivestock(ctx, b, settlement, elapsedSec);
         drawBarnShedAndRoof(ctx, b, settlement, roofAlpha, season);
         break;
+      case 'armory': drawArmory(ctx, b, roofAlpha, season, elapsedSec); break;
+      case 'garrison_house': drawGarrisonHouse(ctx, b, roofAlpha, season, elapsedSec); break;
+      case 'mead_hall': drawMeadHall(ctx, b, roofAlpha, season, elapsedSec); break;
     }
   }
 

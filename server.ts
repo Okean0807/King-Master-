@@ -84,16 +84,6 @@ async function startServer(): Promise<void> {
     });
   } else {
     const disableHmr = process.env.DISABLE_HMR === 'true';
-    const viteMetaPath = path.resolve(process.cwd(), 'node_modules/.vite/deps/_metadata.json');
-    const readLiveBrowserHash = (): string | null => {
-      try {
-        const raw = fs.readFileSync(viteMetaPath, 'utf-8');
-        const parsed = JSON.parse(raw) as { browserHash?: unknown };
-        return typeof parsed.browserHash === 'string' ? parsed.browserHash : null;
-      } catch {
-        return null;
-      }
-    };
 
     const vitePromise = import('vite').then(({ createServer }) =>
       createServer({
@@ -115,21 +105,21 @@ async function startServer(): Promise<void> {
 
     app.use(async (req, res, next) => {
       try {
-        // Prevent Vite 504 Outdated Optimize Dep (which reverse proxies rewrite to HTML -> white screen)
-        if (req.url.startsWith('/node_modules/.vite/deps/') && req.url.includes('?')) {
+        // Prevent Vite 504 Outdated Optimize Dep (which breaks React mount on reload when HMR is disabled)
+        if (req.url.startsWith('/node_modules/.vite/deps/')) {
           const parsedUrl = new URL(req.url, 'http://localhost');
-          const reqHash = parsedUrl.searchParams.get('v');
-          if (reqHash) {
-            const liveHash = readLiveBrowserHash();
-            if (liveHash && reqHash !== liveHash) {
-              parsedUrl.searchParams.set('v', liveHash);
-              req.url = `${parsedUrl.pathname}${parsedUrl.search}`;
-            } else if (!liveHash) {
-              parsedUrl.searchParams.delete('v');
-              req.url = `${parsedUrl.pathname}${parsedUrl.search}`;
-            }
+          if (parsedUrl.searchParams.has('v')) {
+            parsedUrl.searchParams.delete('v');
+            req.url = `${parsedUrl.pathname}${parsedUrl.search}`;
           }
-          res.setHeader('Cache-Control', 'no-store');
+          const origSetHeader = res.setHeader.bind(res);
+          res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+            if (name.toLowerCase() === 'cache-control') {
+              return origSetHeader(name, 'no-store');
+            }
+            return origSetHeader(name, value);
+          }) as typeof res.setHeader;
+          origSetHeader('Cache-Control', 'no-store');
         } else if (req.url.startsWith('/src/') || req.url === '/' || req.url.startsWith('/?')) {
           res.setHeader('Cache-Control', 'no-store');
         }

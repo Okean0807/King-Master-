@@ -33,6 +33,16 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-dev-runtime',
+        'react/jsx-runtime',
+        'zustand',
+      ],
+    },
     server: {
       // Allow AI Studio preview and shared proxy hosts in Vite 8.
       allowedHosts: true as const,

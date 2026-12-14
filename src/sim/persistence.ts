@@ -1,16 +1,30 @@
-import {
-  RESOURCE_ORDER,
-  STARTING_RESOURCES,
-  type ResourceId,
-  type ResourceInventory,
-} from '../data/resourcesConfig';
-import { TRADE_GOOD_ORDER, type TradeGoodId } from '../data/tradeConfig';
+import { EQUIPMENT_CONFIG, type EquipmentItemId } from '../data/equipmentConfig';
+import { ECONOMY_RULES } from '../data/resourcesConfig';
+import type { GlobalPriorityId } from '../data/villagersConfig';
 import { SPEED_OPTIONS, type SimSpeed } from '../data/worldConfig';
+import type { ArmoryCraftJob } from './armory';
+import { normalizeEquipmentStock } from './armory';
 import { normalizeFieldPlot, type FieldPlotState } from './farming';
 import { normalizeLivestockHerd } from './livestock';
-import type { SettlementState } from './settlement';
+import { buildSeasonalMercenaryOffers } from './mercenaries';
+import {
+  isFiniteNum,
+  isRecord,
+  normalizeBuilding,
+  normalizeDailyFlows,
+  normalizeDailySummary,
+  normalizeEventLog,
+  normalizeMercenaryOffers,
+  normalizeMerchantVisit,
+  normalizeMilitiaIssuedGear,
+  normalizeMilitiaPreviousRoles,
+  normalizeResources,
+  normalizeSquads,
+  normalizeVillager,
+} from './persistenceNormalizers';
+import type { BuildingInstance, SettlementState } from './settlement';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS } from './survival';
-import { createInitialTradeChannels, type MerchantVisitState } from './trade';
+import { createInitialTradeChannels } from './trade';
 
 export const SAVE_STORAGE_KEY = 'king-master-save-v1';
 export const SAVE_SCHEMA_VERSION = 1;
@@ -26,97 +40,35 @@ export interface SavePayload {
   readonly settlement: SettlementState;
 }
 
-const OPTIONAL_TIER2_RESOURCES = new Set<ResourceId>([
-  'flour',
-  'dairy',
-  'wool',
-  'charcoal',
-  'leather',
-  'cloth',
-]);
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function isFiniteNum(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
-}
-
-function validateResources(raw: unknown): ResourceInventory | null {
-  if (!isRecord(raw)) return null;
-  const out: ResourceInventory = { ...STARTING_RESOURCES };
-  for (const key of RESOURCE_ORDER) {
-    const val = raw[key];
-    if (val === undefined && OPTIONAL_TIER2_RESOURCES.has(key)) {
-      out[key] = 0;
-      continue;
-    }
-    if (!isFiniteNum(val) || val < 0) return null;
-    out[key] = val;
-  }
-  return out;
-}
-
-function normalizeMerchantVisit(raw: unknown): MerchantVisitState | null {
-  if (!isRecord(raw) || !isRecord(raw.stockLots)) return null;
-  const stockLots = {} as Record<TradeGoodId, number>;
-  for (const id of TRADE_GOOD_ORDER) {
-    const v = raw.stockLots[id];
-    stockLots[id] = isFiniteNum(v) && v >= 0 ? v : 0;
-  }
-  return {
-    ...(raw as unknown as MerchantVisitState),
-    stockLots,
-  };
-}
-
-function isValidBuilding(b: unknown): boolean {
-  if (!isRecord(b)) return false;
-  return (
-    typeof b.id === 'string' &&
-    typeof b.typeId === 'string' &&
-    isFiniteNum(b.x) &&
-    isFiniteNum(b.y) &&
-    isFiniteNum(b.width) &&
-    isFiniteNum(b.height) &&
-    (b.status === 'completed' || b.status === 'under_construction') &&
-    isFiniteNum(b.progress)
-  );
-}
-
-function normalizeVillager(raw: unknown): SettlementState['villagers'][number] | null {
-  if (!isRecord(raw)) return null;
-  if (
-    typeof raw.id !== 'string' ||
-    typeof raw.name !== 'string' ||
-    typeof raw.role !== 'string' ||
-    !isFiniteNum(raw.x) ||
-    !isFiniteNum(raw.y) ||
-    !isRecord(raw.needs) ||
-    !isRecord(raw.skills) ||
-    !isRecord(raw.appearance)
-  ) {
-    return null;
-  }
-  const n = raw.needs;
-  if (
-    !isFiniteNum(n.hunger) ||
-    !isFiniteNum(n.warmth) ||
-    !isFiniteNum(n.energy) ||
-    !isFiniteNum(n.mood)
-  ) {
-    return null;
-  }
-  const health = isFiniteNum(raw.health) ? Math.max(0, Math.min(100, raw.health)) : 100;
-  return {
-    ...(raw as unknown as SettlementState['villagers'][number]),
-    health,
-  };
-}
-
 export function serializeSavePayload(payload: SavePayload): string {
   return JSON.stringify(payload);
+}
+
+function normalizeOutcome(raw: unknown): SettlementState['outcome'] {
+  if (!isRecord(raw)) return INITIAL_OUTCOME;
+  if (raw.status === 'victory') {
+    return {
+      status: 'victory',
+      dayReached: isFiniteNum(raw.dayReached) ? raw.dayReached : 181,
+      victoryAcknowledged: Boolean(raw.victoryAcknowledged),
+    };
+  }
+  if (raw.status === 'defeat') {
+    return {
+      status: 'defeat',
+      dayReached: isFiniteNum(raw.dayReached) ? raw.dayReached : 1,
+      cause: typeof raw.cause === 'string' && raw.cause ? raw.cause : 'Поселение погибло',
+    };
+  }
+  return {
+    status: 'playing',
+    victoryAcknowledged: Boolean(raw.victoryAcknowledged),
+  };
+}
+
+function normalizeGlobalPriority(raw: unknown): GlobalPriorityId {
+  if (raw === 'build_and_fields' || raw === 'firewood_survival') return raw;
+  return 'normal';
 }
 
 export function deserializeSavePayload(raw: string | null): SavePayload | null {
@@ -129,119 +81,160 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
     return null;
   }
 
-  if (!isRecord(parsed) || parsed.version !== SAVE_SCHEMA_VERSION) return null;
-  if (
-    !isFiniteNum(parsed.mapSeed) ||
-    !isFiniteNum(parsed.totalTicks) ||
-    parsed.totalTicks < 0 ||
-    !isFiniteNum(parsed.lastProcessedDay) ||
-    parsed.lastProcessedDay < 0 ||
-    !isFiniteNum(parsed.lastMealSlot)
-  ) {
-    return null;
-  }
+  try {
+    if (!isRecord(parsed) || parsed.version !== SAVE_SCHEMA_VERSION) return null;
+    if (
+      !isFiniteNum(parsed.mapSeed) ||
+      !isFiniteNum(parsed.totalTicks) ||
+      parsed.totalTicks < 0 ||
+      !isFiniteNum(parsed.lastProcessedDay) ||
+      parsed.lastProcessedDay < 0 ||
+      !isFiniteNum(parsed.lastMealSlot)
+    ) {
+      return null;
+    }
 
-  const speedRaw = parsed.speed;
-  const speed: SimSpeed = SPEED_OPTIONS.includes(speedRaw as SimSpeed)
-    ? (speedRaw as SimSpeed)
-    : 1;
+    const speedRaw = parsed.speed;
+    const speed: SimSpeed = SPEED_OPTIONS.includes(speedRaw as SimSpeed)
+      ? (speedRaw as SimSpeed)
+      : 1;
 
-  if (!isRecord(parsed.settlement)) return null;
-  const s = parsed.settlement;
+    if (!isRecord(parsed.settlement)) return null;
+    const s = parsed.settlement;
 
-  const resources = validateResources(s.resources);
-  if (!resources) return null;
-  if (!Array.isArray(s.buildings) || !s.buildings.every(isValidBuilding)) return null;
-  if (!Array.isArray(s.villagers)) return null;
+    const resources = normalizeResources(s.resources);
+    if (!resources) return null;
 
-  const villagers: SettlementState['villagers'][number][] = [];
-  for (const item of s.villagers) {
-    const v = normalizeVillager(item);
-    if (!v) return null;
-    villagers.push(v);
-  }
+    if (!Array.isArray(s.buildings) || !Array.isArray(s.villagers)) return null;
+    const buildings: BuildingInstance[] = [];
+    for (const item of s.buildings) {
+      const b = normalizeBuilding(item);
+      if (!b) return null;
+      buildings.push(b);
+    }
 
-  const merchants = isRecord(s.merchants)
-    ? {
-        overland: normalizeMerchantVisit(s.merchants.overland),
-        river: normalizeMerchantVisit(s.merchants.river),
-      }
-    : createInitialTradeChannels();
+    const villagers: SettlementState['villagers'][number][] = [];
+    for (const item of s.villagers) {
+      const v = normalizeVillager(item);
+      if (!v) return null;
+      villagers.push(v);
+    }
 
-  const fieldPlots: Record<string, FieldPlotState> = {};
-  if (isRecord(s.fieldPlots)) {
-    for (const [key, val] of Object.entries(s.fieldPlots)) {
-      if (isRecord(val)) {
-        fieldPlots[key] = normalizeFieldPlot(key, val as Partial<FieldPlotState>);
+    const merchants = isRecord(s.merchants)
+      ? {
+          overland: normalizeMerchantVisit(s.merchants.overland),
+          river: normalizeMerchantVisit(s.merchants.river),
+        }
+      : createInitialTradeChannels();
+
+    const fieldPlots: Record<string, FieldPlotState> = {};
+    if (isRecord(s.fieldPlots)) {
+      for (const [key, val] of Object.entries(s.fieldPlots)) {
+        if (isRecord(val)) {
+          fieldPlots[key] = normalizeFieldPlot(key, val as Partial<FieldPlotState>);
+        }
       }
     }
+
+    const stats = isRecord(s.stats)
+      ? {
+          totalGrainHarvestedKg: isFiniteNum(s.stats.totalGrainHarvestedKg)
+            ? s.stats.totalGrainHarvestedKg
+            : 0,
+          totalCarcassesHunted: isFiniteNum(s.stats.totalCarcassesHunted)
+            ? s.stats.totalCarcassesHunted
+            : 0,
+          deathsCount: isFiniteNum(s.stats.deathsCount) ? s.stats.deathsCount : 0,
+          buildingsBuiltCount: isFiniteNum(s.stats.buildingsBuiltCount)
+            ? s.stats.buildingsBuiltCount
+            : 0,
+          lastDeathCause:
+            s.stats.lastDeathCause === 'starvation'
+              ? ('starvation' as const)
+              : s.stats.lastDeathCause === 'freezing'
+                ? ('freezing' as const)
+                : null,
+        }
+      : INITIAL_YEAR_STATS;
+
+    const rawJob = isRecord(s.armoryActiveJob) ? s.armoryActiveJob : null;
+    const armoryActiveJob: ArmoryCraftJob | null =
+      rawJob && typeof rawJob.itemId === 'string' && EQUIPMENT_CONFIG[rawJob.itemId as EquipmentItemId]
+        ? {
+            itemId: rawJob.itemId as EquipmentItemId,
+            progressDays: isFiniteNum(rawJob.progressDays) ? Math.max(0, rawJob.progressDays) : 0,
+            requiredDays: isFiniteNum(rawJob.requiredDays)
+              ? Math.max(0.5, rawJob.requiredDays)
+              : EQUIPMENT_CONFIG[rawJob.itemId as EquipmentItemId].craftDays,
+          }
+        : null;
+    const armoryQueue: EquipmentItemId[] = Array.isArray(s.armoryQueue)
+      ? s.armoryQueue.filter(
+          (id): id is EquipmentItemId =>
+            typeof id === 'string' && Boolean(EQUIPMENT_CONFIG[id as EquipmentItemId]),
+        )
+      : [];
+
+    const settlement: SettlementState = {
+      population: villagers.length,
+      settlementTier: s.settlementTier === 3 ? 3 : s.settlementTier === 2 ? 2 : 1,
+      resources,
+      equipmentStock: normalizeEquipmentStock(s.equipmentStock),
+      armoryActiveJob,
+      armoryQueue,
+      buildings,
+      villagers,
+      globalPriority: normalizeGlobalPriority(s.globalPriority),
+      seedReserveLocked: typeof s.seedReserveLocked === 'boolean' ? s.seedReserveLocked : true,
+      seedReserveKg: isFiniteNum(s.seedReserveKg) && s.seedReserveKg >= 0
+        ? s.seedReserveKg
+        : ECONOMY_RULES.seedReserveKg,
+      lastDailySummary: normalizeDailySummary(s.lastDailySummary),
+      fieldPlots,
+      toolWearAccumulator: isFiniteNum(s.toolWearAccumulator) ? Math.max(0, s.toolWearAccumulator) : 0,
+      huntingProgress: isFiniteNum(s.huntingProgress) ? Math.max(0, s.huntingProgress) : 0,
+      huntingCatchCount: isFiniteNum(s.huntingCatchCount) ? Math.max(0, Math.floor(s.huntingCatchCount)) : 0,
+      charcoalPitProgress: isFiniteNum(s.charcoalPitProgress) ? Math.max(0, s.charcoalPitProgress) : 0,
+      daysSinceLastImmigration: isFiniteNum(s.daysSinceLastImmigration)
+        ? Math.max(0, s.daysSinceLastImmigration)
+        : 0,
+      nextImmigrationInterval: isFiniteNum(s.nextImmigrationInterval)
+        ? Math.max(15, Math.min(20, Math.round(s.nextImmigrationInterval)))
+        : 16,
+      immigrationCount: isFiniteNum(s.immigrationCount) ? Math.max(0, s.immigrationCount) : 0,
+      lastImmigrantDay: isFiniteNum(s.lastImmigrantDay) ? s.lastImmigrantDay : null,
+      lastImmigrantVillagerId:
+        typeof s.lastImmigrantVillagerId === 'string' ? s.lastImmigrantVillagerId : null,
+      livestock: normalizeLivestockHerd(s.livestock),
+      livestockStarving: Boolean(s.livestockStarving),
+      pigBreedProgress: isFiniteNum(s.pigBreedProgress) ? Math.max(0, Math.floor(s.pigBreedProgress)) : 0,
+      lastFeastDay: isFiniteNum(s.lastFeastDay) ? s.lastFeastDay : null,
+      lastGreatFeastDay: isFiniteNum(s.lastGreatFeastDay) ? s.lastGreatFeastDay : null,
+      dailyFlows: normalizeDailyFlows(s.dailyFlows),
+      eventLog: normalizeEventLog(s.eventLog),
+      merchants,
+      militiaActive: Boolean(s.militiaActive),
+      militiaPreviousRoles: normalizeMilitiaPreviousRoles(s.militiaPreviousRoles),
+      militiaIssuedGear: normalizeMilitiaIssuedGear(s.militiaIssuedGear),
+      squads: normalizeSquads(s.squads),
+      mercenaryOffers: normalizeMercenaryOffers(s.mercenaryOffers) ?? buildSeasonalMercenaryOffers(buildings, 1),
+      mercenaryUnpaidDays: isFiniteNum(s.mercenaryUnpaidDays) ? Math.max(0, Math.floor(s.mercenaryUnpaidDays)) : 0,
+      mercenaryDebtPfennigs: isFiniteNum(s.mercenaryDebtPfennigs) ? Math.max(0, s.mercenaryDebtPfennigs) : 0,
+      stats,
+      outcome: normalizeOutcome(s.outcome),
+    };
+
+    return {
+      version: SAVE_SCHEMA_VERSION,
+      savedAtIso: typeof parsed.savedAtIso === 'string' ? parsed.savedAtIso : new Date(0).toISOString(),
+      mapSeed: Math.floor(parsed.mapSeed),
+      totalTicks: Math.floor(parsed.totalTicks),
+      lastProcessedDay: Math.floor(parsed.lastProcessedDay),
+      lastMealSlot: Math.floor(parsed.lastMealSlot),
+      speed,
+      settlement,
+    };
+  } catch {
+    return null;
   }
-
-  const stats = isRecord(s.stats)
-    ? {
-        totalGrainHarvestedKg: isFiniteNum(s.stats.totalGrainHarvestedKg)
-          ? s.stats.totalGrainHarvestedKg
-          : 0,
-        totalCarcassesHunted: isFiniteNum(s.stats.totalCarcassesHunted)
-          ? s.stats.totalCarcassesHunted
-          : 0,
-        deathsCount: isFiniteNum(s.stats.deathsCount) ? s.stats.deathsCount : 0,
-        buildingsBuiltCount: isFiniteNum(s.stats.buildingsBuiltCount)
-          ? s.stats.buildingsBuiltCount
-          : 0,
-        lastDeathCause:
-          s.stats.lastDeathCause === 'starvation'
-            ? ('starvation' as const)
-            : s.stats.lastDeathCause === 'freezing'
-              ? ('freezing' as const)
-              : null,
-      }
-    : INITIAL_YEAR_STATS;
-
-  const outcome =
-    isRecord(s.outcome) &&
-    (s.outcome.status === 'playing' ||
-      s.outcome.status === 'victory' ||
-      s.outcome.status === 'defeat')
-      ? (s.outcome as unknown as SettlementState['outcome'])
-      : INITIAL_OUTCOME;
-
-  const settlement: SettlementState = {
-    ...(s as unknown as SettlementState),
-    population: villagers.length,
-    settlementTier: s.settlementTier === 2 ? 2 : 1,
-    resources,
-    villagers,
-    merchants,
-    fieldPlots,
-    charcoalPitProgress: isFiniteNum(s.charcoalPitProgress) ? Math.max(0, s.charcoalPitProgress) : 0,
-    daysSinceLastImmigration: isFiniteNum(s.daysSinceLastImmigration)
-      ? Math.max(0, s.daysSinceLastImmigration)
-      : 0,
-    nextImmigrationInterval: isFiniteNum(s.nextImmigrationInterval)
-      ? Math.max(15, Math.min(20, Math.round(s.nextImmigrationInterval)))
-      : 16,
-    immigrationCount: isFiniteNum(s.immigrationCount) ? Math.max(0, s.immigrationCount) : 0,
-    lastImmigrantDay: isFiniteNum(s.lastImmigrantDay) ? s.lastImmigrantDay : null,
-    lastImmigrantVillagerId:
-      typeof s.lastImmigrantVillagerId === 'string' ? s.lastImmigrantVillagerId : null,
-    livestock: normalizeLivestockHerd(s.livestock),
-    pigBreedProgress: isFiniteNum(s.pigBreedProgress) ? Math.max(0, Math.floor(s.pigBreedProgress)) : 0,
-    eventLog: Array.isArray(s.eventLog)
-      ? (s.eventLog as unknown as SettlementState['eventLog'])
-      : [],
-    stats,
-    outcome,
-  };
-
-  return {
-    version: SAVE_SCHEMA_VERSION,
-    savedAtIso: typeof parsed.savedAtIso === 'string' ? parsed.savedAtIso : new Date(0).toISOString(),
-    mapSeed: Math.floor(parsed.mapSeed),
-    totalTicks: Math.floor(parsed.totalTicks),
-    lastProcessedDay: Math.floor(parsed.lastProcessedDay),
-    lastMealSlot: Math.floor(parsed.lastMealSlot),
-    speed,
-    settlement,
-  };
 }

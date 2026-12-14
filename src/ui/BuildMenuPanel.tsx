@@ -7,8 +7,9 @@ import {
   type BuildingTypeId,
 } from '../data/buildingsConfig';
 import { hasEnoughResources } from '../sim/buildingSystem';
-import { getTier2UpgradeStatus } from '../sim/progression';
+import { getTier2UpgradeStatus, getTier3UpgradeStatus } from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
+import { Tier3UpgradeCard } from './Tier3UpgradeSection';
 
 export function BuildMenuPanel() {
   const [filter, setFilter] = useState<BuildingCategory | 'all'>('all');
@@ -24,7 +25,9 @@ export function BuildMenuPanel() {
   );
   const tier1Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 1);
   const tier2Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 2);
+  const tier3Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 3);
   const tierStatus = getTier2UpgradeStatus(settlement);
+  const tier3Status = getTier3UpgradeStatus(settlement);
 
   const renderCard = (id: BuildingTypeId) => {
     const cfg = BUILDINGS_CONFIG[id];
@@ -54,12 +57,12 @@ export function BuildMenuPanel() {
             <span className="font-display text-xs font-bold text-[#f0e2c6] leading-tight truncate">
               {cfg.name}
             </span>
-            {cfg.tier === 2 && (
+            {cfg.tier >= 2 && (
               <span
-                data-testid={`tier2-badge-${cfg.id}`}
+                data-testid={`tier${cfg.tier}-badge-${cfg.id}`}
                 className="font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#b7893a] bg-[#2e2212] text-[#f0cf88] shrink-0"
               >
-                Тир 2
+                Тир {cfg.tier}
               </span>
             )}
           </div>
@@ -72,7 +75,7 @@ export function BuildMenuPanel() {
 
         {tierLocked && (
           <div className="text-[10px] font-semibold text-[#df9c59]">
-            Откроется в «Укреплённом дворе»
+            {cfg.tier === 3 ? 'Откроется в «Деревянном бурге»' : 'Откроется в «Укреплённом дворе»'}
           </div>
         )}
 
@@ -112,13 +115,13 @@ export function BuildMenuPanel() {
   return (
     <section
       className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[58vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
-      aria-label="Строительство Тира 1 и Тира 2"
+      aria-label="Строительство Тира 1–3"
       data-testid="build-menu-panel"
     >
       <div className="panel-wood-header flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
         <div className="min-w-0">
           <h2 className="font-display text-xs sm:text-sm font-bold text-[#f0e2c6] leading-tight">
-            Строительство · Тир {settlement.settlementTier >= 2 ? '1–2' : '1'}
+            Строительство · Тир {settlement.settlementTier >= 3 ? '1–3' : settlement.settlementTier === 2 ? '1–2' : '1'}
             {instantBuild && (
               <span className="ml-1.5 font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#6f9e4c] bg-[#1d2c15] text-[#a9d888]">
                 INSTANT
@@ -264,6 +267,22 @@ export function BuildMenuPanel() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
               {tier2Ids.map(renderCard)}
+            </div>
+          </div>
+        )}
+
+        {tierStatus.isTier2 && !tier3Status.isTier3 && <Tier3UpgradeCard testIdPrefix="build" />}
+
+        {tier3Ids.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
+              <span>Постройки Тира 3</span>
+              <span className="font-mono-num text-[#9f8e71]">
+                {tier3Status.isTier3 ? 'Открыто' : 'Заблокировано'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
+              {tier3Ids.map(renderCard)}
             </div>
           </div>
         )}

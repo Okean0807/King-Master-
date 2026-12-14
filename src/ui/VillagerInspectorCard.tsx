@@ -8,8 +8,11 @@ import {
   VILLAGER_ROLE_ORDER,
   type VillagerRoleId,
 } from '../data/villagersConfig';
+import { getRetainerVillagers, getRetinueCapacity } from '../sim/army';
+import { canAssignVillagerRole } from '../sim/estates';
 import { computeWorkSpeedMultiplier, type Villager } from '../sim/villagers';
 import { useGameStore } from '../store/gameStore';
+import { EquipmentInspectorSection } from './EquipmentInspectorSection';
 import { VillagerPortrait } from './VillagerPortrait';
 
 function NeedMeter({
@@ -55,7 +58,10 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
   const selectVillager = useGameStore((s) => s.selectVillager);
   const focusVillager = useGameStore((s) => s.focusVillager);
   const setVillagerRole = useGameStore((s) => s.setVillagerRole);
+  const settlement = useGameStore((s) => s.settlement);
 
+  const retinueFull =
+    getRetainerVillagers(settlement.villagers).length >= getRetinueCapacity(settlement.buildings);
   const workPct = Math.round(computeWorkSpeedMultiplier(villager) * 100);
 
   return (
@@ -93,7 +99,11 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
             {villager.activityLabel}
           </div>
           <div className="flex items-center gap-2 text-[10px] text-[#b4a386] mt-0.5">
-            <span>{villager.hasWarmClothes ? 'Тёплая одежда' : 'Без тёплой одежды'}</span>
+            <span>
+              {villager.hasWarmClothes || villager.equipment.armor === 'gambeson'
+                ? 'Тёплая одежда'
+                : 'Без тёплой одежды'}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono-num text-[#e8dcc4]">Труд {workPct}%</span>
           </div>
@@ -139,19 +149,30 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
 
       {/* Quick role switcher + center camera */}
       <div className="flex items-center gap-1.5">
-        <select
-          aria-label="Сменить роль жителя"
-          data-testid="inspector-role-select"
-          value={villager.role}
-          onChange={(e) => setVillagerRole(villager.id, e.target.value as VillagerRoleId)}
-          className="flex-1 min-h-[36px] px-2 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-xs font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
-        >
-          {VILLAGER_ROLE_ORDER.map((roleId) => (
-            <option key={roleId} value={roleId}>
-              Роль: {VILLAGER_ROLES[roleId].label}
-            </option>
-          ))}
-        </select>
+        {villager.isMercenary ? (
+          <div className="flex-1 min-h-[36px] px-2.5 flex items-center rounded-[2px] border border-[#6e5630] bg-[#2a2013] text-xs font-semibold text-[#f0cf88]">
+            Наёмный боец ({villager.mercenaryWagePerSeason} пф./сезон)
+          </div>
+        ) : (
+          <select
+            aria-label="Сменить роль жителя"
+            data-testid="inspector-role-select"
+            value={villager.role}
+            onChange={(e) => setVillagerRole(villager.id, e.target.value as VillagerRoleId)}
+            className="flex-1 min-h-[36px] px-2 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-xs font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
+          >
+            {VILLAGER_ROLE_ORDER.map((roleId) => {
+              const allowed =
+                canAssignVillagerRole(villager.estate, roleId).ok &&
+                !(roleId === 'retainer' && villager.role !== 'retainer' && retinueFull);
+              return (
+                <option key={roleId} value={roleId} disabled={!allowed}>
+                  Роль: {VILLAGER_ROLES[roleId].label}{!allowed ? ' (недоступно)' : ''}
+                </option>
+              );
+            })}
+          </select>
+        )}
         <button
           type="button"
           tabIndex={-1}
@@ -165,6 +186,9 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
           Найти
         </button>
       </div>
+
+      <div className="divider-iron my-2" />
+      <EquipmentInspectorSection villager={villager} />
     </div>
   );
 }

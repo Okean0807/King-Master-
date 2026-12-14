@@ -123,7 +123,7 @@ export const STARTING_VILLAGER_ROSTER: readonly StartingVillagerTemplate[] = [
     name: SAXON_MALE_NAMES[5], // Оттон
     gender: 'male',
     age: 28,
-    estate: 'liti',
+    estate: 'lat',
     role: 'woodcutter',
     hasWarmClothes: false,
     traits: ['hardworking'],
@@ -135,7 +135,7 @@ export const STARTING_VILLAGER_ROSTER: readonly StartingVillagerTemplate[] = [
     name: SAXON_FEMALE_NAMES[3], // Лютгард
     gender: 'female',
     age: 21,
-    estate: 'liti',
+    estate: 'lat',
     role: 'laborer',
     hasWarmClothes: false,
     traits: ['thrifty'],
@@ -147,7 +147,7 @@ export const STARTING_VILLAGER_ROSTER: readonly StartingVillagerTemplate[] = [
     name: SAXON_MALE_NAMES[6], // Генрих
     gender: 'male',
     age: 37,
-    estate: 'liti',
+    estate: 'lat',
     role: 'hunter',
     hasWarmClothes: false,
     traits: ['grumpy', 'hardy'],
@@ -159,7 +159,7 @@ export const STARTING_VILLAGER_ROSTER: readonly StartingVillagerTemplate[] = [
     name: SAXON_FEMALE_NAMES[4], // Ида
     gender: 'female',
     age: 26,
-    estate: 'liti',
+    estate: 'lat',
     role: 'laborer',
     hasWarmClothes: false,
     traits: ['glutton'],

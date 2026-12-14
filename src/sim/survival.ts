@@ -8,6 +8,7 @@ import {
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
 import { calculateDailyDemand } from './settlement';
 import { appendEventLogs } from './economyHelpers';
+import { returnVillagerEquipmentToStock } from './estates';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
 export interface SettlementYearStats {
@@ -104,12 +105,17 @@ export function applyMortalityAndReassign(
 
   const lastCause = deaths[deaths.length - 1]?.cause ?? settlement.stats.lastDeathCause;
   const warmCount = synced.villagers.filter((v) => v.hasWarmClothes).length;
+  let nextStock = { ...settlement.equipmentStock };
+  for (const d of deaths) {
+    nextStock = returnVillagerEquipmentToStock(nextStock, d.villager);
+  }
 
   return {
     ...settlement,
     population: synced.villagers.length,
     villagers: synced.villagers,
     buildings: synced.buildings,
+    equipmentStock: nextStock,
     resources: { ...settlement.resources, warmClothes: warmCount },
     stats: {
       ...settlement.stats,

@@ -34,34 +34,20 @@ export interface SettlementStats {
 }
 
 export type PlaceBuildingResult =
-  | {
-      readonly ok: true;
-      readonly settlement: SettlementState;
-      readonly building: BuildingInstance;
-    }
-  | {
-      readonly ok: false;
-      readonly error: string;
-    };
+  | { readonly ok: true; readonly settlement: SettlementState; readonly building: BuildingInstance }
+  | { readonly ok: false; readonly error: string };
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function hasEnoughResources(
-  resources: Readonly<ResourceInventory>,
-  cost: BuildingCost,
-): ResourceCheckResult {
+export function hasEnoughResources(resources: Readonly<ResourceInventory>, cost: BuildingCost): ResourceCheckResult {
   const missingLogs = Math.max(0, cost.logs - resources.logs);
   const missingStone = Math.max(0, cost.stone - resources.stone);
   const missingClay = Math.max(0, cost.clay - resources.clay);
   return {
     ok: missingLogs === 0 && missingStone === 0 && missingClay === 0,
-    missing: {
-      logs: Math.ceil(missingLogs),
-      stone: Math.ceil(missingStone),
-      clay: Math.ceil(missingClay),
-    },
+    missing: { logs: Math.ceil(missingLogs), stone: Math.ceil(missingStone), clay: Math.ceil(missingClay) },
   };
 }
 
@@ -237,7 +223,13 @@ export function placeBuildingConstruction(
 ): PlaceBuildingResult {
   const cfg = BUILDINGS_CONFIG[typeId];
   if (cfg.tier > settlement.settlementTier) {
-    return { ok: false, error: 'Требуется статус «Укреплённый двор» (Тир 2)' };
+    return {
+      ok: false,
+      error:
+        cfg.tier === 3
+          ? 'Требуется статус «Деревянный бург» (Тир 3)'
+          : 'Требуется статус «Укреплённый двор» (Тир 2)',
+    };
   }
   const placement = validateBuildingPlacement(map, settlement.buildings, typeId, x, y);
   if (!placement.valid) {

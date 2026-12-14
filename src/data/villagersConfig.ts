@@ -1,6 +1,7 @@
-export type VillagerGender = 'male' | 'female';
+import { SOCIAL_ESTATE_LABELS, type SocialEstateId } from './estatesConfig';
 
-export type SocialEstateId = 'edeling' | 'friling' | 'liti';
+export { SOCIAL_ESTATE_LABELS, type SocialEstateId };
+export type VillagerGender = 'male' | 'female';
 
 export type VillagerRoleId =
   | 'laborer'
@@ -10,7 +11,8 @@ export type VillagerRoleId =
   | 'hunter'
   | 'fisher'
   | 'builder'
-  | 'smith';
+  | 'smith'
+  | 'retainer';
 
 export type SkillId = 'farming' | 'craft' | 'hunting' | 'smithing' | 'combat';
 
@@ -66,12 +68,6 @@ export const SAXON_FEMALE_NAMES: readonly string[] = [
   'Рихенца',
 ];
 
-export const SOCIAL_ESTATE_LABELS: Record<SocialEstateId, string> = {
-  edeling: 'Эделинг',
-  friling: 'Фрилинг',
-  liti: 'Лат',
-};
-
 export const VILLAGER_ROLE_ORDER: readonly VillagerRoleId[] = [
   'laborer',
   'builder',
@@ -81,6 +77,7 @@ export const VILLAGER_ROLE_ORDER: readonly VillagerRoleId[] = [
   'hunter',
   'fisher',
   'smith',
+  'retainer',
 ];
 
 export const VILLAGER_ROLES: Record<VillagerRoleId, RoleConfig> = {
@@ -139,6 +136,13 @@ export const VILLAGER_ROLES: Record<VillagerRoleId, RoleConfig> = {
     shortLabel: 'Кузнец',
     primarySkill: 'smithing',
     tool: 'tongs',
+  },
+  retainer: {
+    id: 'retainer',
+    label: 'Дружинник',
+    shortLabel: 'Дружинн.',
+    primarySkill: 'combat',
+    tool: 'spear',
   },
 };
 

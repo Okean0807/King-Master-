@@ -1,15 +1,24 @@
+import type { MercenaryOffer } from '../data/armyConfig';
 import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
 import {
   ECONOMY_RULES,
   STARTING_RESOURCES,
   type ResourceInventory,
 } from '../data/resourcesConfig';
-import type { GlobalPriorityId } from '../data/villagersConfig';
+import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
 import type { SeasonId } from '../data/worldConfig';
+import {
+  createEmptyEquipmentStock,
+  type EquipmentItemId,
+  type EquipmentStock,
+} from '../data/equipmentConfig';
+import type { ArmoryCraftJob } from './armory';
 import { getTerrainAt, type WorldMap } from './mapGen';
 import { getSettlementStats } from './buildingSystem';
 import type { FieldPlotState } from './farming';
 import { createEmptyHerd, type LivestockHerd } from './livestock';
+import { buildSeasonalMercenaryOffers } from './mercenaries';
+import { createInitialSquads, type SquadState } from './squads';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
 import {
   INITIAL_OUTCOME,
@@ -17,6 +26,7 @@ import {
   type GameOutcomeState,
   type SettlementYearStats,
 } from './survival';
+import { getMilitaryOrBaseFoodDemandKg } from './villagerNeeds';
 import { createStartingVillagers, type Villager } from './villagers';
 
 export type BuildingStatus = 'completed' | 'under_construction';
@@ -67,8 +77,11 @@ export interface SettlementEventLogEntry {
 
 export interface SettlementState {
   readonly population: number;
-  readonly settlementTier: 1 | 2;
+  readonly settlementTier: 1 | 2 | 3;
   readonly resources: Readonly<ResourceInventory>;
+  readonly equipmentStock: Readonly<EquipmentStock>;
+  readonly armoryActiveJob: ArmoryCraftJob | null;
+  readonly armoryQueue: readonly EquipmentItemId[];
   readonly buildings: readonly BuildingInstance[];
   readonly villagers: readonly Villager[];
   readonly globalPriority: GlobalPriorityId;
@@ -86,11 +99,20 @@ export interface SettlementState {
   readonly lastImmigrantDay: number | null;
   readonly lastImmigrantVillagerId: string | null;
   readonly livestock: Readonly<LivestockHerd>;
+  readonly livestockStarving?: boolean;
   readonly pigBreedProgress: number;
   readonly lastFeastDay: number | null;
+  readonly lastGreatFeastDay: number | null;
   readonly dailyFlows: DailyResourceFlows;
   readonly eventLog: readonly SettlementEventLogEntry[];
   readonly merchants: TradeChannelsState;
+  readonly militiaActive: boolean;
+  readonly militiaPreviousRoles: Readonly<Record<string, VillagerRoleId>>;
+  readonly militiaIssuedGear?: Readonly<Record<string, { readonly weapon?: 'spear'; readonly shield?: 'roundShield' }>>;
+  readonly squads: readonly SquadState[];
+  readonly mercenaryOffers: readonly MercenaryOffer[];
+  readonly mercenaryUnpaidDays: number;
+  readonly mercenaryDebtPfennigs: number;
   readonly stats: SettlementYearStats;
   readonly outcome: GameOutcomeState;
 }
@@ -100,43 +122,27 @@ function round2(value: number): number {
 }
 
 function canPlaceMeadowFootprint(
-  map: WorldMap,
-  placed: readonly BuildingInstance[],
-  x: number,
-  y: number,
-  width: number,
-  height: number,
+  map: WorldMap, placed: readonly BuildingInstance[],
+  x: number, y: number, width: number, height: number,
 ): boolean {
-  if (x < 1 || y < 1 || x + width >= map.width - 1 || y + height >= map.height - 1) {
-    return false;
-  }
+  if (x < 1 || y < 1 || x + width >= map.width - 1 || y + height >= map.height - 1) return false;
   for (let ty = y; ty < y + height; ty += 1) {
     for (let tx = x; tx < x + width; tx += 1) {
-      if (getTerrainAt(map, tx, ty) !== 'meadow') {
-        return false;
-      }
+      if (getTerrainAt(map, tx, ty) !== 'meadow') return false;
     }
   }
   for (const b of placed) {
     const separated =
-      x + width + 1 <= b.x ||
-      b.x + b.width + 1 <= x ||
-      y + height + 1 <= b.y ||
-      b.y + b.height + 1 <= y;
-    if (!separated) {
-      return false;
-    }
+      x + width + 1 <= b.x || b.x + b.width + 1 <= x ||
+      y + height + 1 <= b.y || b.y + b.height + 1 <= y;
+    if (!separated) return false;
   }
   return true;
 }
 
 function findSpotNear(
-  map: WorldMap,
-  placed: readonly BuildingInstance[],
-  prefX: number,
-  prefY: number,
-  width: number,
-  height: number,
+  map: WorldMap, placed: readonly BuildingInstance[],
+  prefX: number, prefY: number, width: number, height: number,
 ): { x: number; y: number } {
   for (let radius = 0; radius <= 14; radius += 1) {
     for (let dy = -radius; dy <= radius; dy += 1) {
@@ -144,9 +150,7 @@ function findSpotNear(
         if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
         const cx = prefX + dx;
         const cy = prefY + dy;
-        if (canPlaceMeadowFootprint(map, placed, cx, cy, width, height)) {
-          return { x: cx, y: cy };
-        }
+        if (canPlaceMeadowFootprint(map, placed, cx, cy, width, height)) return { x: cx, y: cy };
       }
     }
   }
@@ -158,22 +162,12 @@ export function placeStartingVillage(map: WorldMap): readonly BuildingInstance[]
   const placed: BuildingInstance[] = [];
   const lang = BUILDINGS_CONFIG.langhaus;
   const spCfg = BUILDINGS_CONFIG.speicher;
-
   const h1 = findSpotNear(map, placed, c.x - 6, c.y - 4, lang.width, lang.height);
-  placed.push({
-    id: 'langhaus-1', typeId: 'langhaus', x: h1.x, y: h1.y, width: lang.width, height: lang.height,
-    label: 'Длинный дом I', occupants: 6, status: 'completed', progress: 1,
-  });
+  placed.push({ id: 'langhaus-1', typeId: 'langhaus', x: h1.x, y: h1.y, width: lang.width, height: lang.height, label: 'Длинный дом I', occupants: 6, status: 'completed', progress: 1 });
   const h2 = findSpotNear(map, placed, c.x + 2, c.y - 4, lang.width, lang.height);
-  placed.push({
-    id: 'langhaus-2', typeId: 'langhaus', x: h2.x, y: h2.y, width: lang.width, height: lang.height,
-    label: 'Длинный дом II', occupants: 6, status: 'completed', progress: 1,
-  });
+  placed.push({ id: 'langhaus-2', typeId: 'langhaus', x: h2.x, y: h2.y, width: lang.width, height: lang.height, label: 'Длинный дом II', occupants: 6, status: 'completed', progress: 1 });
   const sp = findSpotNear(map, placed, c.x - 2, c.y + 2, spCfg.width, spCfg.height);
-  placed.push({
-    id: 'speicher-1', typeId: 'speicher', x: sp.x, y: sp.y, width: spCfg.width, height: spCfg.height,
-    label: 'Амбар', occupants: 0, status: 'completed', progress: 1,
-  });
+  placed.push({ id: 'speicher-1', typeId: 'speicher', x: sp.x, y: sp.y, width: spCfg.width, height: spCfg.height, label: 'Амбар', occupants: 0, status: 'completed', progress: 1 });
   return placed;
 }
 
@@ -184,6 +178,9 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
     population: villagers.length,
     settlementTier: 1,
     resources: { ...STARTING_RESOURCES },
+    equipmentStock: createEmptyEquipmentStock(),
+    armoryActiveJob: null,
+    armoryQueue: [],
     buildings,
     villagers,
     globalPriority: 'normal',
@@ -203,12 +200,20 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
     livestock: createEmptyHerd(),
     pigBreedProgress: 0,
     lastFeastDay: null,
+    lastGreatFeastDay: null,
     dailyFlows: {
       grainDeltaKg: 0, foodProducedKg: 0, firewoodProducedKg: 0,
       logsDelta: 0, ironDeltaKg: 0, hidesAndFursDelta: 0,
     },
     eventLog: [],
     merchants: createInitialTradeChannels(),
+    militiaActive: false,
+    militiaPreviousRoles: {},
+    militiaIssuedGear: {},
+    squads: createInitialSquads(),
+    mercenaryOffers: buildSeasonalMercenaryOffers(buildings, 1),
+    mercenaryUnpaidDays: 0,
+    mercenaryDebtPfennigs: 0,
     stats: INITIAL_YEAR_STATS,
     outcome: INITIAL_OUTCOME,
   };
@@ -238,8 +243,17 @@ export function calculateDailyDemand(
     }
   }
   const perHouse = ECONOMY_RULES.firewoodPerHouseKgPerDay[season];
+  const foodKgPerDay =
+    settlement.villagers.length > 0
+      ? round2(
+          settlement.villagers.reduce(
+            (sum, v) => sum + getMilitaryOrBaseFoodDemandKg(v, settlement),
+            0,
+          ),
+        )
+      : settlement.population * ECONOMY_RULES.foodPerVillagerKgPerDay;
   return {
-    foodKgPerDay: settlement.population * ECONOMY_RULES.foodPerVillagerKgPerDay,
+    foodKgPerDay,
     firewoodKgPerDay: heatedHouses * perHouse,
     heatedHouses,
   };

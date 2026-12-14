@@ -7,7 +7,9 @@ import { getSettlementStats } from '../sim/buildingSystem';
 import { getTerrainAt } from '../sim/mapGen';
 import { countBuildersAtSite } from '../sim/villagers';
 import { useGameStore } from '../store/gameStore';
+import { ArmoryInspectorSection } from './ArmoryInspectorSection';
 import { BarnInspectorSection } from './BarnInspectorSection';
+import { GarrisonInspectorSection, MeadHallInspectorSection } from './CivicTier3InspectorSection';
 import { FieldInspectorSection } from './FieldInspectorSection';
 import { VillagerInspectorCard } from './VillagerInspectorCard';
 
@@ -61,48 +63,31 @@ export function SelectionPanel() {
               </div>
             </div>
             <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Закрыть карточку стройплощадки"
+              type="button" tabIndex={-1} aria-label="Закрыть карточку стройплощадки"
               onClick={() => selectBuilding(null)}
               className="btn-iron min-w-[30px] min-h-[30px] flex items-center justify-center text-sm leading-none cursor-pointer"
             >
               ×
             </button>
           </div>
-
           <div className="divider-iron my-2" />
-
           <div className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[#b4a386]">Готовность</span>
-              <span
-                className="font-mono-num font-semibold text-[#e8dcc4]"
-                data-testid="construction-progress-pct"
-              >
+              <span className="font-mono-num font-semibold text-[#e8dcc4]" data-testid="construction-progress-pct">
                 {pct}%
               </span>
             </div>
             <div className="w-full h-2 inset-slot overflow-hidden">
-              <div
-                className="h-full bg-[#c89b4b] transition-all duration-150"
-                style={{ width: `${Math.max(4, pct)}%` }}
-              />
+              <div className="h-full bg-[#c89b4b] transition-all duration-150" style={{ width: `${Math.max(4, pct)}%` }} />
             </div>
             <div className="text-[11px] text-[#a59478] font-mono-num">
-              На стройке: {countBuildersAtSite(settlement.villagers, selectedBuilding)} раб. · ~
-              {daysLeft.toFixed(1)} дн.
+              На стройке: {countBuildersAtSite(settlement.villagers, selectedBuilding)} раб. · ~{daysLeft.toFixed(1)} дн.
             </div>
           </div>
-
           <button
-            type="button"
-            tabIndex={-1}
-            data-testid="cancel-construction-btn"
-            onClick={(e) => {
-              cancelConstruction(selectedBuilding.id);
-              e.currentTarget.blur();
-            }}
+            type="button" tabIndex={-1} data-testid="cancel-construction-btn"
+            onClick={(e) => { cancelConstruction(selectedBuilding.id); e.currentTarget.blur(); }}
             className="btn-iron btn-iron-crimson mt-2.5 w-full min-h-[40px] px-3 text-xs font-semibold cursor-pointer"
           >
             Отменить стройку (возврат 100%)
@@ -290,15 +275,13 @@ export function SelectionPanel() {
           );
         })()}
 
-        {selectedBuilding.typeId !== 'langhaus' &&
-          selectedBuilding.typeId !== 'speicher' &&
-          selectedBuilding.typeId !== 'cellar_smokehouse' &&
-          selectedBuilding.typeId !== 'field' &&
-          selectedBuilding.typeId !== 'barn' &&
-          selectedBuilding.typeId !== 'charcoal_pit' &&
-          selectedBuilding.typeId !== 'hearth_shrine' && (
-            <div className="inset-slot p-2 text-[11px] text-[#e8dcc4]">{cfg.shortEffect}</div>
-          )}
+        {selectedBuilding.typeId === 'armory' && <ArmoryInspectorSection />}
+        {selectedBuilding.typeId === 'garrison_house' && <GarrisonInspectorSection building={selectedBuilding} />}
+        {selectedBuilding.typeId === 'mead_hall' && <MeadHallInspectorSection />}
+
+        {!['langhaus', 'speicher', 'cellar_smokehouse', 'field', 'barn', 'charcoal_pit', 'hearth_shrine', 'armory', 'garrison_house', 'mead_hall'].includes(selectedBuilding.typeId) && (
+          <div className="inset-slot p-2 text-[11px] text-[#e8dcc4]">{cfg.shortEffect}</div>
+        )}
       </div>
     );
   }

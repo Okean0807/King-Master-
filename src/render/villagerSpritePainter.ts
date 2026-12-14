@@ -1,6 +1,12 @@
 import { VILLAGER_ROLES } from '../data/villagersConfig';
 import type { Villager } from '../sim/villagers';
 import {
+  drawEquippedWeapon,
+  drawIronHelmet,
+  drawOffhandRoundShield,
+  drawTorsoArmor,
+} from './villagerEquipmentPainter';
+import {
   VILLAGER_INK,
   drawBraids,
   drawHeadgear,
@@ -123,6 +129,8 @@ export function drawBattleBrothersFigure(
     ctx.stroke();
   }
 
+  drawTorsoArmor(ctx, v.equipment.armor);
+
   // Leather belt & forged buckle
   ctx.fillStyle = '#3a2718';
   ctx.fillRect(-8.8, 3.4, 17.6, 2.7);
@@ -160,8 +168,10 @@ export function drawBattleBrothersFigure(
     ctx.stroke();
   }
 
-  // Hood / kerchief backdrop drawn behind face
-  drawHeadgearBack(ctx, v);
+  // Hood / kerchief backdrop drawn behind face (skipped under iron helmet)
+  if (v.equipment.helmet !== 'helmet') {
+    drawHeadgearBack(ctx, v);
+  }
 
   // Head, hair/braids, expressive eyes & mustache/beard
   if (v.gender === 'female') {
@@ -233,14 +243,25 @@ export function drawBattleBrothersFigure(
     ctx.stroke();
   }
 
-  drawHeadgear(ctx, v);
+  if (v.equipment.helmet === 'helmet') {
+    drawIronHelmet(ctx);
+  } else {
+    drawHeadgear(ctx, v);
+  }
 
   ctx.save();
   if (v.facing < 0) ctx.scale(-1, 1);
   if (carryingLog) {
     drawShoulderLog(ctx, bobOffset);
   } else {
-    drawRoleTool(ctx, tool, toolSwing);
+    if (v.equipment.shield === 'roundShield') {
+      drawOffhandRoundShield(ctx, v.estate);
+    }
+    if (v.equipment.weapon) {
+      drawEquippedWeapon(ctx, v.equipment.weapon, toolSwing);
+    } else {
+      drawRoleTool(ctx, tool, toolSwing);
+    }
   }
   ctx.restore();
 

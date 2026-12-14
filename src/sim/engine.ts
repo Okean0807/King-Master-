@@ -1,17 +1,23 @@
+import type { SquadStanceId } from '../data/armyConfig';
 import type { BuildingTypeId } from '../data/buildingsConfig';
+import type { EquipmentItemId, EquipmentSlot } from '../data/equipmentConfig';
 import type { LivestockSpeciesId } from '../data/livestockConfig';
 import { VILLAGER_NEEDS_RULES, type GlobalPriorityId, type VillagerRoleId } from '../data/villagersConfig';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, DAY_DURATION_SECONDS_1X, FIXED_DT, SEASON_ORDER, type SeasonId, type SimSpeed } from '../data/worldConfig';
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
+import { cancelArmoryOrder, equipVillagerItem, executeEquipmentTradeDeal, queueArmoryOrder, unequipVillagerSlot, type ArmoryActionResult } from './armory';
+import { demoteRetainer, dismissMercenary, hireMercenaryOffer, promoteVillagerToRetainer, stepArmyWagesDaily, toggleMilitiaMuster, type ArmyActionResult } from './army';
 import { cancelBuildingConstruction, placeBuildingConstruction, type PlaceBuildingResult } from './buildingSystem';
 import { finishBuildingByIdState } from './devTools';
-import { holdHearthFeast, processDailyProduction, type FeastResult } from './economy';
+import { holdHearthFeast, holdMeadHallGreatFeast, processDailyProduction, type FeastResult } from './economy';
+import { canAssignVillagerRole, promoteKnechtToMinisterial, stepEstateDailyEffects, type EstateActionResult } from './estates';
 import { syncFieldPlots, toggleFieldFallowMode } from './farming';
 import { executeLivestockTradeDeal, slaughterLivestockAnimal, type LivestockActionResult } from './livestock';
 import { generateWorldMap, type WorldMap } from './mapGen';
 import { SAVE_SCHEMA_VERSION, type SavePayload } from './persistence';
-import { stepSettlerImmigration, upgradeSettlementToTier2, type TierUpgradeResult } from './progression';
+import { stepSettlerImmigration, upgradeSettlementToTier2, upgradeSettlementToTier3, type TierUpgradeResult } from './progression';
 import { calculateDailyDemand, createInitialSettlement, processDailyEconomy, type DailyDemand, type SettlementState } from './settlement';
+import { assignVillagerToSquad, clearSquadRallyPoint, setSquadRallyPoint, setSquadStance, type SquadActionResult } from './squads';
 import { evaluateGameOutcome } from './survival';
 import { executeTradeDeal, syncMerchantsForDay, type TradeDealResult } from './trade';
 import { serveVillagerMeal, stepVillagersAndConstruction } from './villagers';
@@ -41,8 +47,7 @@ const ACCUM_EPSILON = 1e-9;
 
 function seasonForDayIndex(dayIndexZeroBased: number): SeasonId {
   const dayOfYear = dayIndexZeroBased % DAYS_PER_YEAR;
-  const seasonIdx = Math.floor(dayOfYear / DAYS_PER_SEASON);
-  return SEASON_ORDER[seasonIdx] ?? 'spring';
+  return SEASON_ORDER[Math.floor(dayOfYear / DAYS_PER_SEASON)] ?? 'spring';
 }
 
 export class SimulationEngine {
@@ -99,15 +104,24 @@ export class SimulationEngine {
     return this.settlement;
   }
 
+  private applyAction<T extends { readonly ok: boolean; readonly settlement: SettlementState }>(res: T): T {
+    if (res.ok) this.settlement = res.settlement;
+    return res;
+  }
+
   public cancelConstruction(buildingId: string): SettlementState {
     this.settlement = cancelBuildingConstruction(this.settlement, buildingId);
     return this.settlement;
   }
 
   public setVillagerRole(villagerId: string, role: VillagerRoleId): SettlementState {
+    const v = this.settlement.villagers.find((item) => item.id === villagerId);
+    if (!v || v.isMercenary || !canAssignVillagerRole(v.estate, role).ok) return this.settlement;
+    if (role === 'retainer') return this.applyAction(promoteVillagerToRetainer(this.settlement, villagerId, this.dayNum())).settlement;
+    if (v.role === 'retainer') return this.applyAction(demoteRetainer(this.settlement, villagerId, role, this.dayNum())).settlement;
     this.settlement = {
       ...this.settlement,
-      villagers: this.settlement.villagers.map((v) => (v.id === villagerId ? { ...v, role } : v)),
+      villagers: this.settlement.villagers.map((item) => (item.id === villagerId ? { ...item, role } : item)),
     };
     return this.settlement;
   }
@@ -118,53 +132,75 @@ export class SimulationEngine {
     return this.settlement;
   }
 
+  private dayNum(): number { return this.getCalendar().totalDaysElapsed + 1; }
+
   public executeTrade(channel: MerchantChannelId, goodId: TradeGoodId, side: 'sell' | 'buy'): TradeDealResult {
     const cal = this.getCalendar();
-    const res = executeTradeDeal(this.settlement, channel, goodId, side, cal.season, cal.totalDaysElapsed + 1);
-    if (res.ok) this.settlement = res.settlement;
-    return res;
+    return this.applyAction(executeTradeDeal(this.settlement, channel, goodId, side, cal.season, cal.totalDaysElapsed + 1));
   }
-
-  public holdFeast(): FeastResult {
+  public tradeEquipment(channel: MerchantChannelId, itemId: EquipmentItemId, side: 'sell' | 'buy'): ArmoryActionResult {
     const cal = this.getCalendar();
-    const res = holdHearthFeast(this.settlement, cal.totalDaysElapsed + 1);
-    if (res.ok) this.settlement = res.settlement;
-    return res;
+    return this.applyAction(executeEquipmentTradeDeal(this.settlement, channel, itemId, side, cal.season, cal.totalDaysElapsed + 1));
   }
-
-  public upgradeToTier2(): TierUpgradeResult {
-    const cal = this.getCalendar();
-    const res = upgradeSettlementToTier2(this.settlement, cal.totalDaysElapsed + 1);
-    if (res.ok) this.settlement = res.settlement;
-    return res;
+  public holdFeast(): FeastResult { return this.applyAction(holdHearthFeast(this.settlement, this.dayNum())); }
+  public holdGreatFeast(): FeastResult { return this.applyAction(holdMeadHallGreatFeast(this.settlement, this.dayNum())); }
+  public upgradeToTier2(): TierUpgradeResult { return this.applyAction(upgradeSettlementToTier2(this.settlement, this.dayNum())); }
+  public upgradeToTier3(): TierUpgradeResult { return this.applyAction(upgradeSettlementToTier3(this.settlement, this.dayNum())); }
+  public promoteToMinisterial(villagerId: string): EstateActionResult {
+    return this.applyAction(promoteKnechtToMinisterial(this.settlement, villagerId, this.dayNum()));
   }
-
+  public queueArmoryCraft(itemId: EquipmentItemId): ArmoryActionResult {
+    return this.applyAction(queueArmoryOrder(this.settlement, itemId, this.dayNum()));
+  }
+  public cancelArmoryCraft(queueIndex: number): ArmoryActionResult {
+    return this.applyAction(cancelArmoryOrder(this.settlement, queueIndex));
+  }
+  public equipVillager(villagerId: string, itemId: EquipmentItemId): ArmoryActionResult {
+    return this.applyAction(equipVillagerItem(this.settlement, villagerId, itemId));
+  }
+  public unequipVillager(villagerId: string, slot: EquipmentSlot): ArmoryActionResult {
+    return this.applyAction(unequipVillagerSlot(this.settlement, villagerId, slot));
+  }
   public toggleFieldFallow(buildingId: string): SettlementState {
-    this.settlement = {
-      ...this.settlement,
-      fieldPlots: toggleFieldFallowMode(this.settlement.buildings, this.settlement.fieldPlots, buildingId),
-    };
+    this.settlement = { ...this.settlement, fieldPlots: toggleFieldFallowMode(this.settlement.buildings, this.settlement.fieldPlots, buildingId) };
     return this.settlement;
   }
-
   public slaughterLivestock(species: LivestockSpeciesId): LivestockActionResult {
-    const res = slaughterLivestockAnimal(this.settlement, species, this.getCalendar().totalDaysElapsed + 1);
-    if (res.ok) this.settlement = res.settlement;
-    return res;
+    return this.applyAction(slaughterLivestockAnimal(this.settlement, species, this.dayNum()));
+  }
+  public tradeLivestock(channel: MerchantChannelId, species: LivestockSpeciesId, side: 'buy' | 'sell'): LivestockActionResult {
+    return this.applyAction(executeLivestockTradeDeal(this.settlement, channel, species, side, this.dayNum()));
   }
 
-  public tradeLivestock(channel: MerchantChannelId, species: LivestockSpeciesId, side: 'buy' | 'sell'): LivestockActionResult {
-    const res = executeLivestockTradeDeal(this.settlement, channel, species, side, this.getCalendar().totalDaysElapsed + 1);
-    if (res.ok) this.settlement = res.settlement;
-    return res;
+  public toggleMilitia(): ArmyActionResult { return this.applyAction(toggleMilitiaMuster(this.settlement, this.dayNum(), this.map)); }
+  public promoteToRetainer(villagerId: string, squadId = 'squad-1'): ArmyActionResult {
+    return this.applyAction(promoteVillagerToRetainer(this.settlement, villagerId, this.dayNum(), squadId));
+  }
+  public demoteFromRetainer(villagerId: string, nextRole: VillagerRoleId = 'laborer'): ArmyActionResult {
+    return this.applyAction(demoteRetainer(this.settlement, villagerId, nextRole, this.dayNum()));
+  }
+  public hireMercenary(offerId: string, squadId = 'squad-2'): ArmyActionResult {
+    return this.applyAction(hireMercenaryOffer(this.map, this.settlement, offerId, this.dayNum(), squadId));
+  }
+  public dismissMercenary(villagerId: string): ArmyActionResult {
+    return this.applyAction(dismissMercenary(this.settlement, villagerId, this.dayNum()));
+  }
+  public assignSquad(villagerId: string, squadId: string | null): SquadActionResult {
+    return this.applyAction(assignVillagerToSquad(this.settlement, villagerId, squadId));
+  }
+  public setSquadStance(squadId: string, stance: SquadStanceId): SquadActionResult {
+    return this.applyAction(setSquadStance(this.settlement, squadId, stance));
+  }
+  public placeSquadBanner(squadId: string, wx: number, wy: number): SquadActionResult {
+    return this.applyAction(setSquadRallyPoint(this.map, this.settlement, squadId, wx, wy));
+  }
+  public clearSquadBanner(squadId: string): SquadActionResult {
+    return this.applyAction(clearSquadRallyPoint(this.settlement, squadId));
   }
 
   public continueAfterVictory(): SettlementState {
     if (this.settlement.outcome.status === 'victory') {
-      this.settlement = {
-        ...this.settlement,
-        outcome: { status: 'playing', victoryAcknowledged: true },
-      };
+      this.settlement = { ...this.settlement, outcome: { status: 'playing', victoryAcknowledged: true } };
       if (this.speed === 0) this.setSpeed(1);
     }
     return this.settlement;
@@ -172,14 +208,8 @@ export class SimulationEngine {
 
   public exportSaveState(savedAtIso = new Date().toISOString()): SavePayload {
     return {
-      version: SAVE_SCHEMA_VERSION,
-      savedAtIso,
-      mapSeed: this.map.seed,
-      totalTicks: this.totalTicks,
-      lastProcessedDay: this.lastProcessedDay,
-      lastMealSlot: this.lastMealSlot,
-      speed: this.speed,
-      settlement: this.settlement,
+      version: SAVE_SCHEMA_VERSION, savedAtIso, mapSeed: this.map.seed, totalTicks: this.totalTicks,
+      lastProcessedDay: this.lastProcessedDay, lastMealSlot: this.lastMealSlot, speed: this.speed, settlement: this.settlement,
     };
   }
 
@@ -193,13 +223,8 @@ export class SimulationEngine {
   }
 
   public reset(): void {
-    this.accumulator = 0;
-    this.totalTicks = 0;
-    this.lastProcessedDay = 0;
-    this.lastMealSlot = -1;
-    this.speed = 1;
-    this.lastNonZeroSpeed = 1;
-    this.settlement = createInitialSettlement(this.map);
+    this.accumulator = 0; this.totalTicks = 0; this.lastProcessedDay = 0; this.lastMealSlot = -1;
+    this.speed = 1; this.lastNonZeroSpeed = 1; this.settlement = createInitialSettlement(this.map);
   }
 
   public advanceDays(days: number): EngineSnapshot {
@@ -232,38 +257,23 @@ export class SimulationEngine {
   }
 
   public step(rawDtSeconds: number): boolean {
-    if (this.speed === 0 || !Number.isFinite(rawDtSeconds) || rawDtSeconds <= 0) {
-      return false;
-    }
-
+    if (this.speed === 0 || !Number.isFinite(rawDtSeconds) || rawDtSeconds <= 0) return false;
     const clampedDt = Math.min(rawDtSeconds, MAX_FRAME_DT);
     this.accumulator += clampedDt * this.speed;
-
     let ticksRan = 0;
     while (this.accumulator + ACCUM_EPSILON >= FIXED_DT) {
-      this.fixedTick();
+      this.totalTicks += 1;
       this.accumulator = Math.max(0, this.accumulator - FIXED_DT);
       ticksRan += 1;
     }
-    if (ticksRan > 0) {
-      this.advanceSimulationByTicks(ticksRan);
-    }
+    if (ticksRan > 0) this.advanceSimulationByTicks(ticksRan);
     return ticksRan > 0;
-  }
-
-  private fixedTick(): void {
-    this.totalTicks += 1;
   }
 
   private advanceSimulationByTicks(ticksRan: number): void {
     const cal = this.getCalendar();
     this.settlement = stepVillagersAndConstruction(
-      this.map,
-      this.settlement,
-      cal.season,
-      cal.dayProgress,
-      ticksRan * FIXED_DT,
-      cal.totalDaysElapsed + 1,
+      this.map, this.settlement, cal.season, cal.dayProgress, ticksRan * FIXED_DT, cal.totalDaysElapsed + 1,
     );
     this.processPendingMeals();
     this.processCompletedDays();
@@ -273,11 +283,8 @@ export class SimulationEngine {
     const dayIndex = Math.floor(this.totalTicks / TICKS_PER_DAY);
     const dayProgress = (this.totalTicks % TICKS_PER_DAY) / TICKS_PER_DAY;
     let currentSlot = dayIndex * 2 - 1;
-    if (dayProgress >= VILLAGER_NEEDS_RULES.eveningMealProgress) {
-      currentSlot = dayIndex * 2 + 1;
-    } else if (dayProgress >= VILLAGER_NEEDS_RULES.morningMealProgress) {
-      currentSlot = dayIndex * 2;
-    }
+    if (dayProgress >= VILLAGER_NEEDS_RULES.eveningMealProgress) currentSlot = dayIndex * 2 + 1;
+    else if (dayProgress >= VILLAGER_NEEDS_RULES.morningMealProgress) currentSlot = dayIndex * 2;
     while (this.lastMealSlot < currentSlot) {
       this.lastMealSlot += 1;
       this.settlement = serveVillagerMeal(this.settlement);
@@ -291,9 +298,13 @@ export class SimulationEngine {
       const seasonOfDay = seasonForDayIndex(dayZero);
       const dayOfYear = (dayZero % DAYS_PER_YEAR) + 1;
       const yearOfDay = Math.floor(dayZero / DAYS_PER_YEAR) + 1;
+      const isSeasonRollover = dayZero > 0 && dayZero % DAYS_PER_SEASON === 0;
+      const seasonSeed = yearOfDay * 10 + Math.floor((dayOfYear - 1) / DAYS_PER_SEASON) + 1;
       this.lastProcessedDay += 1;
       this.settlement = processDailyProduction(this.settlement, seasonOfDay, dayOfYear, this.lastProcessedDay);
       this.settlement = processDailyEconomy(this.settlement, seasonOfDay, this.lastProcessedDay, true);
+      this.settlement = stepEstateDailyEffects(this.settlement, this.lastProcessedDay);
+      this.settlement = stepArmyWagesDaily(this.settlement, this.lastProcessedDay, isSeasonRollover, seasonSeed);
       this.settlement = syncMerchantsForDay(this.settlement, yearOfDay, seasonOfDay, dayOfYear, this.lastProcessedDay);
       this.settlement = stepSettlerImmigration(this.map, this.settlement, this.lastProcessedDay);
     }
@@ -304,41 +315,25 @@ export class SimulationEngine {
       this.settlement = { ...this.settlement, fieldPlots: syncedPlots };
     }
     const evaluated = evaluateGameOutcome(this.settlement, cal.year, cal.season, cal.totalDaysElapsed);
-    if (evaluated.outcome !== this.settlement.outcome) {
-      this.settlement = { ...this.settlement, outcome: evaluated.outcome };
-    }
+    if (evaluated.outcome !== this.settlement.outcome) this.settlement = { ...this.settlement, outcome: evaluated.outcome };
     if (evaluated.justEnded) this.setSpeed(0);
   }
 
   public getCalendar(): CalendarState {
     const totalDaysElapsed = Math.floor(this.totalTicks / TICKS_PER_DAY);
-    const ticksIntoDay = this.totalTicks % TICKS_PER_DAY;
-    const dayProgress = ticksIntoDay / TICKS_PER_DAY;
-
+    const dayProgress = (this.totalTicks % TICKS_PER_DAY) / TICKS_PER_DAY;
     const year = Math.floor(totalDaysElapsed / DAYS_PER_YEAR) + 1;
     const dayOfYearZeroBased = totalDaysElapsed % DAYS_PER_YEAR;
     const seasonIndex = Math.floor(dayOfYearZeroBased / DAYS_PER_SEASON);
     const season = SEASON_ORDER[seasonIndex] ?? 'spring';
     const dayInSeason = (dayOfYearZeroBased % DAYS_PER_SEASON) + 1;
-
-    return {
-      year,
-      season,
-      seasonIndex,
-      dayInSeason,
-      dayOfYear: dayOfYearZeroBased + 1,
-      dayProgress,
-      totalDaysElapsed,
-    };
+    return { year, season, seasonIndex, dayInSeason, dayOfYear: dayOfYearZeroBased + 1, dayProgress, totalDaysElapsed };
   }
 
   public getSnapshot(): EngineSnapshot {
     return {
-      calendar: this.getCalendar(),
-      speed: this.speed,
-      isPaused: this.speed === 0,
-      totalSimSeconds: this.totalTicks / TICKS_PER_SECOND,
-      settlement: this.settlement,
+      calendar: this.getCalendar(), speed: this.speed, isPaused: this.speed === 0,
+      totalSimSeconds: this.totalTicks / TICKS_PER_SECOND, settlement: this.settlement,
     };
   }
 }

@@ -1,4 +1,4 @@
-import { CAMERA_CONFIG } from '../data/worldConfig';
+import { CAMERA_CONFIG, TILE_SIZE } from '../data/worldConfig';
 import type { TileCoord } from '../sim/mapGen';
 import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
@@ -112,6 +112,11 @@ export class CameraInputController {
 
   private pickAtScreenPoint(clientX: number, clientY: number): void {
     const state = useGameStore.getState();
+    const worldPt = this.target.screenToWorld(clientX, clientY);
+    if (state.bannerPlacementSquadId) {
+      state.placeSquadBanner(worldPt.x / TILE_SIZE, worldPt.y / TILE_SIZE);
+      return;
+    }
     const tile = this.target.screenToTile(clientX, clientY);
     if (state.buildPlacement.typeId) {
       if (tile) {
@@ -119,7 +124,6 @@ export class CameraInputController {
       }
       return;
     }
-    const worldPt = this.target.screenToWorld(clientX, clientY);
     const liveSettlement = state.engine.getSettlement();
     const villager = pickVillagerAtWorld(
       liveSettlement.villagers,
@@ -252,6 +256,7 @@ export class CameraInputController {
     } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
       state.requestZoomStep('out');
     } else if (e.code === 'Escape') {
+      state.cancelBannerPlacement();
       state.cancelPlacement();
       state.closeMenu();
       state.closeWarehouse();

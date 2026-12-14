@@ -10,6 +10,7 @@ import {
 } from '../data/tradeConfig';
 import { getNextMerchantSchedule } from '../sim/trade';
 import { useGameStore } from '../store/gameStore';
+import { TradeEquipmentList } from './TradeEquipmentList';
 import { TradeLivestockList } from './TradeLivestockList';
 
 function formatNum(v: number): string {
@@ -26,7 +27,7 @@ export function TradePanel() {
   const defaultChannel: MerchantChannelId =
     settlement.merchants.river && !settlement.merchants.overland ? 'river' : 'overland';
   const [selectedChannel, setSelectedChannel] = useState<MerchantChannelId>(defaultChannel);
-  const [subTab, setSubTab] = useState<'goods' | 'livestock'>('goods');
+  const [subTab, setSubTab] = useState<'goods' | 'livestock' | 'equipment'>('goods');
   const [notice, setNotice] = useState<string | null>(null);
 
   const activeVisit = settlement.merchants[selectedChannel];
@@ -171,11 +172,12 @@ export function TradePanel() {
         </button>
       </div>
 
-      {/* Sub-tab toggle: Goods vs Livestock */}
-      <div className="grid grid-cols-2 gap-1.5 px-2.5 py-1.5 bg-[#150f0a] border-b border-[#3d3a37]">
+      {/* Sub-tab toggle: Goods vs Livestock vs Equipment */}
+      <div className="grid grid-cols-3 gap-1 px-2.5 py-1.5 bg-[#150f0a] border-b border-[#3d3a37]">
         {([
-          { id: 'goods', label: 'Товары и сырьё' },
+          { id: 'goods', label: 'Товары' },
           { id: 'livestock', label: 'Скот (Тир 2)' },
+          { id: 'equipment', label: 'Снаряжение' },
         ] as const).map((tab) => (
           <button
             key={tab.id}
@@ -187,7 +189,7 @@ export function TradePanel() {
               setNotice(null);
               e.currentTarget.blur();
             }}
-            className={`btn-iron min-h-[34px] px-2 text-xs font-semibold cursor-pointer ${
+            className={`btn-iron min-h-[34px] px-1.5 text-[11px] font-semibold cursor-pointer truncate ${
               subTab === tab.id ? 'btn-iron-active' : ''
             }`}
           >
@@ -207,6 +209,8 @@ export function TradePanel() {
 
       {subTab === 'livestock' ? (
         <TradeLivestockList channel={selectedChannel} onNotice={setNotice} />
+      ) : subTab === 'equipment' ? (
+        <TradeEquipmentList channel={selectedChannel} onNotice={setNotice} />
       ) : (
       <div className="px-2.5 py-2 space-y-1.5">
         {TRADE_GOOD_ORDER.map((goodId) => {

@@ -7,6 +7,7 @@ import type { TileCoord } from '../sim/mapGen';
 import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
 import { BuildingRenderer } from './BuildingRenderer';
+import { drawSquadBanners } from './bannerPainter';
 import { CameraInputController, type CameraInputTarget } from './cameraInput';
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
@@ -216,36 +217,28 @@ export class CanvasRenderer implements CameraInputTarget {
         this.needsRender = true;
       }
 
-      const selectedKey = store.selectedTile
-        ? `${store.selectedTile.x},${store.selectedTile.y}`
-        : '';
-      const settlementVersion = `${liveSettlement.buildings.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}`;
+      const selectedKey = store.selectedTile ? `${store.selectedTile.x},${store.selectedTile.y}` : '';
+      const squadKey = liveSettlement.squads.map((s) => `${s.stance}:${s.rallyPoint?.x ?? ''},${s.rallyPoint?.y ?? ''}`).join('|');
+      const settlementVersion = `${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${squadKey}`;
       const bp = store.buildPlacement;
-      const placementKey = bp.typeId
-        ? `${bp.typeId}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}`
-        : '';
+      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${store.bannerPlacementSquadId ?? ''}`;
 
       if (
-        store.speed > 0 ||
-        store.calendar.season !== this.lastRenderedSeason ||
-        selectedKey !== this.lastSelectedKey ||
-        store.selectedBuildingId !== this.lastSelectedBuildingId ||
+        store.speed > 0 || store.calendar.season !== this.lastRenderedSeason ||
+        selectedKey !== this.lastSelectedKey || store.selectedBuildingId !== this.lastSelectedBuildingId ||
         store.selectedVillagerId !== this.lastSelectedVillagerId ||
-        settlementVersion !== this.lastSettlementVersion ||
-        placementKey !== this.lastPlacementKey
+        settlementVersion !== this.lastSettlementVersion || placementKey !== this.lastPlacementKey
       ) {
         this.needsRender = true;
       }
 
       const palette = SEASON_PALETTES[store.calendar.season];
+      const hasBanners = liveSettlement.squads.some((s) => s.rallyPoint !== null);
       const needsAmbientTick =
-        !palette.isRiverFrozen ||
-        bp.pinned ||
-        bp.typeId === 'river_pier' ||
+        !palette.isRiverFrozen || bp.pinned || bp.typeId === 'river_pier' ||
+        store.bannerPlacementSquadId !== null || hasBanners ||
         this.buildingRenderer.hasAnimatedBuilding(liveSettlement.buildings);
-      if (needsAmbientTick && this.elapsedSec - this.lastRenderTime >= 0.1) {
-        this.needsRender = true;
-      }
+      if (needsAmbientTick && this.elapsedSec - this.lastRenderTime >= 0.1) this.needsRender = true;
 
       if (this.needsRender) {
         try {
@@ -324,6 +317,9 @@ export class CanvasRenderer implements CameraInputTarget {
     this.villagerRenderer.drawVillagers(
       ctx, settlement.villagers, settlement.buildings, selectedVillagerId,
       this.buildingRenderer.getRoofAlphas(), this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
+    );
+    drawSquadBanners(
+      ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom,
     );
 
     if (buildPlacement.typeId) {

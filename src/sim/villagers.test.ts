@@ -17,7 +17,7 @@ test('Starting village creates 12 Saxon villagers (1 Edeling, 11 Friling/Liti, 6
   assert.equal(s.villagers.length, 12);
   assert.equal(s.villagers.filter((v) => v.estate === 'edeling').length, 1);
   assert.equal(
-    s.villagers.filter((v) => v.estate === 'friling' || v.estate === 'liti').length,
+    s.villagers.filter((v) => v.estate === 'friling' || v.estate === 'lat').length,
     11,
   );
   assert.equal(s.villagers.filter((v) => v.hasWarmClothes).length, 6);
