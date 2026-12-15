@@ -1,33 +1,27 @@
 import type { MercenaryOffer } from '../data/armyConfig';
 import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
-import {
-  ECONOMY_RULES,
-  STARTING_RESOURCES,
-  type ResourceInventory,
-} from '../data/resourcesConfig';
+import type { HistoricalEventId } from '../data/eventsConfig';
+import { ECONOMY_RULES, STARTING_RESOURCES, type ResourceInventory } from '../data/resourcesConfig';
 import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
 import type { SeasonId } from '../data/worldConfig';
-import {
-  createEmptyEquipmentStock,
-  type EquipmentItemId,
-  type EquipmentStock,
-} from '../data/equipmentConfig';
+import { createEmptyEquipmentStock, type EquipmentItemId, type EquipmentStock } from '../data/equipmentConfig';
 import type { ArmoryCraftJob } from './armory';
 import { getTerrainAt, type WorldMap } from './mapGen';
+import type { BuildingOrientation } from './buildingPlacement';
 import { getSettlementStats } from './buildingSystem';
+import type { ActiveHistoricalEvent } from './events';
 import type { FieldPlotState } from './farming';
+import type { DogInstance } from './kennel';
 import { createEmptyHerd, type LivestockHerd } from './livestock';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
+import type { ActiveRaidState, BattleReport, PendingRaidWarning } from './raids';
+import { createInitialDynasty, type DynastyState } from './dynasty';
 import { createInitialSquads, type SquadState } from './squads';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
-import {
-  INITIAL_OUTCOME,
-  INITIAL_YEAR_STATS,
-  type GameOutcomeState,
-  type SettlementYearStats,
-} from './survival';
+import { INITIAL_OUTCOME, INITIAL_YEAR_STATS, type GameOutcomeState, type SettlementYearStats } from './survival';
 import { getMilitaryOrBaseFoodDemandKg } from './villagerNeeds';
 import { createStartingVillagers, type Villager } from './villagers';
+import { createInitialWorldMapState, type WorldMapState } from './worldTick';
 
 export type BuildingStatus = 'completed' | 'under_construction';
 
@@ -38,10 +32,13 @@ export interface BuildingInstance {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly orientation?: BuildingOrientation;
   readonly label: string;
   readonly occupants: number;
   readonly status: BuildingStatus;
   readonly progress: number;
+  readonly hp?: number;
+  readonly maxHp?: number;
 }
 
 export interface DailyEconomySummary {
@@ -77,7 +74,7 @@ export interface SettlementEventLogEntry {
 
 export interface SettlementState {
   readonly population: number;
-  readonly settlementTier: 1 | 2 | 3;
+  readonly settlementTier: 1 | 2 | 3 | 4;
   readonly resources: Readonly<ResourceInventory>;
   readonly equipmentStock: Readonly<EquipmentStock>;
   readonly armoryActiveJob: ArmoryCraftJob | null;
@@ -113,6 +110,20 @@ export interface SettlementState {
   readonly mercenaryOffers: readonly MercenaryOffer[];
   readonly mercenaryUnpaidDays: number;
   readonly mercenaryDebtPfennigs: number;
+  readonly watchtowerGarrisons: Readonly<Record<string, readonly string[]>>;
+  readonly dogs: readonly DogInstance[];
+  readonly activeRaid?: ActiveRaidState | null;
+  readonly pendingRaidWarning?: PendingRaidWarning | null;
+  readonly lastBattleReport?: BattleReport | null;
+  readonly nextRaidDay?: number;
+  readonly dynasty?: DynastyState;
+  readonly activeEvent?: ActiveHistoricalEvent | null;
+  readonly lastHistoricalEventId?: HistoricalEventId | null;
+  readonly nextHistoricalEventDay?: number;
+  readonly eventWorkSpeedMult?: number;
+  readonly eventWorkSpeedUntilDay?: number | null;
+  readonly riverBoatsCount?: number;
+  readonly worldMap?: WorldMapState;
   readonly stats: SettlementYearStats;
   readonly outcome: GameOutcomeState;
 }
@@ -214,20 +225,24 @@ export function createInitialSettlement(map: WorldMap): SettlementState {
     mercenaryOffers: buildSeasonalMercenaryOffers(buildings, 1),
     mercenaryUnpaidDays: 0,
     mercenaryDebtPfennigs: 0,
-    stats: INITIAL_YEAR_STATS,
-    outcome: INITIAL_OUTCOME,
+    watchtowerGarrisons: {},
+    dogs: [],
+    activeRaid: null,
+    pendingRaidWarning: null,
+    lastBattleReport: null,
+    nextRaidDay: 22,
+    dynasty: createInitialDynasty(map.seed),
+    activeEvent: null,
+    lastHistoricalEventId: null,
+    nextHistoricalEventDay: 18,
+    eventWorkSpeedMult: 1, eventWorkSpeedUntilDay: null, riverBoatsCount: 0,
+    worldMap: createInitialWorldMapState(map.seed), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
   };
 }
 
-export function getBuildingAtTile(
-  buildings: readonly BuildingInstance[],
-  tx: number,
-  ty: number,
-): BuildingInstance | null {
+export function getBuildingAtTile(buildings: readonly BuildingInstance[], tx: number, ty: number): BuildingInstance | null {
   for (const b of buildings) {
-    if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) {
-      return b;
-    }
+    if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) return b;
   }
   return null;
 }
@@ -245,18 +260,9 @@ export function calculateDailyDemand(
   const perHouse = ECONOMY_RULES.firewoodPerHouseKgPerDay[season];
   const foodKgPerDay =
     settlement.villagers.length > 0
-      ? round2(
-          settlement.villagers.reduce(
-            (sum, v) => sum + getMilitaryOrBaseFoodDemandKg(v, settlement),
-            0,
-          ),
-        )
+      ? round2(settlement.villagers.reduce((sum, v) => sum + getMilitaryOrBaseFoodDemandKg(v, settlement), 0))
       : settlement.population * ECONOMY_RULES.foodPerVillagerKgPerDay;
-  return {
-    foodKgPerDay,
-    firewoodKgPerDay: heatedHouses * perHouse,
-    heatedHouses,
-  };
+  return { foodKgPerDay, firewoodKgPerDay: heatedHouses * perHouse, heatedHouses };
 }
 
 export function processDailyEconomy(

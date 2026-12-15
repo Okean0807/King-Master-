@@ -15,17 +15,15 @@ import {
   type FeastResult,
 } from './economyHelpers';
 import { stepDailyFarming } from './farming';
+import { getHuntingDogModifiers, stepKennelDaily } from './kennel';
 import { computeDraftBonuses, hasActiveHerder, stepDailyLivestock } from './livestock';
 import { processHaymakingTick, processWinterFeedingTick } from './haymaking';
-import {
-  calculateDailyDemand,
-  type DailyResourceFlows,
-  type SettlementEventLogEntry,
-  type SettlementState,
-} from './settlement';
+import { calculateDailyDemand, type DailyResourceFlows, type SettlementEventLogEntry, type SettlementState } from './settlement';
 import { stepTier2CraftBuildings } from './tier2Economy';
+import { stepTier4DailyBuildings } from './tier4';
 import { isOnMilitaryDuty } from './squads';
 import { computeWorkSpeedMultiplier, type Villager } from './villagers';
+import { isVillagerOnWatchtowerDuty } from './watchtower';
 
 export { appendEventLogs, butcherCarcass, holdHearthFeast, holdMeadHallGreatFeast, selectDeterministicPrey, type FeastResult };
 
@@ -71,7 +69,7 @@ export function processDailyProduction(
   );
 
   for (const v of villagers) {
-    if (isOnMilitaryDuty(state, v)) continue;
+    if (isOnMilitaryDuty(state, v) || isVillagerOnWatchtowerDuty(state, v.id)) continue;
     if (
       hasActiveConstruction &&
       (v.role === 'builder' || v.role === 'laborer' || priority === 'build_and_fields')
@@ -79,7 +77,7 @@ export function processDailyProduction(
       continue;
     }
 
-    const baseMult = computeWorkSpeedMultiplier(v);
+    const baseMult = computeWorkSpeedMultiplier(v) * (state.eventWorkSpeedMult ?? 1);
     const usesTool = hasTools();
     const effMult = baseMult * (usesTool ? rules.toolEfficiencyMultiplier : 1);
     const divertedToFirewood =
@@ -223,7 +221,8 @@ export function processDailyProduction(
   );
   logs.push(...farmRes.logs);
 
-  let nextHuntingProgress = state.huntingProgress + hunterPowerDays;
+  const huntingDogMod = getHuntingDogModifiers(state.dogs);
+  let nextHuntingProgress = state.huntingProgress + hunterPowerDays * huntingDogMod.speedMultiplier;
   let nextCatchCount = state.huntingCatchCount;
   while (hasHunterCamp && nextHuntingProgress >= rules.hunting.baseDaysPerCatch) {
     nextHuntingProgress -= rules.hunting.baseDaysPerCatch;
@@ -239,9 +238,16 @@ export function processDailyProduction(
     });
   }
 
+  const kennelStep = stepKennelDaily(state.dogs, res, dayNumber);
+  logs.push(...kennelStep.logs);
+
   const tier2Step = stepTier2CraftBuildings(state, res, villagers, season, dayNumber, demand.firewoodKgPerDay);
   villagers = tier2Step.villagers;
   logs.push(...tier2Step.logs);
+
+  const tier4Step = stepTier4DailyBuildings(state, res, villagers, dayNumber, Math.floor((dayNumber - 1) / 180) + 1);
+  villagers = tier4Step.villagers;
+  logs.push(...tier4Step.logs);
 
   const armoryStep = stepArmoryProduction(state, villagers, dayNumber);
   logs.push(...armoryStep.logs);
@@ -322,8 +328,10 @@ export function processDailyProduction(
     armoryActiveJob: armoryStep.armoryActiveJob,
     armoryQueue: armoryStep.armoryQueue,
     villagers,
+    dynasty: tier4Step.dynasty,
     fieldPlots: farmRes.fieldPlots,
     livestock: livestockStep.herd,
+    dogs: kennelStep.dogs,
     pigBreedProgress: livestockStep.pigBreedProgress,
     toolWearAccumulator: round2(nextToolWear),
     huntingProgress: round2(nextHuntingProgress),

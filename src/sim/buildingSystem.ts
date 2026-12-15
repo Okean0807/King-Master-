@@ -7,6 +7,7 @@ import {
   ECONOMY_RULES,
   type ResourceInventory,
 } from '../data/resourcesConfig';
+import { getEffectiveFootprint, type BuildingPlacementOptions } from './buildingPlacement';
 import { getTerrainAt, type WorldMap } from './mapGen';
 import type { BuildingInstance, SettlementState } from './settlement';
 
@@ -92,9 +93,10 @@ export function validateBuildingPlacement(
   typeId: BuildingTypeId,
   x: number,
   y: number,
+  options?: BuildingPlacementOptions,
 ): PlacementValidation {
   const cfg = BUILDINGS_CONFIG[typeId];
-  const { width, height } = cfg;
+  const { width, height } = getEffectiveFootprint(typeId, options?.orientation, options?.fieldSize);
 
   if (x < 1 || y < 1 || x + width >= map.width - 1 || y + height >= map.height - 1) {
     return { valid: false, reason: 'Слишком близко к краю карты' };
@@ -121,6 +123,22 @@ export function validateBuildingPlacement(
     return { valid: false, reason: 'Нужно ≥3 тайла берега и ≥3 тайла реки' };
   }
 
+  if (cfg.requiresNearRoadOrRiver) {
+    let nearTradeRoute = false;
+    for (let ty = Math.max(0, y - 3); ty < Math.min(map.height, y + height + 3) && !nearTradeRoute; ty += 1) {
+      for (let tx = Math.max(0, x - 3); tx < Math.min(map.width, x + width + 3); tx += 1) {
+        const t = getTerrainAt(map, tx, ty);
+        if (t === 'road' || t === 'river') {
+          nearTradeRoute = true;
+          break;
+        }
+      }
+    }
+    if (!nearTradeRoute) {
+      return { valid: false, reason: 'Нужно разместить рядом с торговым трактом или рекой' };
+    }
+  }
+
   for (const b of buildings) {
     const separated =
       x + width <= b.x ||
@@ -139,8 +157,9 @@ export function findNearestValidPierPlacement(
   map: WorldMap,
   buildings: readonly BuildingInstance[],
   nearTile: { readonly x: number; readonly y: number },
+  typeId: 'river_pier' | 'river_shipyard' = 'river_pier',
 ): { readonly x: number; readonly y: number } | null {
-  const cfg = BUILDINGS_CONFIG.river_pier;
+  const cfg = BUILDINGS_CONFIG[typeId];
   for (let radius = 0; radius <= 18; radius += 1) {
     let best: { x: number; y: number; distSq: number } | null = null;
     for (let dy = -radius; dy <= radius; dy += 1) {
@@ -148,7 +167,7 @@ export function findNearestValidPierPlacement(
         if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
         const ax = nearTile.x + dx - Math.floor((cfg.width - 1) / 2);
         const ay = nearTile.y + dy - Math.floor((cfg.height - 1) / 2);
-        if (!validateBuildingPlacement(map, buildings, 'river_pier', ax, ay).valid) {
+        if (!validateBuildingPlacement(map, buildings, typeId, ax, ay).valid) {
           continue;
         }
         const cx = ax + cfg.width * 0.5;
@@ -220,42 +239,33 @@ export function placeBuildingConstruction(
   typeId: BuildingTypeId,
   x: number,
   y: number,
+  options?: BuildingPlacementOptions,
 ): PlaceBuildingResult {
   const cfg = BUILDINGS_CONFIG[typeId];
   if (cfg.tier > settlement.settlementTier) {
     return {
       ok: false,
       error:
-        cfg.tier === 3
-          ? 'Требуется статус «Деревянный бург» (Тир 3)'
-          : 'Требуется статус «Укреплённый двор» (Тир 2)',
+        cfg.tier === 4
+          ? 'Требуется статус «Торговый град» (Тир 4)'
+          : cfg.tier === 3
+            ? 'Требуется статус «Деревянный бург» (Тир 3)'
+            : 'Требуется статус «Укреплённый двор» (Тир 2)',
     };
   }
-  const placement = validateBuildingPlacement(map, settlement.buildings, typeId, x, y);
+  const footprint = getEffectiveFootprint(typeId, options?.orientation, options?.fieldSize);
+  const placement = validateBuildingPlacement(map, settlement.buildings, typeId, x, y, options);
   if (!placement.valid) {
     return { ok: false, error: placement.reason ?? 'Недопустимое место для стройки' };
   }
-
-  const resCheck = hasEnoughResources(settlement.resources, cfg.cost);
-  if (!resCheck.ok) {
+  if (!hasEnoughResources(settlement.resources, cfg.cost).ok) {
     return { ok: false, error: 'Недостаточно материалов для строительства' };
   }
-
   const { id, ordinal } = nextBuildingId(settlement.buildings, typeId);
-  const label =
-    typeId === 'palisade' ? cfg.name : ordinal > 1 ? `${cfg.name} #${ordinal}` : cfg.name;
-
+  const label = typeId === 'palisade' ? cfg.name : ordinal > 1 ? `${cfg.name} #${ordinal}` : cfg.name;
   const newBuilding: BuildingInstance = {
-    id,
-    typeId,
-    x,
-    y,
-    width: cfg.width,
-    height: cfg.height,
-    label,
-    occupants: 0,
-    status: 'under_construction',
-    progress: 0,
+    id, typeId, x, y, width: footprint.width, height: footprint.height, orientation: footprint.orientation,
+    label, occupants: 0, status: 'under_construction', progress: 0,
   };
 
   const nextResources: ResourceInventory = {

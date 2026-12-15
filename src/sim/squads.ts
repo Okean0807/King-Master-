@@ -19,6 +19,10 @@ export interface SquadState {
   readonly stance: SquadStanceId;
   readonly rallyPoint: WorldPoint | null;
   readonly rallyIsVillageDefault?: boolean;
+  readonly bannerBearerId?: string | null;
+  readonly droppedBannerPos?: WorldPoint | null;
+  readonly bannerPickupTimer?: number;
+  readonly bannerMoralePenalty?: number;
 }
 
 export interface SquadActionResult {
@@ -35,6 +39,10 @@ export function createInitialSquads(): readonly SquadState[] {
     stance: tpl.defaultStance,
     rallyPoint: null,
     rallyIsVillageDefault: false,
+    bannerBearerId: null,
+    droppedBannerPos: null,
+    bannerPickupTimer: 0,
+    bannerMoralePenalty: 0,
   }));
 }
 
@@ -154,10 +162,55 @@ export function assignVillagerToSquad(
   }
   return {
     ok: true,
-    settlement: {
+    settlement: syncSquadBannerBearers({
       ...settlement,
       villagers: settlement.villagers.map((item) =>
         item.id === villagerId ? { ...item, squadId } : item,
+      ),
+    }),
+  };
+}
+
+export function selectBestBannerBearer(members: readonly Villager[]): Villager | null {
+  if (members.length === 0) return null;
+  return members.reduce((best, cur) => {
+    const scoreCur = cur.skills.combat * 10 + (cur.role === 'retainer' ? 15 : 0) + (cur.equipment.armor ? 5 : 0);
+    const scoreBest = best.skills.combat * 10 + (best.role === 'retainer' ? 15 : 0) + (best.equipment.armor ? 5 : 0);
+    return scoreCur > scoreBest ? cur : best;
+  });
+}
+
+export function syncSquadBannerBearers(settlement: SettlementState): SettlementState {
+  let changed = false;
+  const nextSquads = settlement.squads.map((sq) => {
+    if (sq.droppedBannerPos) return sq;
+    const members = getSquadMembers(settlement, sq.id);
+    if (members.length === 0) {
+      if (sq.bannerBearerId) { changed = true; return { ...sq, bannerBearerId: null }; }
+      return sq;
+    }
+    if (sq.bannerBearerId && members.some((m) => m.id === sq.bannerBearerId)) return sq;
+    changed = true;
+    return { ...sq, bannerBearerId: selectBestBannerBearer(members)?.id ?? null };
+  });
+  return changed ? { ...settlement, squads: nextSquads } : settlement;
+}
+
+export function setSquadBannerBearer(
+  settlement: SettlementState,
+  squadId: string,
+  villagerId: string,
+): SquadActionResult {
+  const members = getSquadMembers(settlement, squadId);
+  if (!members.some((m) => m.id === villagerId)) {
+    return { ok: false, reason: 'Боец не состоит в этом отряде', settlement };
+  }
+  return {
+    ok: true,
+    settlement: {
+      ...settlement,
+      squads: settlement.squads.map((sq) =>
+        sq.id === squadId ? { ...sq, bannerBearerId: villagerId, droppedBannerPos: null, bannerPickupTimer: 0 } : sq,
       ),
     },
   };
@@ -274,4 +327,23 @@ export function getFormationSlotPoint(
   return isPointPassable(map, buildings, candidate.x, candidate.y) && !isInsideBuilding(buildings, candidate.x, candidate.y)
     ? candidate
     : rallyPoint;
+}
+
+export function getBearerRelativeSlotPoint(
+  map: WorldMap,
+  buildings: readonly BuildingInstance[],
+  anchor: WorldPoint,
+  stance: SquadStanceId,
+  member: Villager,
+  slotIndex: number,
+  totalFollowers: number,
+): WorldPoint {
+  if (totalFollowers <= 0) return anchor;
+  const isArcher = member.equipment.weapon === 'bow';
+  const rowBias = isArcher ? 1.55 : member.equipment.shield || member.equipment.weapon === 'spear' ? -0.65 : 0.4;
+  const base = getFormationSlotPoint(map, buildings, anchor, stance, slotIndex, totalFollowers);
+  const candidate = { x: base.x, y: anchor.y + (base.y - anchor.y) * 0.65 + rowBias };
+  return isPointPassable(map, buildings, candidate.x, candidate.y) && !isInsideBuilding(buildings, candidate.x, candidate.y)
+    ? candidate
+    : base;
 }

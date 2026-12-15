@@ -1,4 +1,10 @@
 import {
+  BIOMES_CONFIG,
+  DEFAULT_BIOME_ID,
+  isValidBiomeId,
+  type BiomeId,
+} from '../data/biomesConfig';
+import {
   DEFAULT_MAP_SEED,
   MAP_HEIGHT,
   MAP_WIDTH,
@@ -21,11 +27,27 @@ export interface WorldLandmarks {
 
 export interface WorldMap {
   readonly seed: number;
+  readonly biomeId: BiomeId;
   readonly width: number;
   readonly height: number;
   readonly tiles: Uint8Array;
   readonly variants: Uint8Array;
   readonly landmarks: WorldLandmarks;
+}
+
+const SAFE_CLEARING_CORE_RADIUS = 10.2;
+
+const BIOME_SEED_SALTS: Record<BiomeId, number> = {
+  river_valley: 0x13579bdf,
+  deep_forest: 0x2468ace1,
+  rocky_foothills: 0x369cf258,
+  border_marsh: 0x48be269d,
+};
+
+export function normalizeMapSeed(seed: number): number {
+  if (!Number.isFinite(seed)) return DEFAULT_MAP_SEED;
+  const n = Math.abs(Math.trunc(seed)) % 1_000_000_000;
+  return n === 0 ? DEFAULT_MAP_SEED : n;
 }
 
 function mulberry32(seed: number): () => number {
@@ -54,14 +76,8 @@ function valueNoise2D(x: number, y: number, seed: number): number {
   const y0 = Math.floor(y);
   const fx = smoothstep(x - x0);
   const fy = smoothstep(y - y0);
-
-  const v00 = hash2D(x0, y0, seed);
-  const v10 = hash2D(x0 + 1, y0, seed);
-  const v01 = hash2D(x0, y0 + 1, seed);
-  const v11 = hash2D(x0 + 1, y0 + 1, seed);
-
-  const i1 = v00 + (v10 - v00) * fx;
-  const i2 = v01 + (v11 - v01) * fx;
+  const i1 = hash2D(x0, y0, seed) + (hash2D(x0 + 1, y0, seed) - hash2D(x0, y0, seed)) * fx;
+  const i2 = hash2D(x0, y0 + 1, seed) + (hash2D(x0 + 1, y0 + 1, seed) - hash2D(x0, y0 + 1, seed)) * fx;
   return i1 + (i2 - i1) * fy;
 }
 
@@ -85,106 +101,150 @@ function distSq(ax: number, ay: number, bx: number, by: number): number {
   return dx * dx + dy * dy;
 }
 
-function riverCenterX(y: number, phaseOffset: number): number {
+function riverCenterX(y: number, phaseOffset: number, meander: number): number {
   return (
     81.5 +
-    Math.sin(y * 0.068 + phaseOffset) * 3.8 +
-    Math.cos(y * 0.135 + phaseOffset * 0.6) * 1.9
+    Math.sin(y * 0.068 + phaseOffset) * meander +
+    Math.cos(y * 0.135 + phaseOffset * 0.6) * (meander * 0.45)
   );
+}
+
+function marshChannelX(y: number, phaseOffset: number): number {
+  return 69.5 + Math.sin(y * 0.085 + phaseOffset + 1.4) * 5.2;
 }
 
 function roadCenterX(y: number, phaseOffset: number): number {
   const t = y / (MAP_HEIGHT - 1);
-  const bend = Math.sin(t * Math.PI) * 7.5;
-  const ripple = Math.sin(y * 0.11 + phaseOffset) * 1.4;
-  return 12.5 + bend + ripple;
+  return 12.5 + Math.sin(t * Math.PI) * 7.5 + Math.sin(y * 0.11 + phaseOffset) * 1.4;
+}
+
+function pickClusters(
+  rand: () => number,
+  count: number,
+  xMin: number,
+  xMax: number,
+  yMin: number,
+  yMax: number,
+  clearing: TileCoord,
+  minClearingDist: number,
+): TileCoord[] {
+  const out: TileCoord[] = [];
+  for (let i = 0; i < count; i += 1) {
+    let chosen: TileCoord = { x: Math.round((xMin + xMax) / 2), y: Math.round((yMin + yMax) / 2) };
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const cx = Math.round(xMin + rand() * (xMax - xMin));
+      const cy = Math.round(yMin + rand() * (yMax - yMin));
+      if (Math.sqrt(distSq(cx, cy, clearing.x, clearing.y)) >= minClearingDist) {
+        chosen = { x: cx, y: cy };
+        break;
+      }
+    }
+    out.push(chosen);
+  }
+  return out;
 }
 
 export function getTerrainAt(map: WorldMap, x: number, y: number): TerrainType {
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) {
-    return 'meadow';
-  }
-  const id = map.tiles[y * map.width + x];
-  return TERRAIN_LIST[id] ?? 'meadow';
+  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return 'meadow';
+  return TERRAIN_LIST[map.tiles[y * map.width + x]] ?? 'meadow';
 }
 
-export function generateWorldMap(seed: number = DEFAULT_MAP_SEED): WorldMap {
+export function generateMap(
+  biomeId: BiomeId = DEFAULT_BIOME_ID,
+  rawSeed: number = DEFAULT_MAP_SEED,
+): WorldMap {
+  const safeBiome: BiomeId = isValidBiomeId(biomeId) ? biomeId : DEFAULT_BIOME_ID;
+  const seed = normalizeMapSeed(rawSeed);
+  const cfg = BIOMES_CONFIG[safeBiome];
   const width = MAP_WIDTH;
   const height = MAP_HEIGHT;
   const tiles = new Uint8Array(width * height);
   const variants = new Uint8Array(width * height);
 
-  const rand = mulberry32(seed);
+  const mixedSeed = (seed ^ BIOME_SEED_SALTS[safeBiome]) >>> 0;
+  const rand = mulberry32(mixedSeed);
   const riverPhase = rand() * Math.PI * 2;
   const roadPhase = rand() * Math.PI * 2;
-
   const clearingCenter: TileCoord = { x: 46, y: 47 };
-  const swampCenter: TileCoord = { x: 28, y: 76 };
-  const stoneClusters: readonly TileCoord[] = [
-    { x: 28, y: 19 },
-    { x: 60, y: 17 },
-    { x: 56, y: 78 },
-  ];
-  const clayClusters: readonly TileCoord[] = [
-    { x: 69, y: 31 },
-    { x: 67, y: 63 },
-  ];
+
+  const swampClusters = pickClusters(rand, cfg.swampClusters, 23, 66, 14, 84, clearingCenter, 19);
+  const swampCenter = swampClusters[0] ?? { x: 28, y: 76 };
+  const stoneClusters = pickClusters(rand, cfg.stoneClusters, 22, 68, 12, 84, clearingCenter, 18);
+  const clayClusters = pickClusters(rand, cfg.clayClusters, 58, 72, 18, 78, clearingCenter, 16);
 
   let portSiteX = 74;
   const portSiteY = 48;
+  const hasRiver = cfg.weights.river > 0;
 
   for (let y = 0; y < height; y += 1) {
-    const rCenter = riverCenterX(y, riverPhase);
-    const riverHalfWidth = 3.8 + fbm2D(1.5, y * 0.08, seed + 11, 2) * 1.6;
+    const rCenter = riverCenterX(y, riverPhase, cfg.riverMeander);
+    const riverHalfWidth = hasRiver
+      ? cfg.riverHalfWidthBase + fbm2D(1.5, y * 0.08, mixedSeed + 11, 2) * 1.4
+      : 0;
     const isPortBay = Math.abs(y - portSiteY) <= 7;
-    const westShoreWidth = isPortBay ? 4.4 : 2.5;
-    const eastShoreWidth = 2.1;
+    const westShoreWidth = isPortBay ? 4.4 : 2.4;
+    const eastShoreWidth = 2.0;
+    const mChanX = cfg.hasMarshChannel ? marshChannelX(y, riverPhase) : -999;
 
-    if (y === portSiteY) {
+    if (hasRiver && y === portSiteY) {
       portSiteX = Math.floor(rCenter - riverHalfWidth - 1.5);
     }
 
     for (let x = 0; x < width; x += 1) {
       const idx = y * width + x;
-      const noiseForest = fbm2D(x * 0.085, y * 0.085, seed + 101, 3);
-      const noiseDetail = fbm2D(x * 0.14, y * 0.14, seed + 307, 2);
-      variants[idx] = Math.floor(hash2D(x, y, seed + 777) * 256);
+      const noiseForest = fbm2D(x * 0.085, y * 0.085, mixedSeed + 101, 3);
+      const noiseDetail = fbm2D(x * 0.14, y * 0.14, mixedSeed + 307, 2);
+      variants[idx] = Math.floor(hash2D(x, y, mixedSeed + 777) * 256);
 
-      // 1. Wide navigable river along eastern edge + gentle sloping shore for port
-      const distFromRiver = x - rCenter;
-      if (Math.abs(distFromRiver) <= riverHalfWidth) {
-        tiles[idx] = TERRAIN_TO_ID.river;
-        continue;
-      }
-      if (
-        (distFromRiver < 0 && -distFromRiver <= riverHalfWidth + westShoreWidth) ||
-        (distFromRiver > 0 && distFromRiver <= riverHalfWidth + eastShoreWidth)
-      ) {
-        tiles[idx] = TERRAIN_TO_ID.shore;
-        continue;
+      // 1. River & sloping shore (guarantees port bay when river > 0)
+      if (hasRiver) {
+        const distFromRiver = x - rCenter;
+        if (Math.abs(distFromRiver) <= riverHalfWidth) {
+          tiles[idx] = TERRAIN_TO_ID.river;
+          continue;
+        }
+        if (
+          (distFromRiver < 0 && -distFromRiver <= riverHalfWidth + westShoreWidth) ||
+          (distFromRiver > 0 && distFromRiver <= riverHalfWidth + eastShoreWidth)
+        ) {
+          tiles[idx] = TERRAIN_TO_ID.shore;
+          continue;
+        }
+        // Secondary marsh backwater channel on eastern lowlands (keeps port bay clear)
+        if (cfg.hasMarshChannel && Math.abs(y - portSiteY) > 10 && Math.abs(x - mChanX) <= 1.5) {
+          tiles[idx] = TERRAIN_TO_ID.river;
+          continue;
+        }
       }
 
-      // 2. Large central meadow clearing with room for a future town
+      // 2. Guaranteed passable central starting clearing (2 Langhaus + 1 Speicher + room to grow)
       const clearingDist = Math.sqrt(distSq(x, y, clearingCenter.x, clearingCenter.y));
-      const clearingRadius = 18.5 + (noiseDetail - 0.5) * 7.0;
+      const clearingRadius = Math.max(
+        SAFE_CLEARING_CORE_RADIUS,
+        cfg.clearingBaseRadius + (noiseDetail - 0.5) * 6.0,
+      );
       if (clearingDist <= clearingRadius) {
         tiles[idx] = TERRAIN_TO_ID.meadow;
         continue;
       }
 
-      // 3. Swamp / bog (bog-iron potential) in the southwest lowland
-      const swampDist = Math.sqrt(distSq(x, y, swampCenter.x, swampCenter.y));
-      const swampRadius = 8.5 + (noiseDetail - 0.5) * 4.2;
-      if (swampDist <= swampRadius && x > 18) {
+      // 3. Swamps / bog-iron lowlands
+      let isSwamp = false;
+      for (const sc of swampClusters) {
+        if (Math.sqrt(distSq(x, y, sc.x, sc.y)) <= cfg.swampRadius + (noiseDetail - 0.5) * 3.8 && x > 18) {
+          isSwamp = true;
+          break;
+        }
+      }
+      if (isSwamp) {
         tiles[idx] = TERRAIN_TO_ID.swamp;
         continue;
       }
 
-      // 4. Stone outcrops
+      // 4. Stone & ore outcrops
       let isStone = false;
       for (const outcrop of stoneClusters) {
-        const d = Math.sqrt(distSq(x, y, outcrop.x, outcrop.y));
-        if (d <= 4.3 + (noiseDetail - 0.5) * 2.8) {
+        if (Math.sqrt(distSq(x, y, outcrop.x, outcrop.y)) <= cfg.stoneRadius + (noiseDetail - 0.5) * 2.6) {
           isStone = true;
           break;
         }
@@ -194,11 +254,10 @@ export function generateWorldMap(seed: number = DEFAULT_MAP_SEED): WorldMap {
         continue;
       }
 
-      // 5. Clay deposits near riverbank meadow transition
+      // 5. Clay deposits
       let isClay = false;
       for (const deposit of clayClusters) {
-        const d = Math.sqrt(distSq(x, y, deposit.x, deposit.y));
-        if (d <= 4.2 + (noiseDetail - 0.5) * 2.4) {
+        if (Math.sqrt(distSq(x, y, deposit.x, deposit.y)) <= cfg.clayRadius + (noiseDetail - 0.5) * 2.2) {
           isClay = true;
           break;
         }
@@ -208,22 +267,19 @@ export function generateWorldMap(seed: number = DEFAULT_MAP_SEED): WorldMap {
         continue;
       }
 
-      // 6. Dense Saxon woods around clearing with natural glades
-      const forestThreshold = clearingDist < 24 ? 0.54 : 0.39;
+      // 6. Forest vs. meadow distribution tuned per biome
+      const forestThreshold = clearingDist < cfg.clearingBaseRadius + 6 ? cfg.forestThresholdNear : cfg.forestThresholdOuter;
       tiles[idx] = noiseForest > forestThreshold ? TERRAIN_TO_ID.forest : TERRAIN_TO_ID.meadow;
     }
   }
 
-  // 7. Overland dirt trade road running cleanly across the western side of the map
+  // 7. Guaranteed overland dirt trade road from top edge to bottom edge
   for (let y = 0; y < height; y += 1) {
     const cx = Math.round(roadCenterX(y, roadPhase));
     for (let dx = -1; dx <= 0; dx += 1) {
       const rx = cx + dx;
-      if (rx >= 0 && rx < width) {
-        tiles[y * width + rx] = TERRAIN_TO_ID.road;
-      }
+      if (rx >= 0 && rx < width) tiles[y * width + rx] = TERRAIN_TO_ID.road;
     }
-    // Clear dense trees immediately beside the road shoulder for visibility
     for (const shoulderDx of [-2, 1]) {
       const sx = cx + shoulderDx;
       if (sx >= 0 && sx < width) {
@@ -236,9 +292,9 @@ export function generateWorldMap(seed: number = DEFAULT_MAP_SEED): WorldMap {
   }
 
   const roadMidX = Math.round(roadCenterX(Math.floor(height / 2), roadPhase));
-
   return {
     seed,
+    biomeId: safeBiome,
     width,
     height,
     tiles,
@@ -252,22 +308,20 @@ export function generateWorldMap(seed: number = DEFAULT_MAP_SEED): WorldMap {
   };
 }
 
+export function generateWorldMap(
+  seed: number = DEFAULT_MAP_SEED,
+  biomeId: BiomeId = DEFAULT_BIOME_ID,
+): WorldMap {
+  return generateMap(biomeId, seed);
+}
+
 export function countTerrainTypes(map: WorldMap): Record<TerrainType, number> {
   const counts: Record<TerrainType, number> = {
-    meadow: 0,
-    forest: 0,
-    river: 0,
-    shore: 0,
-    swamp: 0,
-    stone: 0,
-    clay: 0,
-    road: 0,
+    meadow: 0, forest: 0, river: 0, shore: 0, swamp: 0, stone: 0, clay: 0, road: 0,
   };
   for (let i = 0; i < map.tiles.length; i += 1) {
     const terrain = TERRAIN_LIST[map.tiles[i]];
-    if (terrain) {
-      counts[terrain] += 1;
-    }
+    if (terrain) counts[terrain] += 1;
   }
   return counts;
 }

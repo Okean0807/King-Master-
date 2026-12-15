@@ -60,11 +60,15 @@ function createSurface(width: number, height: number): {
   return { surface: fallback, ctx };
 }
 
+export function clearTerrainCache(): void {
+  terrainCache.clear();
+}
+
 export function getOrBakeTerrainCanvas(
   map: WorldMap,
   season: SeasonId,
 ): CachedSurface {
-  const key = `${map.seed}:${season}`;
+  const key = `${map.biomeId}:${map.seed}:${season}`;
   const cached = terrainCache.get(key);
   if (cached) {
     return cached;

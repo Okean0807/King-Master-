@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { APP_VERSION } from '../data/worldConfig';
 import { useGameStore } from '../store/gameStore';
 
@@ -35,6 +36,9 @@ export function SettingsModal() {
   const closeSettings = useGameStore((s) => s.closeSettings);
   const saveNow = useGameStore((s) => s.saveNow);
   const startNewGame = useGameStore((s) => s.startNewGame);
+  const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
+  const biomeId = useGameStore((s) => s.biomeId);
+  const mapSeed = useGameStore((s) => s.mapSeed);
   const calendar = useGameStore((s) => s.calendar);
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
@@ -81,7 +85,7 @@ export function SettingsModal() {
               Меню поселения
             </h2>
             <p className="text-[10px] sm:text-[11px] text-[#baa98a] font-mono-num">
-              King-Master {APP_VERSION} · Год {calendar.year}, День {calendar.dayOfYear}/180
+              {APP_VERSION} · {BIOMES_CONFIG[biomeId].shortName} #{mapSeed} · Год {calendar.year}, Д.{calendar.dayOfYear}/180
             </p>
           </div>
           <button
@@ -118,6 +122,16 @@ export function SettingsModal() {
             <p className="text-[10px] text-[#a59478] text-center">
               Автосохранение срабатывает каждые 3 игровых дня и при смене сезона.
             </p>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="settings-open-mapgen-btn"
+              onClick={openNewSettlementModal}
+              className="btn-iron btn-iron-active w-full min-h-[40px] px-3 text-xs font-semibold cursor-pointer"
+            >
+              Выбрать биом и seed (Новая карта)
+            </button>
 
             {!confirmReset ? (
               <button

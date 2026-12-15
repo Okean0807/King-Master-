@@ -277,24 +277,22 @@ export function drawField(
     rowIdx += 1;
   }
 
-  // Bound golden sheaves on harvested field
+  // Bound golden sheaves on harvested field (scales cleanly to 2x2..6x6)
   if (stage === 'harvested' && season !== 'winter') {
     ctx.fillStyle = '#cfa34a';
     ctx.strokeStyle = '#6c4d21';
     ctx.lineWidth = 1;
     for (const [sx, sy] of [
-      [x + 26, y + 28],
-      [x + w - 28, y + 36],
-      [x + w * 0.5, y + h - 26],
+      [x + w * 0.28, y + h * 0.3],
+      [x + w * 0.72, y + h * 0.42],
+      [x + w * 0.5, y + h * 0.74],
     ]) {
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 8, 5, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, 7, 4.5, 0.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
   }
-
-  // Low wattle fence posts along perimeter
   ctx.strokeStyle = '#6c5134';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(x, y, w, h);

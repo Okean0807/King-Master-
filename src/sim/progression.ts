@@ -18,11 +18,23 @@ import {
   upgradeSettlementToTier3,
   type Tier3UpgradeStatus,
 } from './tier3Progression';
+import {
+  getTier4UpgradeStatus,
+  upgradeSettlementToTier4,
+  type Tier4UpgradeStatus,
+} from './tier4';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
-export { getTier3UpgradeStatus, upgradeSettlementToTier3, type Tier3UpgradeStatus };
+export {
+  getTier3UpgradeStatus,
+  upgradeSettlementToTier3,
+  type Tier3UpgradeStatus,
+  getTier4UpgradeStatus,
+  upgradeSettlementToTier4,
+  type Tier4UpgradeStatus,
+};
 
-export type SettlementTier = 1 | 2 | 3;
+export type SettlementTier = 1 | 2 | 3 | 4;
 
 export const SETTLEMENT_TIER_META: Record<
   SettlementTier,
@@ -31,6 +43,7 @@ export const SETTLEMENT_TIER_META: Record<
   1: { title: 'Выселок', historicalName: 'Dorf', shortLabel: 'Тир 1 · Выселок' },
   2: { title: 'Укреплённый двор', historicalName: 'Herrenhof', shortLabel: 'Тир 2 · Двор' },
   3: { title: 'Деревянный бург', historicalName: 'Wallburg', shortLabel: 'Тир 3 · Бург' },
+  4: { title: 'Торговый град', historicalName: 'Burgstadt / Wik', shortLabel: 'Тир 4 · Град' },
 };
 
 export interface Tier2UpgradeStatus {

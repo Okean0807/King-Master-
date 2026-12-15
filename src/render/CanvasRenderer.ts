@@ -1,5 +1,6 @@
 import {
   CAMERA_CONFIG,
+  DAY_DURATION_SECONDS_1X,
   SEASON_PALETTES,
   TILE_SIZE,
 } from '../data/worldConfig';
@@ -9,6 +10,7 @@ import { useGameStore } from '../store/gameStore';
 import { BuildingRenderer } from './BuildingRenderer';
 import { drawSquadBanners } from './bannerPainter';
 import { CameraInputController, type CameraInputTarget } from './cameraInput';
+import { drawRaidCombat } from './CombatRenderer';
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
 import { getOrBakeTerrainCanvas } from './terrainBaker';
@@ -65,10 +67,7 @@ export class CanvasRenderer implements CameraInputTarget {
   }
 
   public destroy(): void {
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    if (this.rafId !== null) { cancelAnimationFrame(this.rafId); this.rafId = null; }
     this.resizeObserver.disconnect();
     this.input.destroy();
   }
@@ -218,10 +217,13 @@ export class CanvasRenderer implements CameraInputTarget {
       }
 
       const selectedKey = store.selectedTile ? `${store.selectedTile.x},${store.selectedTile.y}` : '';
-      const squadKey = liveSettlement.squads.map((s) => `${s.stance}:${s.rallyPoint?.x ?? ''},${s.rallyPoint?.y ?? ''}`).join('|');
-      const settlementVersion = `${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${squadKey}`;
+      const squadKey = liveSettlement.squads.map((s) => `${s.stance}:${s.rallyPoint?.x ?? ''},${s.rallyPoint?.y ?? ''}:${s.bannerBearerId ?? ''}:${s.droppedBannerPos ? 1 : 0}`).join('|');
+      const garrisonKey = Object.values(liveSettlement.watchtowerGarrisons).reduce((n, ids) => n + ids.length, 0);
+      const livestockKey = Object.values(liveSettlement.livestock).reduce((n, c) => n + c, 0);
+      const raidKey = liveSettlement.activeRaid ? `${liveSettlement.activeRaid.id}:${liveSettlement.activeRaid.phase}:${liveSettlement.activeRaid.enemies.length}:${liveSettlement.activeRaid.projectiles.length}` : '';
+      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}`;
       const bp = store.buildPlacement;
-      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${store.bannerPlacementSquadId ?? ''}`;
+      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}`;
 
       if (
         store.speed > 0 || store.calendar.season !== this.lastRenderedSeason ||
@@ -236,11 +238,11 @@ export class CanvasRenderer implements CameraInputTarget {
       const hasBanners = liveSettlement.squads.some((s) => s.rallyPoint !== null);
       const needsAmbientTick =
         !palette.isRiverFrozen || bp.pinned || bp.typeId === 'river_pier' ||
-        store.bannerPlacementSquadId !== null || hasBanners ||
+        store.bannerPlacementSquadId !== null || hasBanners || Boolean(liveSettlement.activeRaid) ||
         this.buildingRenderer.hasAnimatedBuilding(liveSettlement.buildings);
       if (needsAmbientTick && this.elapsedSec - this.lastRenderTime >= 0.1) this.needsRender = true;
 
-      if (this.needsRender) {
+      if (!store.worldMapOpen && this.needsRender) {
         try {
           this.render();
         } catch (err) {
@@ -309,23 +311,22 @@ export class CanvasRenderer implements CameraInputTarget {
       drawShorelineHighlights(ctx, map, minTx, maxTx, minTy, maxTy, this.elapsedSec);
     }
 
+    const liveCal = engine.getCalendar();
+    const simTimeSec = (liveCal.totalDaysElapsed + liveCal.dayProgress) * DAY_DURATION_SECONDS_1X;
     this.buildingRenderer.drawBuildings(
       ctx, map, settlement, calendar.season, selectedBuildingId,
-      this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
+      this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
     this.villagerRenderer.drawVillagers(
       ctx, settlement.villagers, settlement.buildings, selectedVillagerId,
       this.buildingRenderer.getRoofAlphas(), this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
-    drawSquadBanners(
-      ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom,
-    );
+    drawRaidCombat(ctx, settlement, this.elapsedSec, simTimeSec, minTx, maxTx, minTy, maxTy);
+    drawSquadBanners(ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom);
 
     if (buildPlacement.typeId) {
-      this.buildingRenderer.drawPlacementGhost(
-        ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec,
-      );
+      this.buildingRenderer.drawPlacementGhost(ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec);
     }
 
     const terrainHover =

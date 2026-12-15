@@ -1,15 +1,21 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
 function resolvePort(): number {
-  const portArgIdx = process.argv.indexOf('--port');
-  if (portArgIdx !== -1 && process.argv[portArgIdx + 1]) {
-    const parsed = Number(process.argv[portArgIdx + 1]);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  for (let i = 0; i < process.argv.length; i += 1) {
+    const arg = process.argv[i];
+    if (arg === '--port' && process.argv[i + 1]) {
+      const parsed = Number(process.argv[i + 1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    } else if (arg.startsWith('--port=')) {
+      const parsed = Number(arg.slice('--port='.length));
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
   }
   const envPort = Number(process.env.PORT);
   if (!isProduction) {
@@ -21,10 +27,21 @@ function resolvePort(): number {
   return Number.isFinite(envPort) && envPort > 0 ? envPort : 3000;
 }
 
+function resolveHost(): string {
+  for (let i = 0; i < process.argv.length; i += 1) {
+    const arg = process.argv[i];
+    if (arg === '--host' && process.argv[i + 1]) return process.argv[i + 1];
+    if (arg.startsWith('--host=')) return arg.slice('--host='.length);
+  }
+  return '0.0.0.0';
+}
+
 const PORT = resolvePort();
+const HOST = resolveHost();
 
 async function startServer(): Promise<void> {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
@@ -72,12 +89,21 @@ async function startServer(): Promise<void> {
     }
   });
 
+  let closeVite: (() => Promise<void>) | null = null;
+
   if (isProduction) {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.originalUrl.startsWith('/api/')) {
+      if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
+        req.originalUrl.startsWith('/api/')
+      ) {
         next();
+        return;
+      }
+      if (req.method === 'HEAD') {
+        res.status(200).set({ 'Content-Type': 'text/html' }).end();
         return;
       }
       res.sendFile(path.join(distDir, 'index.html'));
@@ -90,7 +116,7 @@ async function startServer(): Promise<void> {
         server: {
           middlewareMode: true,
           allowedHosts: true,
-          hmr: disableHmr ? false : undefined,
+          hmr: disableHmr ? false : { server: httpServer },
           ws: disableHmr ? false : undefined,
           watch: disableHmr ? null : undefined,
         },
@@ -98,9 +124,27 @@ async function startServer(): Promise<void> {
       }),
     );
 
-    vitePromise.catch((err) => {
-      console.error('Failed to initialize Vite dev server:', err);
-      process.exit(1);
+    vitePromise
+      .then((vite) => {
+        closeVite = () => vite.close();
+      })
+      .catch((err) => {
+        console.error('Failed to initialize Vite dev server:', err);
+        process.exit(1);
+      });
+
+    app.use((req, res, next) => {
+      if (
+        req.method === 'HEAD' &&
+        (req.path === '/' || req.path === '/index.html')
+      ) {
+        res
+          .status(200)
+          .set({ 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+          .end();
+        return;
+      }
+      next();
     });
 
     app.use(async (req, res, next) => {
@@ -133,7 +177,7 @@ async function startServer(): Promise<void> {
     app.use(async (req, res, next) => {
       const hasFileExt = /\.[a-z0-9]+$/i.test(req.path);
       if (
-        req.method !== 'GET' ||
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
         req.originalUrl.startsWith('/api/') ||
         req.originalUrl.startsWith('/src/') ||
         req.originalUrl.startsWith('/node_modules/') ||
@@ -141,6 +185,13 @@ async function startServer(): Promise<void> {
         hasFileExt
       ) {
         next();
+        return;
+      }
+      if (req.method === 'HEAD') {
+        res
+          .status(200)
+          .set({ 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+          .end();
         return;
       }
       try {
@@ -158,14 +209,32 @@ async function startServer(): Promise<void> {
     });
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`King-Master server running on http://0.0.0.0:${PORT}`);
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`King-Master server running on http://${HOST}:${PORT}`);
   });
 
-  server.on('error', (err) => {
-    console.error(`Failed to bind server on port ${PORT}:`, err);
+  httpServer.on('error', (err) => {
+    console.error(`Failed to bind server on ${HOST}:${PORT}:`, err);
     process.exit(1);
   });
+
+  let shuttingDown = false;
+  const shutdown = (): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => process.exit(0), 1500);
+    forceTimer.unref();
+    httpServer.close(() => {
+      if (closeVite) {
+        void closeVite().finally(() => process.exit(0));
+      } else {
+        process.exit(0);
+      }
+    });
+    httpServer.closeAllConnections?.();
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 startServer().catch((err) => {

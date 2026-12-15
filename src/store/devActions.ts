@@ -2,6 +2,7 @@ import { buildAllSettlementAlerts } from '../sim/alerts';
 import {
   addBuildingResourcesState,
   addDevEquipmentKitState,
+  addDevKennelDogsState,
   addHayState,
   addPfennigsState,
   addSurvivalResourcesState,
@@ -9,6 +10,7 @@ import {
   finishAllConstructionsState,
   forceUnlockTier2State,
   forceUnlockTier3State,
+  forceUnlockTier4State,
   jumpToStMartinsSlaughterState,
   populateBarnTestHerdState,
   refillVillagerNeedsState,
@@ -16,6 +18,7 @@ import {
   spawnDevVillagersState,
   type DevMerchantTarget,
 } from '../sim/devTools';
+import { triggerHistoricalEvent } from '../sim/events';
 import type { SettlementState } from '../sim/settlement';
 import type { CalendarState } from '../sim/engine';
 import type { WorldMap } from '../sim/mapGen';
@@ -36,6 +39,8 @@ export type DevStoreActions = Pick<
   | 'toggleInstantBuild'
   | 'forceUnlockTier2'
   | 'forceUnlockTier3'
+  | 'forceUnlockTier4'
+  | 'triggerDevHistoricalEvent'
   | 'addDevEquipmentKit'
   | 'assembleDevTestRetinue'
   | 'finishAllConstructions'
@@ -48,6 +53,7 @@ export type DevStoreActions = Pick<
   | 'spawnVillagers'
   | 'spawnMerchant'
   | 'populateBarnTestHerd'
+  | 'addDevKennelDogs'
   | 'addHay'
   | 'jumpToStMartinsSlaughter'
 >;
@@ -112,6 +118,18 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
     forceUnlockTier3: () =>
       runTransform((s, cal) => forceUnlockTier3State(s, cal.totalDaysElapsed + 1)),
 
+    forceUnlockTier4: () =>
+      runTransform((s, cal) => forceUnlockTier4State(s, cal.totalDaysElapsed + 1)),
+
+    triggerDevHistoricalEvent: (eventId) => {
+      get().engine.applySettlementTransform((s, cal) =>
+        triggerHistoricalEvent(s, cal.season, cal.totalDaysElapsed + 1, eventId),
+      );
+      get().engine.setSpeed(0);
+      set({ devPanelOpen: false });
+      syncFromEngine();
+    },
+
     addDevEquipmentKit: () =>
       runTransform((s, cal) => addDevEquipmentKitState(s, cal.totalDaysElapsed + 1)),
 
@@ -164,6 +182,18 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
       let reason: string | undefined;
       runTransform((s, cal) => {
         const res = populateBarnTestHerdState(s, cal.totalDaysElapsed + 1);
+        added = res.addedCount;
+        reason = res.reason;
+        return res.settlement;
+      });
+      return { ok: added > 0, added, reason };
+    },
+
+    addDevKennelDogs: () => {
+      let added = 0;
+      let reason: string | undefined;
+      runTransform((s, cal) => {
+        const res = addDevKennelDogsState(s, cal.totalDaysElapsed + 1);
         added = res.addedCount;
         reason = res.reason;
         return res.settlement;

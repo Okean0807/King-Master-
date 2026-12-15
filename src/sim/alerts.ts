@@ -14,6 +14,9 @@ export type HudAlertKind =
   | 'firewood_winter'
   | 'frost_harvest'
   | 'mercenary_unpaid'
+  | 'raid_warning'
+  | 'raid_active'
+  | 'dynasty_mentor'
   | 'death';
 
 export interface HudAlertItem {
@@ -31,6 +34,35 @@ export function buildAllSettlementAlerts(
   dayOfYear: number,
 ): readonly HudAlertItem[] {
   const alerts: HudAlertItem[] = [];
+
+  if (settlement.activeRaid) {
+    alerts.push({
+      id: `alert-raid-active-${settlement.activeRaid.id}`,
+      kind: 'raid_active',
+      severity: 'danger',
+      message: `Набег! Врагов: ${settlement.activeRaid.enemies.length} (${settlement.activeRaid.originLabel})`,
+    });
+  } else if (settlement.pendingRaidWarning) {
+    const w = settlement.pendingRaidWarning;
+    alerts.push({
+      id: `alert-raid-warning-${w.arrivalDay}`,
+      kind: 'raid_warning',
+      severity: 'warning',
+      message: `Вышка: враг (~${w.estimatedCount}) через 1 дн. (${w.originLabel})`,
+    });
+  }
+
+  const unmentoredChild = settlement.dynasty?.children.find(
+    (c) => c.alive && !c.inClergy && c.age >= 6 && c.age < 16 && c.mentorPath === null,
+  );
+  if (unmentoredChild) {
+    alerts.push({
+      id: `alert-dynasty-mentor-${unmentoredChild.id}`,
+      kind: 'dynasty_mentor',
+      severity: 'info',
+      message: `Выберите наставника для ребёнка: ${unmentoredChild.name} (${unmentoredChild.age} л.)`,
+    });
+  }
 
   // 0. Recent villager death alert (latest fatal event)
   const latestDeath = settlement.eventLog.find((e) => e.id.startsWith('death-'));

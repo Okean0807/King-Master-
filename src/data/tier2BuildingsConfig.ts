@@ -1,12 +1,20 @@
 import type { BuildingConfig } from './buildingsConfig';
 
-export type Tier2BuildingTypeId = 'mill' | 'charcoal_pit' | 'tannery_weaver' | 'barn';
+export type Tier2BuildingTypeId =
+  | 'mill'
+  | 'charcoal_pit'
+  | 'tannery_weaver'
+  | 'barn'
+  | 'watchtower'
+  | 'kennel';
 
 export const TIER2_BUILDING_ORDER: readonly Tier2BuildingTypeId[] = [
   'mill',
   'charcoal_pit',
   'tannery_weaver',
   'barn',
+  'watchtower',
+  'kennel',
 ];
 
 export const TIER2_BUILDINGS_CONFIG: Record<Tier2BuildingTypeId, BuildingConfig> = {
@@ -89,5 +97,45 @@ export const TIER2_BUILDINGS_CONFIG: Record<Tier2BuildingTypeId, BuildingConfig>
     shortEffect: '12 слотов стада; зимой без дров; навоз, молоко, шерсть и тягло',
     description:
       'Бревенчатый хлев со стойлами и огороженным загоном на 12 слотов скота. Зимой не требует дров — скот согревает постройку сам.',
+  },
+  watchtower: {
+    id: 'watchtower',
+    name: 'Сторожевая вышка',
+    historicalName: 'Wachturm',
+    category: 'defense',
+    tier: 2,
+    width: 2,
+    height: 2,
+    cost: { logs: 16, stone: 200, clay: 0 },
+    laborDays: 5,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 2,
+    hasHearth: false,
+    hasRoof: false,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'Гарнизон до 2 стрелков; +8 настроя, раннее оповещение, +35% дальн., −50% урона',
+    description:
+      'Деревянная дозорная башня на четырёх столбах с бруствером. Гарнизон стрелков замечает врагов заранее и ведёт огонь с высоты.',
+  },
+  kennel: {
+    id: 'kennel',
+    name: 'Псарня',
+    historicalName: 'Hundezwinger',
+    category: 'defense',
+    tier: 2,
+    width: 3,
+    height: 2,
+    cost: { logs: 14, stone: 150, clay: 0 },
+    laborDays: 4,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 0,
+    hasHearth: false,
+    hasRoof: false,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'До 6 псов: охотничьи (+25% охоты) и волкодавы (+6 мощи в отряд)',
+    description:
+      'Огороженный псовый двор с будками. Позволяет содержать охотничьих гончих и боевых волкодавов для отрядов.',
   },
 };

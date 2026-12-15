@@ -39,21 +39,23 @@ export function OutcomeModal() {
   }
 
   if (outcome.status === 'defeat') {
+    const isDynastyEnd = Boolean(outcome.dynastyExtinct);
+    const d = settlement.dynasty;
     return (
       <div
         className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#090504]/86 p-2 sm:p-4"
         role="dialog"
         aria-modal="true"
-        aria-label="Поселение погибло"
-        data-testid="defeat-modal"
+        aria-label={isDynastyEnd ? 'Род пресёкся (Game Over)' : 'Поселение погибло'}
+        data-testid={isDynastyEnd ? 'dynasty-gameover-modal' : 'defeat-modal'}
       >
         <div className="w-full max-w-md max-h-[88vh] flex flex-col panel-wood frame-iron frame-iron-rivets !border-[#853b30] overflow-hidden">
           <div className="panel-wood-header px-4 py-3 !border-b-[#6e3128] shrink-0">
             <p className="text-[11px] uppercase tracking-wider text-[#df6a58] font-semibold">
-              Конец летописи
+              {isDynastyEnd ? 'Конец династии · Game Over' : 'Конец летописи'}
             </p>
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#f7e7e2] mt-0.5">
-              Поселение погибло
+              {isDynastyEnd ? 'Род пресёкся (Game Over)' : 'Поселение погибло'}
             </h2>
           </div>
 
@@ -62,22 +64,25 @@ export function OutcomeModal() {
 
             <div className="divider-iron" />
 
-            <div className="grid grid-cols-2 gap-2">
-              <StatCell label="Продержались" value={`${outcome.dayReached} дн.`} />
-              <StatCell
-                label="Построено зданий"
-                value={`+${settlement.stats.buildingsBuiltCount}`}
-                sub={`Всего: ${settlement.buildings.filter((b) => b.status === 'completed').length}`}
-              />
-              <StatCell
-                label="Добыто туш"
-                value={`${settlement.stats.totalCarcassesHunted}`}
-              />
-              <StatCell
-                label="Собрано урожая"
-                value={`${Math.round(settlement.stats.totalGrainHarvestedKg)} кг`}
-              />
-            </div>
+            {isDynastyEnd && d ? (
+              <div className="grid grid-cols-2 gap-2">
+                <StatCell label="Род и поколения" value={d.houseName} sub={`Поколений: ${d.generation} · Правителей: ${d.rulersCount}`} />
+                <StatCell label="Пик Престижа" value={`${d.peakPrestige}`} sub={`Отношения со знатью: ${d.nobilityRelations}`} />
+                <StatCell label="Лет правления" value={`${d.yearsRuled} л.`} sub={`Дней: ${outcome.dayReached}`} />
+                <StatCell label="Казна поселения" value={`${Math.round(settlement.resources.pfennigs)} пф.`} sub={`Тир ${settlement.settlementTier}`} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <StatCell label="Продержались" value={`${outcome.dayReached} дн.`} />
+                <StatCell
+                  label="Построено зданий"
+                  value={`+${settlement.stats.buildingsBuiltCount}`}
+                  sub={`Всего: ${settlement.buildings.filter((b) => b.status === 'completed').length}`}
+                />
+                <StatCell label="Добыто туш" value={`${settlement.stats.totalCarcassesHunted}`} />
+                <StatCell label="Собрано урожая" value={`${Math.round(settlement.stats.totalGrainHarvestedKg)} кг`} />
+              </div>
+            )}
 
             <button
               type="button"
@@ -86,7 +91,7 @@ export function OutcomeModal() {
               onClick={startNewGame}
               className="btn-iron btn-iron-active w-full min-h-[44px] px-4 text-sm font-bold cursor-pointer"
             >
-              Начать заново
+              {isDynastyEnd ? 'Начать новую игру' : 'Начать заново'}
             </button>
           </div>
         </div>

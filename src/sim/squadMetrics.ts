@@ -1,5 +1,6 @@
 import { SQUAD_STANCES, type SquadStanceId } from '../data/armyConfig';
 import { EQUIPMENT_CONFIG } from '../data/equipmentConfig';
+import { getWarDogSquadBonus } from './kennel';
 import type { SettlementState } from './settlement';
 import { getSquadMembers, type SquadState } from './squads';
 import type { Villager } from './villagers';
@@ -9,6 +10,7 @@ export interface SquadMetrics {
   readonly retainerCount: number;
   readonly mercenaryCount: number;
   readonly militiaCount: number;
+  readonly warDogCount: number;
   readonly combatPower: number;
   readonly moralePct: number;
   readonly shieldRatePct: number;
@@ -51,10 +53,14 @@ export function computeSquadMetrics(
   squad: SquadState,
 ): SquadMetrics {
   const members = getSquadMembers(settlement, squad.id);
+  const dogBonus = getWarDogSquadBonus(settlement, squad.id, squad.stance);
   if (members.length === 0) {
     return {
       memberCount: 0, retainerCount: 0, mercenaryCount: 0, militiaCount: 0,
-      combatPower: 0, moralePct: 0, shieldRatePct: 0, rangedCount: 0,
+      warDogCount: dogBonus.warDogCount,
+      combatPower: Math.round(dogBonus.combatPowerBonus),
+      moralePct: dogBonus.warDogCount > 0 ? 75 : 0,
+      shieldRatePct: 0, rangedCount: 0,
     };
   }
 
@@ -90,13 +96,15 @@ export function computeSquadMetrics(
   let avgMorale = moodSum / members.length;
   if (hasGarrison) avgMorale += 5;
   if (hasMeadHall) avgMorale += 5;
+  if (squad.bannerMoralePenalty) avgMorale -= squad.bannerMoralePenalty;
 
   return {
     memberCount: members.length,
     retainerCount,
     mercenaryCount,
     militiaCount,
-    combatPower: Math.round(powerSum),
+    warDogCount: dogBonus.warDogCount,
+    combatPower: Math.round(powerSum + dogBonus.combatPowerBonus),
     moralePct: Math.max(0, Math.min(100, Math.round(avgMorale))),
     shieldRatePct: Math.round((shieldUsers / members.length) * 100),
     rangedCount,

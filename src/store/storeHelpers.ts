@@ -1,15 +1,27 @@
 import type { SquadStanceId } from '../data/armyConfig';
-import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
+import { DEFAULT_BIOME_ID, type BiomeId } from '../data/biomesConfig';
+import type { BuildingTypeId } from '../data/buildingsConfig';
+import type { DogTypeId } from '../data/dogsConfig';
+import type { MentorPathId } from '../data/dynastyConfig';
 import type { EquipmentItemId, EquipmentSlot } from '../data/equipmentConfig';
+import type { HistoricalEventId } from '../data/eventsConfig';
 import type { LivestockSpeciesId } from '../data/livestockConfig';
+import type { RaidTypeId } from '../data/raidsConfig';
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
 import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
 import { DEFAULT_MAP_SEED, type HudMenuId, type SimSpeed } from '../data/worldConfig';
 import { buildAllSettlementAlerts, type HudAlertItem } from '../sim/alerts';
+import {
+  FIELD_SIZE_BOUNDS,
+  getEffectiveFootprint,
+  type BuildingOrientation,
+  type FieldDimensions,
+} from '../sim/buildingPlacement';
 import type { DevMerchantTarget } from '../sim/devTools';
 import { SimulationEngine, type CalendarState } from '../sim/engine';
-import { generateWorldMap, type TileCoord, type WorldMap } from '../sim/mapGen';
+import { generateMap, type TileCoord, type WorldMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
+import type { EnvoyIntentId, ExpeditionModeId, WorldTradeBuyGood } from '../sim/worldTick';
 import { clearSaveFromStorage, readSaveFromStorage } from './saveStorage';
 
 export type GamePhase = 'title' | 'playing';
@@ -20,11 +32,16 @@ export interface BuildPlacementState {
   readonly typeId: BuildingTypeId | null;
   readonly anchorTile: TileCoord | null;
   readonly pinned: boolean;
+  readonly orientation: BuildingOrientation;
+  readonly fieldWidth: number;
+  readonly fieldHeight: number;
 }
 
 export interface GameStoreState {
   readonly phase: GamePhase;
   readonly map: WorldMap;
+  readonly mapSeed: number;
+  readonly biomeId: BiomeId;
   readonly engine: SimulationEngine;
   readonly calendar: CalendarState;
   readonly settlement: SettlementState;
@@ -33,6 +50,9 @@ export interface GameStoreState {
   readonly activeMenu: HudMenuId | null;
   readonly warehouseOpen: boolean;
   readonly settingsOpen: boolean;
+  readonly newSettlementOpen: boolean;
+  readonly dynastyOpen: boolean;
+  readonly worldMapOpen: boolean;
   readonly genieOpen: boolean;
   readonly devModeEnabled: boolean;
   readonly devPanelOpen: boolean;
@@ -65,9 +85,12 @@ export interface GameStoreState {
   closeWarehouse: () => void;
   toggleSettings: () => void;
   closeSettings: () => void;
+  openNewSettlementModal: () => void;
+  closeNewSettlementModal: () => void;
   setGenieOpen: (open: boolean) => void;
   saveNow: () => boolean;
   startNewGame: () => void;
+  foundNewSettlement: (biomeId: BiomeId, seed: number) => void;
   continueAfterVictory: () => void;
   selectTile: (tile: TileCoord | null) => void;
   selectBuilding: (buildingId: string | null) => void;
@@ -79,16 +102,27 @@ export interface GameStoreState {
   startBuildingPlacement: (typeId: BuildingTypeId) => void;
   setPlacementPreviewTile: (tile: TileCoord | null) => void;
   pinPlacementAtTile: (tile: TileCoord) => void;
+  rotatePlacement: () => void;
+  setPlacementFieldSize: (width: number, height: number) => void;
   jumpToValidPierSpot: () => void;
   confirmPlacement: () => boolean;
   cancelPlacement: () => void;
   cancelConstruction: (buildingId: string) => void;
+  assignWatchtowerArcher: (buildingId: string, villagerId: string) => ActionResult;
+  removeWatchtowerArcher: (buildingId: string, villagerId: string) => ActionResult;
+  buyDog: (type: DogTypeId) => ActionResult;
+  releaseDog: (dogId: string) => ActionResult;
+  assignWarDogToSquad: (dogId: string, squadId: string | null) => ActionResult;
   executeTrade: (channel: MerchantChannelId, goodId: TradeGoodId, side: 'sell' | 'buy') => ActionResult;
   tradeEquipment: (channel: MerchantChannelId, itemId: EquipmentItemId, side: 'sell' | 'buy') => ActionResult;
   holdFeast: () => ActionResult;
   holdGreatFeast: () => ActionResult;
   upgradeToTier2: () => ActionResult;
   upgradeToTier3: () => ActionResult;
+  upgradeToTier4: () => ActionResult;
+  adoptPrimogenitur: () => ActionResult;
+  buildRiverBoat: () => ActionResult;
+  resolveHistoricalEvent: (choiceId: string) => ActionResult & { readonly summary?: string };
   promoteToMinisterial: (villagerId: string) => ActionResult;
   queueArmoryCraft: (itemId: EquipmentItemId) => ActionResult;
   cancelArmoryCraft: (queueIndex: number) => ActionResult;
@@ -108,6 +142,13 @@ export interface GameStoreState {
   cancelBannerPlacement: () => void;
   placeSquadBanner: (wx: number, wy: number) => ActionResult;
   clearSquadBanner: (squadId: string) => ActionResult;
+  setSquadBannerBearer: (squadId: string, villagerId: string) => ActionResult;
+  triggerDevRaid: (type: RaidTypeId) => ActionResult;
+  beginManualRaidBattle: () => ActionResult;
+  resolveRaidAutoBattle: () => ActionResult;
+  resolveRaidPrisoners: (action: 'ransom' | 'knecht') => ActionResult;
+  dismissBattleReport: () => void;
+  focusActiveRaid: () => void;
   openTradePanel: () => void;
   focusBuilding: (buildingId: string) => void;
   focusMerchant: (channel: MerchantChannelId) => void;
@@ -118,6 +159,8 @@ export interface GameStoreState {
   toggleInstantBuild: () => void;
   forceUnlockTier2: () => void;
   forceUnlockTier3: () => void;
+  forceUnlockTier4: () => void;
+  triggerDevHistoricalEvent: (eventId?: HistoricalEventId) => void;
   addDevEquipmentKit: () => void;
   assembleDevTestRetinue: () => void;
   finishAllConstructions: () => number;
@@ -130,18 +173,83 @@ export interface GameStoreState {
   spawnVillagers: (count: number) => void;
   spawnMerchant: (channel: DevMerchantTarget) => void;
   populateBarnTestHerd: () => { ok: boolean; added: number; reason?: string };
+  addDevKennelDogs: () => { ok: boolean; added: number; reason?: string };
   stMartinsSlaughterOpen: boolean;
   openStMartinsSlaughter: () => void;
   closeStMartinsSlaughter: () => void;
   addHay: (amount: number) => void;
   jumpToStMartinsSlaughter: () => void;
+  toggleDynastyModal: () => void;
+  closeDynastyModal: () => void;
+  searchMarriageCandidates: () => ActionResult;
+  marryDynastyCandidate: (candidateId: string) => ActionResult;
+  marryVillageCommoner: (villagerId: string) => ActionResult;
+  assignDynastyMentor: (childId: string, path: MentorPathId) => ActionResult;
+  sendDynastySonToClergy: (childId: string) => ActionResult;
+  devAgeDynastyOneYear: () => void;
+  devBirthDynastyHeir: () => void;
+  devSimulateRulerDeath: () => void;
+  toggleWorldMap: () => void;
+  closeWorldMap: () => void;
+  sendWorldTradeAgent: (targetNodeId: string, viaRiver: boolean, buyGood: WorldTradeBuyGood) => ActionResult;
+  sendWorldEnvoy: (targetNodeId: string, intent: EnvoyIntentId) => ActionResult;
+  sendWorldSpy: (targetNodeId: string) => ActionResult;
+  sendWorldExpedition: (targetNodeId: string, squadId: string, mode: ExpeditionModeId) => ActionResult;
+  devFinishWorldAgents: () => void;
+  devRevealWorldIntel: () => void;
 }
 
-export const EMPTY_PLACEMENT: BuildPlacementState = { typeId: null, anchorTile: null, pinned: false };
+export const EMPTY_PLACEMENT: BuildPlacementState = {
+  typeId: null,
+  anchorTile: null,
+  pinned: false,
+  orientation: 'horizontal',
+  fieldWidth: FIELD_SIZE_BOUNDS.defaultWidth,
+  fieldHeight: FIELD_SIZE_BOUNDS.defaultHeight,
+};
 
-export function centerAnchorForTile(typeId: BuildingTypeId, tile: TileCoord): TileCoord {
-  const cfg = BUILDINGS_CONFIG[typeId];
-  return { x: tile.x - Math.floor((cfg.width - 1) / 2), y: tile.y - Math.floor((cfg.height - 1) / 2) };
+export function centerAnchorForTile(
+  typeId: BuildingTypeId,
+  tile: TileCoord,
+  orientation: BuildingOrientation = 'horizontal',
+  fieldSize?: FieldDimensions,
+): TileCoord {
+  const { width, height } = getEffectiveFootprint(typeId, orientation, fieldSize);
+  return { x: tile.x - Math.floor((width - 1) / 2), y: tile.y - Math.floor((height - 1) / 2) };
+}
+
+export function computeRotatedPlacement(bp: BuildPlacementState): BuildPlacementState {
+  if (!bp.typeId) return bp;
+  const oldFp = getEffectiveFootprint(bp.typeId, bp.orientation, { width: bp.fieldWidth, height: bp.fieldHeight });
+  const center = bp.anchorTile
+    ? { x: bp.anchorTile.x + Math.floor((oldFp.width - 1) / 2), y: bp.anchorTile.y + Math.floor((oldFp.height - 1) / 2) }
+    : null;
+  if (bp.typeId === 'field') {
+    const nextW = bp.fieldHeight;
+    const nextH = bp.fieldWidth;
+    const anchor = center ? centerAnchorForTile('field', center, 'horizontal', { width: nextW, height: nextH }) : null;
+    return { ...bp, fieldWidth: nextW, fieldHeight: nextH, anchorTile: anchor };
+  }
+  const nextOrientation = bp.orientation === 'horizontal' ? 'vertical' : 'horizontal';
+  const anchor = center ? centerAnchorForTile(bp.typeId, center, nextOrientation) : null;
+  return { ...bp, orientation: nextOrientation, anchorTile: anchor };
+}
+
+export function computeResizedFieldPlacement(
+  bp: BuildPlacementState,
+  width: number,
+  height: number,
+): BuildPlacementState {
+  const nextW = Math.max(FIELD_SIZE_BOUNDS.min, Math.min(FIELD_SIZE_BOUNDS.max, Math.round(width)));
+  const nextH = Math.max(FIELD_SIZE_BOUNDS.min, Math.min(FIELD_SIZE_BOUNDS.max, Math.round(height)));
+  const center = bp.anchorTile
+    ? { x: bp.anchorTile.x + Math.floor((bp.fieldWidth - 1) / 2), y: bp.anchorTile.y + Math.floor((bp.fieldHeight - 1) / 2) }
+    : null;
+  const anchor =
+    center && bp.typeId === 'field'
+      ? centerAnchorForTile('field', center, 'horizontal', { width: nextW, height: nextH })
+      : bp.anchorTile;
+  return { ...bp, fieldWidth: nextW, fieldHeight: nextH, anchorTile: anchor };
 }
 
 export function countCompletedBuildings(settlement: SettlementState): number {
@@ -159,7 +267,7 @@ export function bootInitialSession() {
   try {
     const saved = readSaveFromStorage();
     if (saved) {
-      const map = generateWorldMap(saved.mapSeed);
+      const map = generateMap(saved.biomeId ?? DEFAULT_BIOME_ID, saved.mapSeed);
       const engine = new SimulationEngine(saved.speed, map);
       engine.loadSaveState(saved);
       const cal = engine.getCalendar();
@@ -169,7 +277,7 @@ export function bootInitialSession() {
   } catch {
     clearSaveFromStorage();
   }
-  const map = generateWorldMap(DEFAULT_MAP_SEED);
+  const map = generateMap(DEFAULT_BIOME_ID, DEFAULT_MAP_SEED);
   const engine = new SimulationEngine(1, map);
   const cal = engine.getCalendar();
   const alerts = buildAllSettlementAlerts(engine.getSettlement(), cal.season, cal.dayOfYear);

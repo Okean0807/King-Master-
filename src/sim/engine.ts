@@ -1,5 +1,6 @@
 import type { SquadStanceId } from '../data/armyConfig';
 import type { BuildingTypeId } from '../data/buildingsConfig';
+import type { DogTypeId } from '../data/dogsConfig';
 import type { EquipmentItemId, EquipmentSlot } from '../data/equipmentConfig';
 import type { LivestockSpeciesId } from '../data/livestockConfig';
 import { VILLAGER_NEEDS_RULES, type GlobalPriorityId, type VillagerRoleId } from '../data/villagersConfig';
@@ -7,20 +8,30 @@ import { DAYS_PER_SEASON, DAYS_PER_YEAR, DAY_DURATION_SECONDS_1X, FIXED_DT, SEAS
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
 import { cancelArmoryOrder, equipVillagerItem, executeEquipmentTradeDeal, queueArmoryOrder, unequipVillagerSlot, type ArmoryActionResult } from './armory';
 import { demoteRetainer, dismissMercenary, hireMercenaryOffer, promoteVillagerToRetainer, stepArmyWagesDaily, toggleMilitiaMuster, type ArmyActionResult } from './army';
+import type { BuildingPlacementOptions } from './buildingPlacement';
 import { cancelBuildingConstruction, placeBuildingConstruction, type PlaceBuildingResult } from './buildingSystem';
 import { finishBuildingByIdState } from './devTools';
+import { stepDynastyDaily } from './dynasty';
 import { holdHearthFeast, holdMeadHallGreatFeast, processDailyProduction, type FeastResult } from './economy';
 import { canAssignVillagerRole, promoteKnechtToMinisterial, stepEstateDailyEffects, type EstateActionResult } from './estates';
+import { stepHistoricalEventsDaily } from './events';
 import { syncFieldPlots, toggleFieldFallowMode } from './farming';
+import { assignWarDogToSquad, buyDog, releaseDog, type KennelActionResult } from './kennel';
 import { executeLivestockTradeDeal, slaughterLivestockAnimal, type LivestockActionResult } from './livestock';
 import { generateWorldMap, type WorldMap } from './mapGen';
 import { SAVE_SCHEMA_VERSION, type SavePayload } from './persistence';
 import { stepSettlerImmigration, upgradeSettlementToTier2, upgradeSettlementToTier3, type TierUpgradeResult } from './progression';
 import { calculateDailyDemand, createInitialSettlement, processDailyEconomy, type DailyDemand, type SettlementState } from './settlement';
-import { assignVillagerToSquad, clearSquadRallyPoint, setSquadRallyPoint, setSquadStance, type SquadActionResult } from './squads';
+import type { RaidTypeId } from '../data/raidsConfig';
+import { resolveRaidAutoBattle, stepActiveRaidCombat } from './combat';
+import { beginManualRaidBattle, dismissBattleReport, resolveRaidPrisoners, spawnRaidState, stepDailyRaidScheduler, type RaidActionResult } from './raids';
+import { assignVillagerToSquad, clearSquadRallyPoint, setSquadBannerBearer, setSquadRallyPoint, setSquadStance, type SquadActionResult } from './squads';
 import { evaluateGameOutcome } from './survival';
 import { executeTradeDeal, syncMerchantsForDay, type TradeDealResult } from './trade';
 import { serveVillagerMeal, stepVillagersAndConstruction } from './villagers';
+import { assignWatchtowerArcher, removeWatchtowerArcher, type WatchtowerActionResult } from './watchtower';
+import { stepWorldAgentsDaily } from './worldAgents';
+import { stepWorldMapDaily } from './worldTick';
 
 export interface CalendarState {
   readonly year: number;
@@ -84,8 +95,10 @@ export class SimulationEngine {
   public toggleSeedReserveLocked(): SettlementState { return this.setSeedReserveLocked(!this.settlement.seedReserveLocked); }
   public getDailyDemand(): DailyDemand { return calculateDailyDemand(this.settlement, this.getCalendar().season); }
 
-  public placeConstruction(typeId: BuildingTypeId, x: number, y: number, instant = false): PlaceBuildingResult {
-    const result = placeBuildingConstruction(this.map, this.settlement, typeId, x, y);
+  public placeConstruction(
+    typeId: BuildingTypeId, x: number, y: number, instant = false, options?: BuildingPlacementOptions,
+  ): PlaceBuildingResult {
+    const result = placeBuildingConstruction(this.map, this.settlement, typeId, x, y, options);
     if (!result.ok) return result;
     if (instant) {
       const next = finishBuildingByIdState(result.settlement, result.building.id, this.getCalendar().totalDaysElapsed + 1);
@@ -127,8 +140,7 @@ export class SimulationEngine {
   }
 
   public setGlobalPriority(priority: GlobalPriorityId): SettlementState {
-    if (this.settlement.globalPriority === priority) return this.settlement;
-    this.settlement = { ...this.settlement, globalPriority: priority };
+    if (this.settlement.globalPriority !== priority) this.settlement = { ...this.settlement, globalPriority: priority };
     return this.settlement;
   }
 
@@ -146,57 +158,47 @@ export class SimulationEngine {
   public holdGreatFeast(): FeastResult { return this.applyAction(holdMeadHallGreatFeast(this.settlement, this.dayNum())); }
   public upgradeToTier2(): TierUpgradeResult { return this.applyAction(upgradeSettlementToTier2(this.settlement, this.dayNum())); }
   public upgradeToTier3(): TierUpgradeResult { return this.applyAction(upgradeSettlementToTier3(this.settlement, this.dayNum())); }
-  public promoteToMinisterial(villagerId: string): EstateActionResult {
-    return this.applyAction(promoteKnechtToMinisterial(this.settlement, villagerId, this.dayNum()));
-  }
-  public queueArmoryCraft(itemId: EquipmentItemId): ArmoryActionResult {
-    return this.applyAction(queueArmoryOrder(this.settlement, itemId, this.dayNum()));
-  }
-  public cancelArmoryCraft(queueIndex: number): ArmoryActionResult {
-    return this.applyAction(cancelArmoryOrder(this.settlement, queueIndex));
-  }
-  public equipVillager(villagerId: string, itemId: EquipmentItemId): ArmoryActionResult {
-    return this.applyAction(equipVillagerItem(this.settlement, villagerId, itemId));
-  }
-  public unequipVillager(villagerId: string, slot: EquipmentSlot): ArmoryActionResult {
-    return this.applyAction(unequipVillagerSlot(this.settlement, villagerId, slot));
-  }
-  public toggleFieldFallow(buildingId: string): SettlementState {
-    this.settlement = { ...this.settlement, fieldPlots: toggleFieldFallowMode(this.settlement.buildings, this.settlement.fieldPlots, buildingId) };
-    return this.settlement;
-  }
-  public slaughterLivestock(species: LivestockSpeciesId): LivestockActionResult {
-    return this.applyAction(slaughterLivestockAnimal(this.settlement, species, this.dayNum()));
-  }
-  public tradeLivestock(channel: MerchantChannelId, species: LivestockSpeciesId, side: 'buy' | 'sell'): LivestockActionResult {
-    return this.applyAction(executeLivestockTradeDeal(this.settlement, channel, species, side, this.dayNum()));
-  }
+  public promoteToMinisterial(villagerId: string): EstateActionResult { return this.applyAction(promoteKnechtToMinisterial(this.settlement, villagerId, this.dayNum())); }
+  public queueArmoryCraft(itemId: EquipmentItemId): ArmoryActionResult { return this.applyAction(queueArmoryOrder(this.settlement, itemId, this.dayNum())); }
+  public cancelArmoryCraft(queueIndex: number): ArmoryActionResult { return this.applyAction(cancelArmoryOrder(this.settlement, queueIndex)); }
+  public equipVillager(villagerId: string, itemId: EquipmentItemId): ArmoryActionResult { return this.applyAction(equipVillagerItem(this.settlement, villagerId, itemId)); }
+  public unequipVillager(villagerId: string, slot: EquipmentSlot): ArmoryActionResult { return this.applyAction(unequipVillagerSlot(this.settlement, villagerId, slot)); }
+  public toggleFieldFallow(buildingId: string): SettlementState { this.settlement = { ...this.settlement, fieldPlots: toggleFieldFallowMode(this.settlement.buildings, this.settlement.fieldPlots, buildingId) }; return this.settlement; }
+  public slaughterLivestock(species: LivestockSpeciesId): LivestockActionResult { return this.applyAction(slaughterLivestockAnimal(this.settlement, species, this.dayNum())); }
+  public tradeLivestock(channel: MerchantChannelId, species: LivestockSpeciesId, side: 'buy' | 'sell'): LivestockActionResult { return this.applyAction(executeLivestockTradeDeal(this.settlement, channel, species, side, this.dayNum())); }
 
   public toggleMilitia(): ArmyActionResult { return this.applyAction(toggleMilitiaMuster(this.settlement, this.dayNum(), this.map)); }
-  public promoteToRetainer(villagerId: string, squadId = 'squad-1'): ArmyActionResult {
-    return this.applyAction(promoteVillagerToRetainer(this.settlement, villagerId, this.dayNum(), squadId));
+  public promoteToRetainer(villagerId: string, squadId = 'squad-1'): ArmyActionResult { return this.applyAction(promoteVillagerToRetainer(this.settlement, villagerId, this.dayNum(), squadId)); }
+  public demoteFromRetainer(villagerId: string, nextRole: VillagerRoleId = 'laborer'): ArmyActionResult { return this.applyAction(demoteRetainer(this.settlement, villagerId, nextRole, this.dayNum())); }
+  public hireMercenary(offerId: string, squadId = 'squad-2'): ArmyActionResult { return this.applyAction(hireMercenaryOffer(this.map, this.settlement, offerId, this.dayNum(), squadId)); }
+  public dismissMercenary(villagerId: string): ArmyActionResult { return this.applyAction(dismissMercenary(this.settlement, villagerId, this.dayNum())); }
+  public assignSquad(villagerId: string, squadId: string | null): SquadActionResult { return this.applyAction(assignVillagerToSquad(this.settlement, villagerId, squadId)); }
+  public setSquadStance(squadId: string, stance: SquadStanceId): SquadActionResult { return this.applyAction(setSquadStance(this.settlement, squadId, stance)); }
+  public setSquadBannerBearer(squadId: string, villagerId: string): SquadActionResult { return this.applyAction(setSquadBannerBearer(this.settlement, squadId, villagerId)); }
+  public placeSquadBanner(squadId: string, wx: number, wy: number): SquadActionResult { return this.applyAction(setSquadRallyPoint(this.map, this.settlement, squadId, wx, wy)); }
+  public clearSquadBanner(squadId: string): SquadActionResult { return this.applyAction(clearSquadRallyPoint(this.settlement, squadId)); }
+  public assignWatchtowerArcher(buildingId: string, villagerId: string): WatchtowerActionResult { return this.applyAction(assignWatchtowerArcher(this.settlement, buildingId, villagerId, this.dayNum())); }
+  public removeWatchtowerArcher(buildingId: string, villagerId: string): WatchtowerActionResult { return this.applyAction(removeWatchtowerArcher(this.settlement, buildingId, villagerId)); }
+  public buyDog(type: DogTypeId): KennelActionResult { return this.applyAction(buyDog(this.settlement, type, this.dayNum())); }
+  public releaseDog(dogId: string): KennelActionResult { return this.applyAction(releaseDog(this.settlement, dogId, this.dayNum())); }
+  public assignWarDogToSquad(dogId: string, squadId: string | null): KennelActionResult { return this.applyAction(assignWarDogToSquad(this.settlement, dogId, squadId)); }
+  public spawnRaid(type: RaidTypeId): RaidActionResult {
+    const res = this.applyAction(spawnRaidState(this.map, this.settlement, type, this.dayNum()));
+    if (res.ok) this.setSpeed(0);
+    return res;
   }
-  public demoteFromRetainer(villagerId: string, nextRole: VillagerRoleId = 'laborer'): ArmyActionResult {
-    return this.applyAction(demoteRetainer(this.settlement, villagerId, nextRole, this.dayNum()));
+  public beginManualRaidBattle(): RaidActionResult {
+    const res = this.applyAction(beginManualRaidBattle(this.settlement));
+    if (res.ok && this.speed === 0) this.setSpeed(1);
+    return res;
   }
-  public hireMercenary(offerId: string, squadId = 'squad-2'): ArmyActionResult {
-    return this.applyAction(hireMercenaryOffer(this.map, this.settlement, offerId, this.dayNum(), squadId));
+  public resolveRaidAutoBattle(): RaidActionResult {
+    const res = this.applyAction(resolveRaidAutoBattle(this.settlement, this.dayNum()));
+    if (res.ok) this.setSpeed(0);
+    return res;
   }
-  public dismissMercenary(villagerId: string): ArmyActionResult {
-    return this.applyAction(dismissMercenary(this.settlement, villagerId, this.dayNum()));
-  }
-  public assignSquad(villagerId: string, squadId: string | null): SquadActionResult {
-    return this.applyAction(assignVillagerToSquad(this.settlement, villagerId, squadId));
-  }
-  public setSquadStance(squadId: string, stance: SquadStanceId): SquadActionResult {
-    return this.applyAction(setSquadStance(this.settlement, squadId, stance));
-  }
-  public placeSquadBanner(squadId: string, wx: number, wy: number): SquadActionResult {
-    return this.applyAction(setSquadRallyPoint(this.map, this.settlement, squadId, wx, wy));
-  }
-  public clearSquadBanner(squadId: string): SquadActionResult {
-    return this.applyAction(clearSquadRallyPoint(this.settlement, squadId));
-  }
+  public resolveRaidPrisoners(action: 'ransom' | 'knecht'): RaidActionResult { return this.applyAction(resolveRaidPrisoners(this.map, this.settlement, action, this.dayNum())); }
+  public dismissBattleReport(): SettlementState { this.settlement = dismissBattleReport(this.settlement); return this.settlement; }
 
   public continueAfterVictory(): SettlementState {
     if (this.settlement.outcome.status === 'victory') {
@@ -208,7 +210,7 @@ export class SimulationEngine {
 
   public exportSaveState(savedAtIso = new Date().toISOString()): SavePayload {
     return {
-      version: SAVE_SCHEMA_VERSION, savedAtIso, mapSeed: this.map.seed, totalTicks: this.totalTicks,
+      version: SAVE_SCHEMA_VERSION, savedAtIso, mapSeed: this.map.seed, biomeId: this.map.biomeId, totalTicks: this.totalTicks,
       lastProcessedDay: this.lastProcessedDay, lastMealSlot: this.lastMealSlot, speed: this.speed, settlement: this.settlement,
     };
   }
@@ -272,9 +274,13 @@ export class SimulationEngine {
 
   private advanceSimulationByTicks(ticksRan: number): void {
     const cal = this.getCalendar();
-    this.settlement = stepVillagersAndConstruction(
-      this.map, this.settlement, cal.season, cal.dayProgress, ticksRan * FIXED_DT, cal.totalDaysElapsed + 1,
-    );
+    const dtSim = ticksRan * FIXED_DT;
+    this.settlement = stepVillagersAndConstruction(this.map, this.settlement, cal.season, cal.dayProgress, dtSim, cal.totalDaysElapsed + 1);
+    if (this.settlement.activeRaid?.phase === 'battle') {
+      const combat = stepActiveRaidCombat(this.map, this.settlement, dtSim, cal.totalDaysElapsed + 1);
+      this.settlement = combat.settlement;
+      if (combat.battleEnded) this.setSpeed(0);
+    }
     this.processPendingMeals();
     this.processCompletedDays();
   }
@@ -307,6 +313,12 @@ export class SimulationEngine {
       this.settlement = stepArmyWagesDaily(this.settlement, this.lastProcessedDay, isSeasonRollover, seasonSeed);
       this.settlement = syncMerchantsForDay(this.settlement, yearOfDay, seasonOfDay, dayOfYear, this.lastProcessedDay);
       this.settlement = stepSettlerImmigration(this.map, this.settlement, this.lastProcessedDay);
+      const raidStep = stepDailyRaidScheduler(this.map, this.settlement, seasonOfDay, this.lastProcessedDay);
+      const afterDyn = stepDynastyDaily(raidStep.settlement, this.map.seed, seasonOfDay, this.lastProcessedDay);
+      const evtStep = stepHistoricalEventsDaily(afterDyn, seasonOfDay, this.lastProcessedDay);
+      const afterWorld = stepWorldMapDaily(evtStep.settlement, seasonOfDay, this.lastProcessedDay, this.map.seed);
+      this.settlement = stepWorldAgentsDaily(afterWorld, seasonOfDay, this.lastProcessedDay, yearOfDay);
+      if (raidStep.raidArrived || evtStep.eventTriggered) this.setSpeed(0);
     }
     const cal = this.getCalendar();
     this.settlement = syncMerchantsForDay(this.settlement, cal.year, cal.season, cal.dayOfYear, cal.totalDaysElapsed + 1);
@@ -331,9 +343,6 @@ export class SimulationEngine {
   }
 
   public getSnapshot(): EngineSnapshot {
-    return {
-      calendar: this.getCalendar(), speed: this.speed, isPaused: this.speed === 0,
-      totalSimSeconds: this.totalTicks / TICKS_PER_SECOND, settlement: this.settlement,
-    };
+    return { calendar: this.getCalendar(), speed: this.speed, isPaused: this.speed === 0, totalSimSeconds: this.totalTicks / TICKS_PER_SECOND, settlement: this.settlement };
   }
 }

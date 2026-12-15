@@ -1,6 +1,7 @@
 import { PRODUCTION_RULES } from '../data/recipesConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
 import { DAYS_PER_SEASON, type SeasonId } from '../data/worldConfig';
+import { getFieldScaleMetrics } from './buildingPlacement';
 import type { BuildingInstance, SettlementEventLogEntry } from './settlement';
 
 export type FieldStage = 'fallow' | 'sowing' | 'growing' | 'ready' | 'harvested';
@@ -167,6 +168,7 @@ export function stepDailyFarming(
   manureYieldMultiplier = 1.08,
 ): FarmingStepResult {
   const plots = syncFieldPlots(buildings, existingPlots);
+  const fieldById = new Map(buildings.filter((b) => b.typeId === 'field').map((b) => [b.id, b]));
   const rules = PRODUCTION_RULES.farming;
   let grainDeltaKg = 0;
   let harvestedGrainKg = 0;
@@ -175,6 +177,8 @@ export function stepDailyFarming(
 
   for (const fieldId of Object.keys(plots)) {
     let plot = plots[fieldId];
+    const fb = fieldById.get(fieldId);
+    const scale = getFieldScaleMetrics(fb?.width ?? 4, fb?.height ?? 4);
 
     // Winter resets seasonal crop state & restores rested fallow fields to 95% fertility
     if (season === 'winter') {
@@ -194,42 +198,28 @@ export function stepDailyFarming(
         continue;
       }
       if (plot.stage === 'fallow' && remainingLabor > 0) {
-        if (resources.grain >= rules.seedCostGrainKg) {
-          resources.grain = round2(resources.grain - rules.seedCostGrainKg);
-          grainDeltaKg = round2(grainDeltaKg - rules.seedCostGrainKg);
+        if (resources.grain >= scale.seedCostGrainKg) {
+          resources.grain = round2(resources.grain - scale.seedCostGrainKg);
+          grainDeltaKg = round2(grainDeltaKg - scale.seedCostGrainKg);
           plot = {
-            ...plot,
-            stage: 'sowing',
-            seedSpent: true,
-            wasSownThisYear: true,
-            sowProgress: 0,
-            growthProgress: 0.05,
+            ...plot, stage: 'sowing', seedSpent: true, wasSownThisYear: true, sowProgress: 0, growthProgress: 0.05,
           };
           logs.push({
-            id: `sow-start-${dayNumber}-${fieldId}`,
-            day: dayNumber,
-            kind: 'farm',
-            text: `Сев на поле: высеяно ${rules.seedCostGrainKg} кг зерна`,
+            id: `sow-start-${dayNumber}-${fieldId}`, day: dayNumber, kind: 'farm',
+            text: `Сев на поле ${scale.width}×${scale.height}: высеяно ${scale.seedCostGrainKg} кг зерна`,
           });
         }
       }
       if (plot.stage === 'sowing' && remainingLabor > 0) {
-        const needed = (1 - plot.sowProgress) * rules.sowLaborDays;
+        const needed = (1 - plot.sowProgress) * scale.sowLaborDays;
         const used = Math.min(remainingLabor, needed);
         remainingLabor = Math.max(0, remainingLabor - used);
-        const nextSow = Math.min(1, plot.sowProgress + used / rules.sowLaborDays);
+        const nextSow = Math.min(1, plot.sowProgress + used / scale.sowLaborDays);
         if (nextSow >= 0.999) {
-          plot = {
-            ...plot,
-            stage: 'growing',
-            sowProgress: 1,
-            growthProgress: Math.max(plot.growthProgress, 0.2),
-          };
+          plot = { ...plot, stage: 'growing', sowProgress: 1, growthProgress: Math.max(plot.growthProgress, 0.2) };
           logs.push({
-            id: `sow-done-${dayNumber}-${fieldId}`,
-            day: dayNumber,
-            kind: 'farm',
-            text: 'Поле полностью засеяно — всходы пошли в рост',
+            id: `sow-done-${dayNumber}-${fieldId}`, day: dayNumber, kind: 'farm',
+            text: `Поле ${scale.width}×${scale.height} полностью засеяно — всходы пошли в рост`,
           });
         } else {
           plot = { ...plot, sowProgress: round2(nextSow) };
@@ -280,14 +270,12 @@ export function stepDailyFarming(
           });
         }
         if (remainingLabor > 0) {
-          const needed = (1 - plot.harvestProgress) * rules.harvestLaborDays;
+          const needed = (1 - plot.harvestProgress) * scale.harvestLaborDays;
           const used = Math.min(remainingLabor, needed);
           remainingLabor = Math.max(0, remainingLabor - used);
-          const nextHarv = Math.min(1, plot.harvestProgress + used / rules.harvestLaborDays);
+          const nextHarv = Math.min(1, plot.harvestProgress + used / scale.harvestLaborDays);
           if (nextHarv >= 0.999) {
-            const baseYield = hasToolOrHighSkill
-              ? rules.skilledOrToolHarvestGrainKg
-              : rules.baseHarvestGrainKg;
+            const baseYield = hasToolOrHighSkill ? scale.skilledHarvestGrainKg : scale.baseHarvestGrainKg;
             const fertilityScale = plot.fertilizedByManure
               ? manureYieldMultiplier
               : Math.max(0.25, plot.fertility / 100);

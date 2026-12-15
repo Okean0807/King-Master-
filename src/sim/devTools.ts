@@ -17,7 +17,10 @@ import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from 
 import { createMerchantStock, type MerchantVisitState } from './trade';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
-export { addDevEquipmentKitState, assembleDevTestRetinueState, DEV_EQUIPMENT_KIT, forceUnlockTier3State };
+import { addDevKennelDogsState } from './kennel';
+import { forceUnlockTier4State } from './tier4';
+
+export { addDevEquipmentKitState, addDevKennelDogsState, assembleDevTestRetinueState, DEV_EQUIPMENT_KIT, forceUnlockTier3State, forceUnlockTier4State };
 export type DevMerchantTarget = 'road' | 'river';
 
 export const DEV_TEST_HERD_SPECIES: readonly LivestockSpeciesId[] = ['cow', 'ox', 'sheep', 'pig', 'chickens'];

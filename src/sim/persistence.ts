@@ -1,11 +1,15 @@
+import { DEFAULT_BIOME_ID, isValidBiomeId, type BiomeId } from '../data/biomesConfig';
 import { EQUIPMENT_CONFIG, type EquipmentItemId } from '../data/equipmentConfig';
 import { ECONOMY_RULES } from '../data/resourcesConfig';
 import type { GlobalPriorityId } from '../data/villagersConfig';
-import { SPEED_OPTIONS, type SimSpeed } from '../data/worldConfig';
+import { DEFAULT_MAP_SEED, SPEED_OPTIONS, type SimSpeed } from '../data/worldConfig';
 import type { ArmoryCraftJob } from './armory';
 import { normalizeEquipmentStock } from './armory';
+import { normalizeDynastyState } from './dynasty';
 import { normalizeFieldPlot, type FieldPlotState } from './farming';
+import { normalizeDogs } from './kennel';
 import { normalizeLivestockHerd } from './livestock';
+import { normalizeWatchtowerGarrisons } from './watchtower';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
 import {
   isFiniteNum,
@@ -25,6 +29,7 @@ import {
 import type { BuildingInstance, SettlementState } from './settlement';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS } from './survival';
 import { createInitialTradeChannels } from './trade';
+import { normalizeWorldMapState } from './worldTick';
 
 export const SAVE_STORAGE_KEY = 'king-master-save-v1';
 export const SAVE_SCHEMA_VERSION = 1;
@@ -33,6 +38,7 @@ export interface SavePayload {
   readonly version: number;
   readonly savedAtIso: string;
   readonly mapSeed: number;
+  readonly biomeId?: BiomeId;
   readonly totalTicks: number;
   readonly lastProcessedDay: number;
   readonly lastMealSlot: number;
@@ -58,6 +64,7 @@ function normalizeOutcome(raw: unknown): SettlementState['outcome'] {
       status: 'defeat',
       dayReached: isFiniteNum(raw.dayReached) ? raw.dayReached : 1,
       cause: typeof raw.cause === 'string' && raw.cause ? raw.cause : 'Поселение погибло',
+      ...(raw.dynastyExtinct ? { dynastyExtinct: true } : {}),
     };
   }
   return {
@@ -84,7 +91,6 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
   try {
     if (!isRecord(parsed) || parsed.version !== SAVE_SCHEMA_VERSION) return null;
     if (
-      !isFiniteNum(parsed.mapSeed) ||
       !isFiniteNum(parsed.totalTicks) ||
       parsed.totalTicks < 0 ||
       !isFiniteNum(parsed.lastProcessedDay) ||
@@ -93,6 +99,8 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
     ) {
       return null;
     }
+    const mapSeed = isFiniteNum(parsed.mapSeed) ? Math.floor(parsed.mapSeed) : DEFAULT_MAP_SEED;
+    const biomeId: BiomeId = isValidBiomeId(parsed.biomeId) ? parsed.biomeId : DEFAULT_BIOME_ID;
 
     const speedRaw = parsed.speed;
     const speed: SimSpeed = SPEED_OPTIONS.includes(speedRaw as SimSpeed)
@@ -177,7 +185,7 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
 
     const settlement: SettlementState = {
       population: villagers.length,
-      settlementTier: s.settlementTier === 3 ? 3 : s.settlementTier === 2 ? 2 : 1,
+      settlementTier: s.settlementTier === 4 ? 4 : s.settlementTier === 3 ? 3 : s.settlementTier === 2 ? 2 : 1,
       resources,
       equipmentStock: normalizeEquipmentStock(s.equipmentStock),
       armoryActiveJob,
@@ -220,6 +228,30 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       mercenaryOffers: normalizeMercenaryOffers(s.mercenaryOffers) ?? buildSeasonalMercenaryOffers(buildings, 1),
       mercenaryUnpaidDays: isFiniteNum(s.mercenaryUnpaidDays) ? Math.max(0, Math.floor(s.mercenaryUnpaidDays)) : 0,
       mercenaryDebtPfennigs: isFiniteNum(s.mercenaryDebtPfennigs) ? Math.max(0, s.mercenaryDebtPfennigs) : 0,
+      watchtowerGarrisons: normalizeWatchtowerGarrisons(s.watchtowerGarrisons, buildings, villagers),
+      dogs: normalizeDogs(s.dogs, normalizeSquads(s.squads)),
+      activeRaid: null,
+      pendingRaidWarning:
+        isRecord(s.pendingRaidWarning) &&
+        (s.pendingRaidWarning.type === 'wolves' || s.pendingRaidWarning.type === 'bandits' || s.pendingRaidWarning.type === 'danes') &&
+        isFiniteNum(s.pendingRaidWarning.arrivalDay)
+          ? {
+              type: s.pendingRaidWarning.type,
+              arrivalDay: Math.max(1, Math.floor(s.pendingRaidWarning.arrivalDay)),
+              estimatedCount: isFiniteNum(s.pendingRaidWarning.estimatedCount) ? Math.max(1, Math.floor(s.pendingRaidWarning.estimatedCount)) : 5,
+              originLabel: typeof s.pendingRaidWarning.originLabel === 'string' ? s.pendingRaidWarning.originLabel : 'Окраина',
+            }
+          : null,
+      lastBattleReport: null,
+      nextRaidDay: isFiniteNum(s.nextRaidDay) ? Math.max(1, Math.floor(s.nextRaidDay)) : Math.max(22, Math.floor(parsed.lastProcessedDay) + 18),
+      dynasty: normalizeDynastyState(s.dynasty, mapSeed),
+      activeEvent: null,
+      lastHistoricalEventId: typeof s.lastHistoricalEventId === 'string' ? (s.lastHistoricalEventId as SettlementState['lastHistoricalEventId']) : null,
+      nextHistoricalEventDay: isFiniteNum(s.nextHistoricalEventDay) ? Math.max(1, Math.floor(s.nextHistoricalEventDay)) : Math.max(18, Math.floor(parsed.lastProcessedDay) + 16),
+      eventWorkSpeedMult: isFiniteNum(s.eventWorkSpeedMult) && s.eventWorkSpeedMult > 0 ? Math.min(2, s.eventWorkSpeedMult) : 1,
+      eventWorkSpeedUntilDay: isFiniteNum(s.eventWorkSpeedUntilDay) ? Math.floor(s.eventWorkSpeedUntilDay) : null,
+      riverBoatsCount: isFiniteNum(s.riverBoatsCount) ? Math.max(0, Math.min(6, Math.floor(s.riverBoatsCount))) : 0,
+      worldMap: normalizeWorldMapState(s.worldMap, mapSeed),
       stats,
       outcome: normalizeOutcome(s.outcome),
     };
@@ -227,7 +259,8 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
     return {
       version: SAVE_SCHEMA_VERSION,
       savedAtIso: typeof parsed.savedAtIso === 'string' ? parsed.savedAtIso : new Date(0).toISOString(),
-      mapSeed: Math.floor(parsed.mapSeed),
+      mapSeed,
+      biomeId,
       totalTicks: Math.floor(parsed.totalTicks),
       lastProcessedDay: Math.floor(parsed.lastProcessedDay),
       lastMealSlot: Math.floor(parsed.lastMealSlot),

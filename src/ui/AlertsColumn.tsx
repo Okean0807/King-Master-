@@ -2,10 +2,24 @@ import type { HudAlertKind } from '../sim/alerts';
 import { useGameStore } from '../store/gameStore';
 
 function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
-  if (kind === 'death') {
+  if (kind === 'death' || kind === 'raid_active' || kind === 'raid_warning') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
-        <path d="M8 2.5V13.5M4.5 6H11.5" stroke="#e47262" strokeWidth="1.8" strokeLinecap="round" />
+        <path
+          d={kind === 'death' ? 'M8 2.5V13.5M4.5 6H11.5' : 'M3 13L13 3M9.5 3H13V6.5M3.5 9.5L6.5 12.5'}
+          stroke={kind === 'raid_warning' ? '#f0c44d' : '#e47262'}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'dynasty_mentor') {
+    return (
+      <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
+        <path d="M2.5 11.5L3.8 5.2L6.8 8L8 4L9.2 8L12.2 5.2L13.5 11.5H2.5Z" fill="#d7ad5c" stroke="#24190e" strokeWidth="0.9" />
       </svg>
     );
   }
@@ -86,6 +100,8 @@ export function AlertsColumn() {
   const focusBuilding = useGameStore((s) => s.focusBuilding);
   const openTradePanel = useGameStore((s) => s.openTradePanel);
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
+  const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
+  const focusActiveRaid = useGameStore((s) => s.focusActiveRaid);
 
   return (
     <aside
@@ -108,7 +124,11 @@ export function AlertsColumn() {
             tabIndex={-1}
             data-testid={`alert-btn-${alert.kind}`}
             onClick={(e) => {
-              if (alert.kind === 'merchant') {
+              if (alert.kind === 'raid_active') {
+                focusActiveRaid();
+              } else if (alert.kind === 'dynasty_mentor') {
+                toggleDynastyModal();
+              } else if (alert.kind === 'merchant') {
                 openTradePanel();
               } else if (alert.kind === 'firewood_winter' || alert.kind === 'death') {
                 toggleWarehouse();

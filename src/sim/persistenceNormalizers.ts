@@ -24,23 +24,15 @@ import {
   type VillagerRoleId,
 } from '../data/villagersConfig';
 import { createMerchantEquipmentStock, normalizeEquipmentStock, normalizeVillagerEquipment } from './armory';
+import { clampFieldDimension, type BuildingOrientation } from './buildingPlacement';
 import type { BuildingInstance, DailyEconomySummary, DailyResourceFlows, SettlementEventLogEntry } from './settlement';
 import { createInitialSquads, type SquadState } from './squads';
 import type { MerchantVisitState } from './trade';
 import type { Villager, VillagerActivity, VillagerAppearance, VillagerSkills } from './villagers';
 
-export function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-export function isFiniteNum(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
-}
-
-export function clampNum(v: unknown, min: number, max: number, fallback: number): number {
-  if (!isFiniteNum(v)) return fallback;
-  return Math.max(min, Math.min(max, v));
-}
+export function isRecord(v: unknown): v is Record<string, unknown> { return typeof v === 'object' && v !== null && !Array.isArray(v); }
+export function isFiniteNum(v: unknown): v is number { return typeof v === 'number' && Number.isFinite(v); }
+export function clampNum(v: unknown, min: number, max: number, fallback: number): number { return isFiniteNum(v) ? Math.max(min, Math.min(max, v)) : fallback; }
 
 export function normalizeResources(raw: unknown): ResourceInventory | null {
   if (!isRecord(raw)) return null;
@@ -78,17 +70,23 @@ export function normalizeBuilding(raw: unknown): BuildingInstance | null {
   }
   const typeId = raw.typeId as BuildingTypeId;
   const cfg = BUILDINGS_CONFIG[typeId];
+  const orientation: BuildingOrientation = raw.orientation === 'vertical' ? 'vertical' : 'horizontal';
+  const width = typeId === 'field' ? clampFieldDimension(raw.width) : Math.max(1, Math.floor(raw.width));
+  const height = typeId === 'field' ? clampFieldDimension(raw.height) : Math.max(1, Math.floor(raw.height));
   return {
     id: raw.id,
     typeId,
     x: Math.floor(raw.x),
     y: Math.floor(raw.y),
-    width: Math.max(1, Math.floor(raw.width)),
-    height: Math.max(1, Math.floor(raw.height)),
+    width,
+    height,
+    orientation,
     label: typeof raw.label === 'string' && raw.label ? raw.label : cfg.name,
     occupants: isFiniteNum(raw.occupants) ? Math.max(0, Math.floor(raw.occupants)) : 0,
     status: raw.status,
     progress: Math.max(0, Math.min(1, raw.progress)),
+    ...(isFiniteNum(raw.hp) ? { hp: Math.max(0, raw.hp) } : {}),
+    ...(isFiniteNum(raw.maxHp) ? { maxHp: Math.max(1, raw.maxHp) } : {}),
   };
 }
 
@@ -181,6 +179,7 @@ export function normalizeVillager(raw: unknown): Villager | null {
     targetBuildingId: typeof raw.targetBuildingId === 'string' ? raw.targetBuildingId : null,
     isIndoors: Boolean(raw.isIndoors),
     health: clampNum(raw.health, 0, 100, 100),
+    injuredDays: isFiniteNum(raw.injuredDays) ? Math.max(0, Math.floor(raw.injuredDays)) : 0,
     equipment: normalizeVillagerEquipment(raw.equipment),
     lowMoodDays: isFiniteNum(raw.lowMoodDays) ? Math.max(0, Math.floor(raw.lowMoodDays)) : 0,
     squadId: typeof raw.squadId === 'string' ? raw.squadId : null,
@@ -283,6 +282,13 @@ export function normalizeSquads(raw: unknown): readonly SquadState[] {
       stance,
       rallyPoint,
       rallyIsVillageDefault: rallyPoint !== null && Boolean(r.rallyIsVillageDefault),
+      bannerBearerId: typeof r.bannerBearerId === 'string' ? r.bannerBearerId : null,
+      droppedBannerPos:
+        isRecord(r.droppedBannerPos) && isFiniteNum(r.droppedBannerPos.x) && isFiniteNum(r.droppedBannerPos.y)
+          ? { x: r.droppedBannerPos.x, y: r.droppedBannerPos.y }
+          : null,
+      bannerPickupTimer: isFiniteNum(r.bannerPickupTimer) ? Math.max(0, r.bannerPickupTimer) : 0,
+      bannerMoralePenalty: isFiniteNum(r.bannerMoralePenalty) ? Math.max(0, r.bannerMoralePenalty) : 0,
     };
   });
 }

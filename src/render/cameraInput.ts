@@ -255,6 +255,9 @@ export class CameraInputController {
       state.requestZoomStep('in');
     } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
       state.requestZoomStep('out');
+    } else if (e.code === 'KeyR' && state.buildPlacement.typeId) {
+      e.preventDefault();
+      state.rotatePlacement();
     } else if (e.code === 'Escape') {
       state.cancelBannerPlacement();
       state.cancelPlacement();

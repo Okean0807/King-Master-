@@ -1,6 +1,6 @@
 import type { SeasonId } from './worldConfig';
 
-export type ResourceUnit = 'кг' | 'шт.' | 'м' | 'пф.';
+export type ResourceUnit = 'кг' | 'шт.' | 'м' | 'л' | 'пф.';
 export type ResourceCategory = 'food' | 'materials' | 'goods' | 'currency';
 
 export type ResourceId =
@@ -10,6 +10,7 @@ export type ResourceId =
   | 'meatFresh'
   | 'offal'
   | 'meatSalted'
+  | 'ale'
   | 'salt'
   | 'bones'
   | 'firewood'
@@ -47,6 +48,7 @@ export const RESOURCE_ORDER: readonly ResourceId[] = [
   'meatFresh',
   'offal',
   'meatSalted',
+  'ale',
   'salt',
   'firewood',
   'charcoal',
@@ -115,6 +117,14 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
     category: 'food',
     note: 'Порча 0.3%/день',
     dailySpoilageRate: 0.003,
+  },
+  ale: {
+    id: 'ale',
+    label: 'Эль',
+    unit: 'л',
+    category: 'food',
+    note: 'Варится в Пивоварне (20 кг зерна → 40 л); снижает болезни',
+    dailySpoilageRate: 0,
   },
   salt: {
     id: 'salt',
@@ -240,6 +250,7 @@ export const STARTING_RESOURCES: Readonly<ResourceInventory> = {
   meatFresh: 120,
   offal: 0,
   meatSalted: 0,
+  ale: 0,
   salt: 0,
   bones: 15,
   logs: 30,

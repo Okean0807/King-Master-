@@ -22,7 +22,7 @@ export interface SettlementYearStats {
 export type GameOutcomeState =
   | { readonly status: 'playing'; readonly victoryAcknowledged: boolean }
   | { readonly status: 'victory'; readonly dayReached: number; readonly victoryAcknowledged: boolean }
-  | { readonly status: 'defeat'; readonly dayReached: number; readonly cause: string };
+  | { readonly status: 'defeat'; readonly dayReached: number; readonly cause: string; readonly dynastyExtinct?: boolean };
 
 export interface WinterForecast {
   readonly isWinterNow: boolean;
@@ -134,6 +134,18 @@ export function evaluateGameOutcome(
 ): { readonly outcome: GameOutcomeState; readonly justEnded: boolean } {
   if (settlement.outcome.status === 'defeat') {
     return { outcome: settlement.outcome, justEnded: false };
+  }
+
+  if (settlement.dynasty?.extinct) {
+    return {
+      outcome: {
+        status: 'defeat',
+        dayReached: Math.max(1, totalDaysElapsed + 1),
+        cause: settlement.dynasty.extinctCause ?? 'Род пресёкся: правитель умер без законного наследника.',
+        dynastyExtinct: true,
+      },
+      justEnded: true,
+    };
   }
 
   if (settlement.villagers.length === 0) {

@@ -1,32 +1,20 @@
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
-import {
-  hasEnoughResources,
-  validateBuildingPlacement,
-} from '../sim/buildingSystem';
+import { getEffectiveFootprint } from '../sim/buildingPlacement';
+import { hasEnoughResources, validateBuildingPlacement } from '../sim/buildingSystem';
 import type { WorldMap } from '../sim/mapGen';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import type { BuildPlacementState } from '../store/gameStore';
 import { drawLanghaus, drawSpeicher } from './buildingPainters';
-import {
-  drawGate,
-  drawHearthShrine,
-  drawPalisade,
-  drawSmithy,
-  drawWell,
-  drawWoodchopper,
-} from './civicBuildingPainters';
-import {
-  drawCellarSmokehouse,
-  drawField,
-  drawHunterCamp,
-  drawWoodshed,
-} from './economyBuildingPainters';
+import { drawGate, drawHearthShrine, drawPalisade, drawSmithy, drawWell, drawWoodchopper } from './civicBuildingPainters';
+import { drawCellarSmokehouse, drawField, drawHunterCamp, drawWoodshed } from './economyBuildingPainters';
 import { drawRiverPier, drawRiverPierGhostOverlay } from './pierPainter';
 import { drawBarnBaseAndPaddock, drawBarnShedAndRoof } from './barnPainter';
 import { drawPaddockLivestock } from './LivestockRenderer';
 import { drawCharcoalPit, drawMill, drawTanneryWeaver } from './tier2BuildingPainters';
 import { drawArmory, drawGarrisonHouse, drawMeadHall } from './tier3BuildingPainters';
+import { drawKennel, drawWatchtower } from './defenseBuildingPainters';
+import { drawBergfried, drawBreweryTavern, drawChurch, drawCustomsPost, drawRiverShipyard, drawStoneWall } from './tier4BuildingPainters';
 
 const ROOF_REVEAL_ZOOM = 2.0;
 const ROOF_TRANSLUCENT_ALPHA = 0.16;
@@ -71,7 +59,7 @@ export class BuildingRenderer {
       if (b.status === 'under_construction') return true;
       if (
         b.typeId === 'cellar_smokehouse' || b.typeId === 'hearth_shrine' ||
-        b.typeId === 'mill' || b.typeId === 'charcoal_pit' || b.typeId === 'barn' ||
+        b.typeId === 'mill' || b.typeId === 'charcoal_pit' || b.typeId === 'brewery_tavern' ||
         b.typeId === 'armory' || b.typeId === 'garrison_house' || b.typeId === 'mead_hall'
       ) return true;
       if ((this.roofAlphas.get(b.id) ?? 1) < 0.92) return true;
@@ -86,6 +74,7 @@ export class BuildingRenderer {
     season: SeasonId,
     selectedBuildingId: string | null,
     elapsedSec: number,
+    simTimeSec: number,
     zoom: number,
     minTx: number,
     maxTx: number,
@@ -95,7 +84,7 @@ export class BuildingRenderer {
     const fortTileKeys = new Set<string>();
     for (const b of settlement.buildings) {
       if (b.status !== 'completed') continue;
-      if (b.typeId === 'palisade' || b.typeId === 'gate') {
+      if (b.typeId === 'palisade' || b.typeId === 'gate' || b.typeId === 'stone_wall') {
         for (let dy = 0; dy < b.height; dy += 1) {
           for (let dx = 0; dx < b.width; dx += 1) {
             fortTileKeys.add(`${b.x + dx},${b.y + dy}`);
@@ -118,7 +107,7 @@ export class BuildingRenderer {
         this.drawConstructionSite(ctx, b, zoom);
       } else {
         const roofAlpha = this.roofAlphas.get(b.id) ?? 1;
-        this.drawCompletedBuilding(ctx, b, map, settlement, roofAlpha, season, elapsedSec, fortTileKeys);
+        this.drawCompletedBuilding(ctx, b, map, settlement, roofAlpha, season, elapsedSec, simTimeSec, fortTileKeys);
       }
 
       if (b.id === selectedBuildingId) {
@@ -140,32 +129,37 @@ export class BuildingRenderer {
     }
     const cfg = BUILDINGS_CONFIG[placement.typeId];
     const { x: tx, y: ty } = placement.anchorTile;
-    const check = validateBuildingPlacement(map, settlement.buildings, placement.typeId, tx, ty);
+    const opts = {
+      orientation: placement.orientation,
+      fieldSize: placement.typeId === 'field' ? { width: placement.fieldWidth, height: placement.fieldHeight } : undefined,
+    };
+    const fp = getEffectiveFootprint(placement.typeId, opts.orientation, opts.fieldSize);
+    const check = validateBuildingPlacement(map, settlement.buildings, placement.typeId, tx, ty, opts);
     const affordable = hasEnoughResources(settlement.resources, cfg.cost).ok;
     const tierUnlocked = cfg.tier <= settlement.settlementTier;
     const isOk = check.valid && affordable && tierUnlocked;
 
     const px = tx * TILE_SIZE;
     const py = ty * TILE_SIZE;
-    const pw = cfg.width * TILE_SIZE;
-    const ph = cfg.height * TILE_SIZE;
+    const pw = fp.width * TILE_SIZE;
+    const ph = fp.height * TILE_SIZE;
 
     ctx.save();
     ctx.fillStyle = isOk ? 'rgba(98, 186, 88, 0.34)' : 'rgba(214, 74, 64, 0.40)';
     ctx.fillRect(px, py, pw, ph);
 
-    if (placement.typeId === 'river_pier') {
-      drawRiverPierGhostOverlay(ctx, map, tx, ty, cfg.width, cfg.height, isOk);
+    if (placement.typeId === 'river_pier' || placement.typeId === 'river_shipyard') {
+      drawRiverPierGhostOverlay(ctx, map, tx, ty, fp.width, fp.height, isOk);
     }
 
     ctx.strokeStyle = isOk ? 'rgba(182, 240, 168, 0.42)' : 'rgba(255, 168, 160, 0.42)';
     ctx.lineWidth = 1 / zoom;
     ctx.beginPath();
-    for (let dx = 1; dx < cfg.width; dx += 1) {
+    for (let dx = 1; dx < fp.width; dx += 1) {
       ctx.moveTo(px + dx * TILE_SIZE, py);
       ctx.lineTo(px + dx * TILE_SIZE, py + ph);
     }
-    for (let dy = 1; dy < cfg.height; dy += 1) {
+    for (let dy = 1; dy < fp.height; dy += 1) {
       ctx.moveTo(px, py + dy * TILE_SIZE);
       ctx.lineTo(px + pw, py + dy * TILE_SIZE);
     }
@@ -188,64 +182,55 @@ export class BuildingRenderer {
     roofAlpha: number,
     season: SeasonId,
     elapsedSec: number,
+    simTimeSec: number,
     fortTileKeys: ReadonlySet<string>,
   ): void {
-    switch (b.typeId) {
-      case 'langhaus':
-        drawLanghaus(ctx, b, roofAlpha, season, elapsedSec);
-        break;
-      case 'speicher':
-        drawSpeicher(ctx, b, settlement, roofAlpha, season);
-        break;
-      case 'cellar_smokehouse':
-        drawCellarSmokehouse(ctx, b, roofAlpha, season, elapsedSec);
-        break;
-      case 'woodshed':
-        drawWoodshed(ctx, b, roofAlpha, season);
-        break;
-      case 'field':
-        drawField(ctx, b, season, settlement.fieldPlots[b.id]);
-        break;
-      case 'river_pier':
-        drawRiverPier(ctx, b, map, season);
-        break;
-      case 'hunter_camp':
-        drawHunterCamp(ctx, b, roofAlpha, season);
-        break;
-      case 'woodchopper':
-        drawWoodchopper(ctx, b, season);
-        break;
-      case 'well':
-        drawWell(ctx, b, season);
-        break;
-      case 'smithy':
-        drawSmithy(ctx, b, roofAlpha, season, elapsedSec);
-        break;
-      case 'palisade':
-        drawPalisade(ctx, b, fortTileKeys);
-        break;
-      case 'gate':
-        drawGate(ctx, b);
-        break;
-      case 'hearth_shrine':
-        drawHearthShrine(ctx, b, season, elapsedSec);
-        break;
-      case 'mill':
-        drawMill(ctx, b, roofAlpha, season, elapsedSec);
-        break;
-      case 'charcoal_pit':
-        drawCharcoalPit(ctx, b, season, elapsedSec);
-        break;
-      case 'tannery_weaver': drawTanneryWeaver(ctx, b, roofAlpha, season); break;
-      case 'barn':
-        drawBarnBaseAndPaddock(ctx, b, season, elapsedSec);
-        drawPaddockLivestock(ctx, b, settlement, elapsedSec);
-        drawBarnShedAndRoof(ctx, b, settlement, roofAlpha, season);
-        break;
-      case 'armory': drawArmory(ctx, b, roofAlpha, season, elapsedSec); break;
-      case 'garrison_house': drawGarrisonHouse(ctx, b, roofAlpha, season, elapsedSec); break;
-      case 'mead_hall': drawMeadHall(ctx, b, roofAlpha, season, elapsedSec); break;
+    if (b.typeId === 'watchtower') { drawWatchtower(ctx, b, settlement, season); return; }
+    if (b.typeId === 'bergfried') { drawBergfried(ctx, b, settlement, season); return; }
+    if (b.typeId === 'kennel') { drawKennel(ctx, b, settlement, season, simTimeSec); return; }
+    if (b.typeId === 'field') { drawField(ctx, b, season, settlement.fieldPlots[b.id]); return; }
+
+    const cfg = BUILDINGS_CONFIG[b.typeId];
+    const rotated =
+      b.orientation === 'vertical' && cfg.width !== cfg.height && b.typeId !== 'river_pier' && b.typeId !== 'river_shipyard';
+    const paintB: BuildingInstance = rotated ? { ...b, x: 0, y: 0, width: cfg.width, height: cfg.height } : b;
+    if (rotated) {
+      ctx.save();
+      ctx.translate((b.x + b.width * 0.5) * TILE_SIZE, (b.y + b.height * 0.5) * TILE_SIZE);
+      ctx.rotate(Math.PI / 2);
+      ctx.translate(-cfg.width * 0.5 * TILE_SIZE, -cfg.height * 0.5 * TILE_SIZE);
     }
+    switch (b.typeId) {
+      case 'langhaus': drawLanghaus(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'speicher': drawSpeicher(ctx, paintB, settlement, roofAlpha, season); break;
+      case 'cellar_smokehouse': drawCellarSmokehouse(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'woodshed': drawWoodshed(ctx, paintB, roofAlpha, season); break;
+      case 'river_pier': drawRiverPier(ctx, paintB, map, season); break;
+      case 'hunter_camp': drawHunterCamp(ctx, paintB, roofAlpha, season); break;
+      case 'woodchopper': drawWoodchopper(ctx, paintB, season); break;
+      case 'well': drawWell(ctx, paintB, season); break;
+      case 'smithy': drawSmithy(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'palisade': drawPalisade(ctx, paintB, fortTileKeys); break;
+      case 'gate': drawGate(ctx, paintB); break;
+      case 'hearth_shrine': drawHearthShrine(ctx, paintB, season, elapsedSec); break;
+      case 'mill': drawMill(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'charcoal_pit': drawCharcoalPit(ctx, paintB, season, elapsedSec); break;
+      case 'tannery_weaver': drawTanneryWeaver(ctx, paintB, roofAlpha, season); break;
+      case 'barn':
+        drawBarnBaseAndPaddock(ctx, paintB, season, simTimeSec);
+        drawPaddockLivestock(ctx, paintB, settlement, simTimeSec);
+        drawBarnShedAndRoof(ctx, paintB, settlement, roofAlpha, season);
+        break;
+      case 'armory': drawArmory(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'garrison_house': drawGarrisonHouse(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'mead_hall': drawMeadHall(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'brewery_tavern': drawBreweryTavern(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'church': drawChurch(ctx, paintB, roofAlpha, season); break;
+      case 'stone_wall': drawStoneWall(ctx, paintB, fortTileKeys, season); break;
+      case 'customs_post': drawCustomsPost(ctx, paintB, roofAlpha, season); break;
+      case 'river_shipyard': drawRiverShipyard(ctx, paintB, map, settlement, season); break;
+    }
+    if (rotated) ctx.restore();
   }
 
   private drawConstructionSite(

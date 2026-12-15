@@ -1,35 +1,16 @@
 import type { TerrainType } from './worldConfig';
-import {
-  TIER2_BUILDINGS_CONFIG,
-  TIER2_BUILDING_ORDER,
-  type Tier2BuildingTypeId,
-} from './tier2BuildingsConfig';
-import {
-  TIER3_BUILDINGS_CONFIG,
-  TIER3_BUILDING_ORDER,
-  type Tier3BuildingTypeId,
-} from './tier3BuildingsConfig';
+import { TIER2_BUILDINGS_CONFIG, TIER2_BUILDING_ORDER, type Tier2BuildingTypeId } from './tier2BuildingsConfig';
+import { TIER3_BUILDINGS_CONFIG, TIER3_BUILDING_ORDER, type Tier3BuildingTypeId } from './tier3BuildingsConfig';
+import { TIER4_BUILDINGS_CONFIG, TIER4_BUILDING_ORDER, type Tier4BuildingTypeId } from './tier4BuildingsConfig';
 
-export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER };
+export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER, TIER4_BUILDING_ORDER };
 
 export type BuildingCategory = 'housing' | 'food' | 'craft' | 'defense';
 
 export type BuildingTypeId =
-  | 'langhaus'
-  | 'speicher'
-  | 'cellar_smokehouse'
-  | 'woodshed'
-  | 'field'
-  | 'river_pier'
-  | 'hunter_camp'
-  | 'woodchopper'
-  | 'well'
-  | 'smithy'
-  | 'palisade'
-  | 'gate'
-  | 'hearth_shrine'
-  | Tier2BuildingTypeId
-  | Tier3BuildingTypeId;
+  | 'langhaus' | 'speicher' | 'cellar_smokehouse' | 'woodshed' | 'field' | 'river_pier'
+  | 'hunter_camp' | 'woodchopper' | 'well' | 'smithy' | 'palisade' | 'gate' | 'hearth_shrine'
+  | Tier2BuildingTypeId | Tier3BuildingTypeId | Tier4BuildingTypeId;
 
 export interface BuildingCost {
   readonly logs: number;
@@ -42,7 +23,7 @@ export interface BuildingConfig {
   readonly name: string;
   readonly historicalName: string;
   readonly category: BuildingCategory;
-  readonly tier: 1 | 2 | 3;
+  readonly tier: 1 | 2 | 3 | 4;
   readonly width: number;
   readonly height: number;
   readonly cost: BuildingCost;
@@ -53,6 +34,7 @@ export interface BuildingConfig {
   readonly hasHearth: boolean;
   readonly hasRoof: boolean;
   readonly requiresAdjacentRiver?: boolean;
+  readonly requiresNearRoadOrRiver?: boolean;
   readonly allowedTerrains: readonly TerrainType[];
   readonly shortEffect: string;
   readonly description: string;
@@ -88,6 +70,7 @@ export const ALL_BUILDING_ORDER: readonly BuildingTypeId[] = [
   ...TIER1_BUILDING_ORDER,
   ...TIER2_BUILDING_ORDER,
   ...TIER3_BUILDING_ORDER,
+  ...TIER4_BUILDING_ORDER,
 ];
 
 export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
@@ -341,4 +324,5 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
   },
   ...TIER2_BUILDINGS_CONFIG,
   ...TIER3_BUILDINGS_CONFIG,
+  ...TIER4_BUILDINGS_CONFIG,
 };

@@ -11,6 +11,7 @@ import type { ResourceInventory } from '../data/resourcesConfig';
 import { DAYS_PER_YEAR, type SeasonId } from '../data/worldConfig';
 import { createMerchantEquipmentStock } from './armory';
 import { appendEventLogs } from './economy';
+import { computeCustomsTollPfennigs, computeTavernVisitBonusPfennigs, getRiverTradeMultiplier } from './tier4';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 
 export interface MerchantVisitState {
@@ -45,25 +46,16 @@ export interface TradeDealResult {
   readonly settlement: SettlementState;
 }
 
-function round2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
+const round2 = (v: number): number => Math.round(v * 100) / 100;
+export const createInitialTradeChannels = (): TradeChannelsState => ({ overland: null, river: null });
+const hasCompletedPier = (buildings: readonly BuildingInstance[]): boolean =>
+  buildings.some((b) => b.typeId === 'river_pier' && b.status === 'completed');
 
-export function createInitialTradeChannels(): TradeChannelsState {
-  return { overland: null, river: null };
-}
-
-function hasCompletedPier(buildings: readonly BuildingInstance[]): boolean {
-  return buildings.some((b) => b.typeId === 'river_pier' && b.status === 'completed');
-}
-
-export function createMerchantStock(channel: MerchantChannelId): Record<TradeGoodId, number> {
+export function createMerchantStock(channel: MerchantChannelId, limitMult = 1): Record<TradeGoodId, number> {
   const stock = {} as Record<TradeGoodId, number>;
   for (const id of TRADE_GOOD_ORDER) {
-    stock[id] =
-      channel === 'overland'
-        ? TRADE_GOODS[id].overlandBaseLots
-        : TRADE_GOODS[id].riverBaseLots;
+    const base = channel === 'overland' ? TRADE_GOODS[id].overlandBaseLots : TRADE_GOODS[id].riverBaseLots;
+    stock[id] = Math.max(base, Math.round(base * limitMult));
   }
   return stock;
 }
@@ -89,7 +81,9 @@ export function syncMerchantsForDay(
   totalDayNumber: number,
 ): SettlementState {
   const pierReady = hasCompletedPier(state.buildings);
+  const riverMult = getRiverTradeMultiplier(state);
   const logs: SettlementEventLogEntry[] = [];
+  let tavernIncomePf = 0;
 
   const updateChannel = (
     channel: MerchantChannelId,
@@ -130,6 +124,17 @@ export function syncMerchantsForDay(
     }
 
     const isWinterSled = channel === 'overland' && season === 'winter';
+    const mult = channel === 'river' ? riverMult : 1;
+    const bonusPf = computeTavernVisitBonusPfennigs(state, totalDayNumber + (channel === 'river' ? 11 : 3));
+    if (bonusPf > 0) {
+      tavernIncomePf += bonusPf;
+      logs.push({
+        id: `tavern-visit-${visitKey}`,
+        day: totalDayNumber,
+        kind: 'trade',
+        text: `Корчма: гости с ${channel === 'river' ? 'ладьи' : 'обоза'} оставили +${bonusPf} пф.`,
+      });
+    }
     logs.push({
       id: `merchant-arrive-${visitKey}`,
       day: totalDayNumber,
@@ -149,10 +154,10 @@ export function syncMerchantsForDay(
       departDayOfYear: departDay,
       daysRemaining,
       isWinterSled,
-      pfennigs: cfg.initialPursePfennigs,
-      cargoCapacityKg: cfg.cargoCapacityKg,
+      pfennigs: Math.round(cfg.initialPursePfennigs * mult),
+      cargoCapacityKg: Math.round(cfg.cargoCapacityKg * mult),
       cargoUsedKg: 0,
-      stockLots: createMerchantStock(channel),
+      stockLots: createMerchantStock(channel, mult),
       equipmentStock: createMerchantEquipmentStock(channel),
     };
   };
@@ -163,13 +168,15 @@ export function syncMerchantsForDay(
   if (
     nextOverland === state.merchants.overland &&
     nextRiver === state.merchants.river &&
-    logs.length === 0
+    logs.length === 0 &&
+    tavernIncomePf === 0
   ) {
     return state;
   }
 
   return {
     ...state,
+    resources: tavernIncomePf > 0 ? { ...state.resources, pfennigs: round2(state.resources.pfennigs + tavernIncomePf) } : state.resources,
     merchants: {
       overland: nextOverland,
       river: nextRiver,
@@ -264,8 +271,9 @@ export function executeTradeDeal(
       return { ok: false, reason: 'У купца кончились пфенниги', settlement: state };
     }
 
+    const tollPf = computeCustomsTollPfennigs(state, prices.sellPfennigs);
     res[good.resourceId] = round2(res[good.resourceId] - good.lotSize);
-    res.pfennigs = round2(res.pfennigs + prices.sellPfennigs);
+    res.pfennigs = round2(res.pfennigs + prices.sellPfennigs + tollPf);
     nextStock[goodId] = (nextStock[goodId] ?? 0) + 1;
 
     const updatedVisit: MerchantVisitState = {
@@ -279,7 +287,7 @@ export function executeTradeDeal(
       id: `trade-sell-${totalDayNumber}-${goodId}-${Date.now()}`,
       day: totalDayNumber,
       kind: 'trade',
-      text: `Продано: ${good.label} (${good.lotLabel}) за +${prices.sellPfennigs} пф.`,
+      text: `Продано: ${good.label} (${good.lotLabel}) за +${prices.sellPfennigs} пф.${tollPf > 0 ? ` (+${tollPf} пф. мыто)` : ''}`,
     };
 
     return {
@@ -301,7 +309,8 @@ export function executeTradeDeal(
     return { ok: false, reason: 'Недостаточно пфеннигов в казне', settlement: state };
   }
 
-  res.pfennigs = round2(res.pfennigs - prices.buyPfennigs);
+  const tollPf = computeCustomsTollPfennigs(state, prices.buyPfennigs);
+  res.pfennigs = round2(res.pfennigs - prices.buyPfennigs + tollPf);
   res[good.resourceId] = round2(res[good.resourceId] + good.lotSize);
   nextStock[goodId] = Math.max(0, (nextStock[goodId] ?? 0) - 1);
 
@@ -316,7 +325,7 @@ export function executeTradeDeal(
     id: `trade-buy-${totalDayNumber}-${goodId}-${Date.now()}`,
     day: totalDayNumber,
     kind: 'trade',
-    text: `Куплено: ${good.label} (${good.lotLabel}) за −${prices.buyPfennigs} пф.`,
+    text: `Куплено: ${good.label} (${good.lotLabel}) за −${prices.buyPfennigs} пф.${tollPf > 0 ? ` (+${tollPf} пф. мыто)` : ''}`,
   };
 
   return {

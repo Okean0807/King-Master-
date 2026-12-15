@@ -37,6 +37,9 @@ export function computeWorkSpeedMultiplier(v: Villager): number {
   if (v.needs.energy < VILLAGER_NEEDS_RULES.criticalThreshold) {
     mult *= 0.8;
   }
+  if ((v.injuredDays ?? 0) > 0) {
+    mult *= 0.65;
+  }
   return Math.max(0.25, Math.round(mult * 100) / 100);
 }
 
@@ -192,6 +195,7 @@ export function stepSingleVillagerNeeds(
   hasGarrisonHouse: boolean,
   hasMeadHall: boolean,
   deltaDays: number,
+  watchtowerMoodBonus = 0,
 ): VillagerNeeds {
   const hunger = clamp100(v.needs.hunger - VILLAGER_NEEDS_RULES.hungerDrainPerDay * deltaDays);
   let warmthDelta: number;
@@ -212,7 +216,7 @@ export function stepSingleVillagerNeeds(
       : -VILLAGER_NEEDS_RULES.energyDrainPerDayAwake * deltaDays;
   const energy = clamp100(v.needs.energy + energyDelta);
 
-  let moodBias = ESTATES_CONFIG[v.estate].moodModifier;
+  let moodBias = ESTATES_CONFIG[v.estate].moodModifier + watchtowerMoodBonus;
   if (hasGarrisonHouse) moodBias += 10;
   if (hasMeadHall) moodBias += 15;
   for (const t of v.traits) moodBias += TRAITS_CONFIG[t].moodBias;

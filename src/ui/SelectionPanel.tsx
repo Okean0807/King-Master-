@@ -11,7 +11,10 @@ import { ArmoryInspectorSection } from './ArmoryInspectorSection';
 import { BarnInspectorSection } from './BarnInspectorSection';
 import { GarrisonInspectorSection, MeadHallInspectorSection } from './CivicTier3InspectorSection';
 import { FieldInspectorSection } from './FieldInspectorSection';
+import { KennelInspectorSection } from './KennelInspectorSection';
+import { Tier4BuildingInspector } from './Tier3UpgradeSection';
 import { VillagerInspectorCard } from './VillagerInspectorCard';
+import { WatchtowerInspectorSection } from './WatchtowerInspectorSection';
 
 export function SelectionPanel() {
   const map = useGameStore((s) => s.map);
@@ -275,11 +278,25 @@ export function SelectionPanel() {
           );
         })()}
 
+        {(selectedBuilding.typeId === 'watchtower' || selectedBuilding.typeId === 'bergfried') && (
+          <WatchtowerInspectorSection buildingId={selectedBuilding.id} />
+        )}
+        {selectedBuilding.typeId === 'kennel' && <KennelInspectorSection />}
         {selectedBuilding.typeId === 'armory' && <ArmoryInspectorSection />}
         {selectedBuilding.typeId === 'garrison_house' && <GarrisonInspectorSection building={selectedBuilding} />}
         {selectedBuilding.typeId === 'mead_hall' && <MeadHallInspectorSection />}
+        {(selectedBuilding.typeId === 'brewery_tavern' ||
+          selectedBuilding.typeId === 'church' ||
+          selectedBuilding.typeId === 'customs_post' ||
+          selectedBuilding.typeId === 'river_shipyard') && (
+          <Tier4BuildingInspector building={selectedBuilding} />
+        )}
 
-        {!['langhaus', 'speicher', 'cellar_smokehouse', 'field', 'barn', 'charcoal_pit', 'hearth_shrine', 'armory', 'garrison_house', 'mead_hall'].includes(selectedBuilding.typeId) && (
+        {![
+          'langhaus', 'speicher', 'cellar_smokehouse', 'field', 'barn', 'charcoal_pit', 'hearth_shrine',
+          'watchtower', 'bergfried', 'kennel', 'armory', 'garrison_house', 'mead_hall',
+          'brewery_tavern', 'church', 'customs_post', 'river_shipyard',
+        ].includes(selectedBuilding.typeId) && (
           <div className="inset-slot p-2 text-[11px] text-[#e8dcc4]">{cfg.shortEffect}</div>
         )}
       </div>

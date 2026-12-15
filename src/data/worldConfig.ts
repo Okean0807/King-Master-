@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.3.2.1';
+export const APP_VERSION = 'v0.5.1.1';
 
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;

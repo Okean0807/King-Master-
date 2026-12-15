@@ -1,4 +1,5 @@
 import { PRODUCTION_RULES } from '../data/recipesConfig';
+import { getFieldScaleMetrics } from '../sim/buildingPlacement';
 import { createEmptyFieldPlot } from '../sim/farming';
 import { useGameStore } from '../store/gameStore';
 
@@ -10,6 +11,8 @@ export function FieldInspectorSection({ buildingId }: FieldInspectorSectionProps
   const settlement = useGameStore((s) => s.settlement);
   const toggleFieldFallow = useGameStore((s) => s.toggleFieldFallow);
 
+  const building = settlement.buildings.find((b) => b.id === buildingId);
+  const scale = getFieldScaleMetrics(building?.width ?? 4, building?.height ?? 4);
   const plot = settlement.fieldPlots[buildingId] ?? createEmptyFieldPlot(buildingId);
   const fertility = Math.round(plot.fertility);
   const fertilityColor =
@@ -21,7 +24,7 @@ export function FieldInspectorSection({ buildingId }: FieldInspectorSectionProps
     plot.isFallow && plot.stage === 'fallow'
       ? 'Отдыхает под паром (без посева)'
       : plot.stage === 'fallow'
-        ? `Готово к севу (${PRODUCTION_RULES.farming.seedCostGrainKg} кг зерна весной)`
+        ? `Готово к севу (${scale.seedCostGrainKg} кг зерна весной)`
         : plot.stage === 'sowing'
           ? `Идёт весенний сев (${Math.round(plot.sowProgress * 100)}%)`
           : plot.stage === 'growing'
@@ -33,6 +36,16 @@ export function FieldInspectorSection({ buildingId }: FieldInspectorSectionProps
   return (
     <div className="space-y-2 text-xs">
       <div className="inset-slot p-2 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#a89677]">Размер пашни</span>
+          <span className="font-mono-num font-bold text-[#f0cf88]" data-testid="field-inspector-size">
+            {scale.width}×{scale.height} ({scale.area} тайл.)
+          </span>
+        </div>
+        <div className="text-[10px] font-mono-num text-[#c5b596]" data-testid="field-inspector-scale">
+          Семена: {scale.seedCostGrainKg} кг · Сев: {scale.sowLaborDays} чел.-дн. · Урожай:{' '}
+          {scale.baseHarvestGrainKg}–{scale.skilledHarvestGrainKg} кг
+        </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-[#a89677]">Состояние</span>
           <span className="font-semibold text-[#d9ad5c] text-right">{stageLabel}</span>

@@ -13,7 +13,7 @@ import {
 } from './mercenaries';
 import type { WorldMap } from './mapGen';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
-import { disbandMilitiaIntoState, findVillageMilitiaRallyPoint, isMilitiaEligible } from './squads';
+import { disbandMilitiaIntoState, findVillageMilitiaRallyPoint, isMilitiaEligible, syncSquadBannerBearers } from './squads';
 
 export {
   buildSeasonalMercenaryOffers,
@@ -140,7 +140,7 @@ export function callMilitia(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSquadBannerBearers({
       ...settlement,
       militiaActive: true,
       militiaPreviousRoles: prevRoles,
@@ -149,7 +149,7 @@ export function callMilitia(
       squads: nextSquads,
       villagers: nextVillagers,
       eventLog: appendEventLogs(settlement.eventLog, [log]),
-    },
+    }),
   };
 }
 
@@ -171,11 +171,11 @@ export function dismissMilitia(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSquadBannerBearers({
       ...disbanded,
       squads: nextSquads,
       eventLog: appendEventLogs(disbanded.eventLog, [log]),
-    },
+    }),
   };
 }
 
@@ -226,7 +226,7 @@ export function promoteVillagerToRetainer(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSquadBannerBearers({
       ...settlement,
       militiaPreviousRoles: nextPrev,
       villagers: settlement.villagers.map((item) =>
@@ -235,7 +235,7 @@ export function promoteVillagerToRetainer(
           : item,
       ),
       eventLog: appendEventLogs(settlement.eventLog, [log]),
-    },
+    }),
   };
 }
 
@@ -259,7 +259,7 @@ export function demoteRetainer(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSquadBannerBearers({
       ...settlement,
       villagers: settlement.villagers.map((item) =>
         item.id === villagerId
@@ -271,6 +271,6 @@ export function demoteRetainer(
           : item,
       ),
       eventLog: appendEventLogs(settlement.eventLog, [log]),
-    },
+    }),
   };
 }

@@ -10,13 +10,14 @@ import { DAY_DURATION_SECONDS_1X, type SeasonId } from '../data/worldConfig';
 import type { WorldMap } from './mapGen';
 import type { BuildingInstance, SettlementState } from './settlement';
 import { computeDraftBonuses } from './livestock';
-import { getFormationSlotPoint, getSquadMembers, isOnMilitaryDuty, type SquadState } from './squads';
+import { getBearerRelativeSlotPoint, getSquadMembers, isOnMilitaryDuty, selectBestBannerBearer, type SquadState } from './squads';
 import { buildingWorkSpot, chooseWorkDestination, isNearBuilding, steerTowardPoint } from './villagerMovement';
 import {
   buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier,
   reassignHomesAndSyncOccupants, serveVillagerMeal, stepSingleVillagerNeeds,
 } from './villagerNeeds';
 import { applyMortalityAndReassign, updateVillagerHealth } from './survival';
+import { getWatchtowerBuildingForVillager, getWatchtowerEffects } from './watchtower';
 
 export { buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal };
 
@@ -67,6 +68,7 @@ export interface Villager {
   readonly targetBuildingId: string | null;
   readonly isIndoors: boolean;
   readonly health: number;
+  readonly injuredDays?: number;
   readonly equipment: VillagerEquipment;
   readonly lowMoodDays: number;
   readonly squadId: string | null;
@@ -164,17 +166,25 @@ export function stepVillagersAndConstruction(
   const horseWalkMult = computeDraftBonuses(settlement.livestock, 1, 1).walkSpeedMultiplier;
   const hasGarrisonHouse = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'garrison_house');
   const hasMeadHall = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'mead_hall');
+  const hasBrewery = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'brewery_tavern');
+  const hasChurch = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'church');
+  const civicMoodBonus = getWatchtowerEffects(settlement).securityMoodBonus + (hasBrewery ? 6 : 0) + (hasChurch ? 10 : 0);
   const hasArmoryJob = Boolean(settlement.armoryActiveJob || settlement.armoryQueue.length > 0);
   const houseMap = new Map<string, BuildingInstance>();
-  for (const b of settlement.buildings) {
-    if (b.status === 'completed') houseMap.set(b.id, b);
-  }
+  for (const b of settlement.buildings) { if (b.status === 'completed') houseMap.set(b.id, b); }
 
+  const raidActive = Boolean(settlement.activeRaid);
+  const shelterHouse = settlement.buildings.find((b) => b.status === 'completed' && (b.typeId === 'mead_hall' || b.typeId === 'langhaus')) ?? null;
   const squadById = new Map<string, SquadState>(settlement.squads.map((s) => [s.id, s]));
-  const squadIndexByVillager = new Map<string, { readonly index: number; readonly total: number }>();
+  const bearerBySquad = new Map<string, Villager>();
+  const followerSlotByVillager = new Map<string, { readonly index: number; readonly total: number }>();
   for (const sq of settlement.squads) {
     const members = getSquadMembers(settlement, sq.id);
-    members.forEach((m, i) => squadIndexByVillager.set(m.id, { index: i, total: members.length }));
+    if (members.length === 0) continue;
+    const bearer = members.find((m) => m.id === sq.bannerBearerId) ?? selectBestBannerBearer(members)!;
+    bearerBySquad.set(sq.id, bearer);
+    const followers = members.filter((m) => m.id !== bearer.id);
+    followers.forEach((m, i) => followerSlotByVillager.set(m.id, { index: i, total: followers.length }));
   }
 
   const buildContributionBySite = new Map<string, number>();
@@ -185,18 +195,13 @@ export function stepVillagersAndConstruction(
     const home = v.homeId ? houseMap.get(v.homeId) ?? null : null;
     const squad = v.squadId ? squadById.get(v.squadId) ?? null : null;
     const onMilitaryDuty = isOnMilitaryDuty(settlement, v);
-    const hasActiveBanner = onMilitaryDuty && squad !== null && squad.rallyPoint !== null && squad.stance !== 'retreat';
+    const watchtower = getWatchtowerBuildingForVillager(settlement, v.id);
+    const hasActiveBanner = onMilitaryDuty && squad !== null && (squad.rallyPoint !== null || raidActive) && squad.stance !== 'retreat';
 
-    const mustSleep =
-      !hasActiveBanner &&
-      (v.activity === 'sleeping'
-        ? v.needs.energy < VILLAGER_NEEDS_RULES.sleepWakeEnergy || isNight
-        : isNight || v.needs.energy < VILLAGER_NEEDS_RULES.sleepTriggerEnergy);
-    const mustWarm =
-      !hasActiveBanner &&
-      !mustSleep &&
-      hasFirewood &&
-      home !== null &&
+    const mustSleep = !hasActiveBanner && !raidActive && (v.activity === 'sleeping'
+      ? v.needs.energy < VILLAGER_NEEDS_RULES.sleepWakeEnergy || isNight
+      : isNight || v.needs.energy < VILLAGER_NEEDS_RULES.sleepTriggerEnergy);
+    const mustWarm = !hasActiveBanner && !raidActive && !mustSleep && hasFirewood && home !== null &&
       (v.needs.warmth < 28 || (v.activity === 'warming' && v.needs.warmth < 76));
 
     let activity: VillagerActivity;
@@ -205,57 +210,61 @@ export function stepVillagersAndConstruction(
     let targetY: number;
     let targetBuildingId: string | null = null;
     let stanceSpeedMult = 1;
+    let isSheltering = false;
 
-    if (hasActiveBanner && squad && squad.rallyPoint) {
-      const slotInfo = squadIndexByVillager.get(v.id) ?? { index: 0, total: 1 };
-      const slotPos = getFormationSlotPoint(
-        map, settlement.buildings, squad.rallyPoint, squad.stance, slotInfo.index, slotInfo.total,
-      );
+    if (hasActiveBanner && squad) {
+      const bearer = bearerBySquad.get(squad.id);
+      const isBearer = bearer?.id === v.id;
+      const raidEnemy = raidActive && settlement.activeRaid?.enemies[0];
+      const bearerGoal = squad.droppedBannerPos ?? (squad.rallyPoint ?? (raidEnemy ? { x: raidEnemy.x, y: raidEnemy.y } : { x: v.x, y: v.y }));
       stanceSpeedMult = SQUAD_STANCES[squad.stance].speedMultiplier;
       activity = 'idle';
-      activityLabel = `В строю: ${squad.name} (${SQUAD_STANCES[squad.stance].shortLabel})`;
-      targetX = slotPos.x;
-      targetY = slotPos.y;
+      if (isBearer || !bearer) {
+        activityLabel = `Знаменосец: ${squad.name} (${SQUAD_STANCES[squad.stance].shortLabel})`;
+        targetX = bearerGoal.x; targetY = bearerGoal.y;
+      } else {
+        const slot = followerSlotByVillager.get(v.id) ?? { index: 0, total: 1 };
+        const pos = getBearerRelativeSlotPoint(map, settlement.buildings, { x: bearer.x, y: bearer.y }, squad.stance, v, slot.index, slot.total);
+        activityLabel = `В строю: ${squad.name} (${SQUAD_STANCES[squad.stance].shortLabel})`;
+        targetX = pos.x; targetY = pos.y;
+      }
+    } else if (raidActive && !onMilitaryDuty && !watchtower && (home || shelterHouse)) {
+      const refuge = home ?? shelterHouse!;
+      const spot = buildingWorkSpot(refuge, v.homeSlot);
+      isSheltering = true;
+      activity = 'idle'; activityLabel = 'В укрытии от набега';
+      targetX = spot.x; targetY = spot.y; targetBuildingId = refuge.id;
     } else if (mustSleep && home) {
       const spot = buildingWorkSpot(home, v.homeSlot);
-      activity = 'sleeping';
-      activityLabel = 'Спит в доме';
-      targetX = spot.x;
-      targetY = spot.y;
-      targetBuildingId = home.id;
+      activity = 'sleeping'; activityLabel = 'Спит в доме';
+      targetX = spot.x; targetY = spot.y; targetBuildingId = home.id;
     } else if (mustWarm && home) {
       const spot = buildingWorkSpot(home, v.homeSlot);
-      activity = 'warming';
-      activityLabel = 'Греется у очага';
-      targetX = spot.x;
-      targetY = spot.y;
-      targetBuildingId = home.id;
+      activity = 'warming'; activityLabel = 'Греется у очага';
+      targetX = spot.x; targetY = spot.y; targetBuildingId = home.id;
+    } else if (watchtower) {
+      activity = 'idle'; activityLabel = `В дозоре: ${watchtower.label}`;
+      targetX = watchtower.x + watchtower.width * 0.5; targetY = watchtower.y + watchtower.height + 0.35;
+      targetBuildingId = watchtower.id;
     } else if (onMilitaryDuty) {
       const dest = chooseWorkDestination(map, settlement.buildings, 'retainer', 'normal', v.x, v.y, idx, false);
       activity = 'idle';
-      activityLabel = v.isMercenary
-        ? 'Наёмник на посту'
-        : v.role === 'retainer'
-          ? dest.label
-          : 'Ополчение в сборе';
-      targetX = dest.target.x;
-      targetY = dest.target.y;
-      targetBuildingId = dest.targetBuildingId;
+      activityLabel = v.isMercenary ? 'Наёмник на посту' : v.role === 'retainer' ? dest.label : 'Ополчение в сборе';
+      targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
     } else {
       const dest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob);
-      activity = dest.activity;
-      activityLabel = dest.label;
-      targetX = dest.target.x;
-      targetY = dest.target.y;
-      targetBuildingId = dest.targetBuildingId;
+      activity = dest.activity; activityLabel = dest.label;
+      targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
     }
 
     const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * dtSimSeconds;
     const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, targetX, targetY, walkStep);
-    const atHome = home !== null && isNearBuilding(moved.x, moved.y, home, 0.3);
-    const isIndoors = atHome && (activity === 'sleeping' || activity === 'warming');
+    const refugeBuilding = isSheltering ? (home ?? shelterHouse) : home;
+    const atRefuge = refugeBuilding !== null && isNearBuilding(moved.x, moved.y, refugeBuilding, 0.35);
+    const isIndoors = atRefuge && (activity === 'sleeping' || activity === 'warming' || isSheltering);
     if (activity === 'sleeping' && !isIndoors) activityLabel = 'Идёт спать домой';
     else if (activity === 'warming' && !isIndoors) activityLabel = 'Идёт греться домой';
+    else if (isSheltering && !isIndoors) activityLabel = 'Бежит в укрытие';
     else if (hasActiveBanner && squad && Math.hypot(moved.x - targetX, moved.y - targetY) > 0.25) {
       activityLabel = `Идёт к знамени: ${squad.name}`;
     }
@@ -263,7 +272,7 @@ export function stepVillagersAndConstruction(
     if (!onMilitaryDuty && activity === 'building' && targetBuildingId) {
       const site = settlement.buildings.find((b) => b.id === targetBuildingId && b.status === 'under_construction');
       if (site && isNearBuilding(moved.x, moved.y, site, 1.35)) {
-        const contrib = deltaDays * computeWorkSpeedMultiplier(v);
+        const contrib = deltaDays * computeWorkSpeedMultiplier(v) * (settlement.eventWorkSpeedMult ?? 1);
         buildContributionBySite.set(site.id, (buildContributionBySite.get(site.id) ?? 0) + contrib);
       } else if (site) {
         activityLabel = `Идёт на стройку: ${BUILDINGS_CONFIG[site.typeId].name}`;
@@ -271,23 +280,13 @@ export function stepVillagersAndConstruction(
     }
 
     const nextNeeds = stepSingleVillagerNeeds(
-      v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays,
+      v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays, civicMoodBonus,
     );
     const healthCheck = updateVillagerHealth(v, nextNeeds.hunger, nextNeeds.warmth, deltaDays);
     const updatedVillager: Villager = {
-      ...v,
-      x: moved.x,
-      y: moved.y,
-      targetX,
-      targetY,
-      facing: moved.facing,
+      ...v, x: moved.x, y: moved.y, targetX, targetY, facing: moved.facing,
       walkPhase: moved.moved > 0.005 ? v.walkPhase + moved.moved * 3.8 : v.walkPhase,
-      activity,
-      activityLabel,
-      targetBuildingId,
-      isIndoors,
-      health: healthCheck.health,
-      needs: nextNeeds,
+      activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health, needs: nextNeeds,
     };
     if (healthCheck.fatalCause) deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
     else nextVillagers.push(updatedVillager);

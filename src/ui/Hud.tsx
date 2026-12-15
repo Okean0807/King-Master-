@@ -9,21 +9,31 @@ import {
   type ResourcePlaceholderItem,
   type SimSpeed,
 } from '../data/worldConfig';
-import { SETTLEMENT_TIER_META, getTier2UpgradeStatus, getTier3UpgradeStatus } from '../sim/progression';
+import {
+  SETTLEMENT_TIER_META,
+  getTier2UpgradeStatus,
+  getTier3UpgradeStatus,
+  getTier4UpgradeStatus,
+} from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
 import { AlertsColumn } from './AlertsColumn';
 import { ArmyPanel } from './ArmyPanel';
 import { BannerPlacementBar } from './BannerPlacementBar';
 import { BuildMenuPanel } from './BuildMenuPanel';
 import { DevPanel } from './DevPanel';
+import { DynastyModal } from './DynastyModal';
+import { EventModal } from './EventModal';
 import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
+import { NewSettlementModal } from './NewSettlementModal';
 import { OutcomeModal } from './OutcomeModal';
 import { PlacementConfirmBar } from './PlacementConfirmBar';
+import { RaidModals } from './RaidModals';
 import { SelectionPanel } from './SelectionPanel';
 import { SettingsModal } from './SettingsModal';
 import { TradePanel } from './TradePanel';
 import { VillagersPanel } from './VillagersPanel';
 import { WarehouseModal } from './WarehouseModal';
+import { WorldMapModal } from './WorldMapModal';
 import { WorldStubPanel } from './WorldStubPanel';
 
 export function Hud() {
@@ -35,12 +45,16 @@ export function Hud() {
   const settingsOpen = useGameStore((s) => s.settingsOpen);
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
   const devPanelOpen = useGameStore((s) => s.devPanelOpen);
+  const dynastyOpen = useGameStore((s) => s.dynastyOpen);
+  const worldMapOpen = useGameStore((s) => s.worldMapOpen);
   const lastSavedAt = useGameStore((s) => s.lastSavedAt);
-
   const setSpeed = useGameStore((s) => s.setSpeed);
   const toggleMenu = useGameStore((s) => s.toggleMenu);
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const toggleSettings = useGameStore((s) => s.toggleSettings);
+  const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
+  const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
+  const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const toggleDevPanel = useGameStore((s) => s.toggleDevPanel);
 
@@ -68,10 +82,7 @@ export function Hud() {
   };
 
   const seasonPalette = SEASON_PALETTES[calendar.season];
-  const activeStub = activeMenu
-    ? HUD_MENU_STUBS.find((item) => item.id === activeMenu) ?? null
-    : null;
-
+  const activeStub = activeMenu ? HUD_MENU_STUBS.find((item) => item.id === activeMenu) ?? null : null;
   const r = settlement.resources;
   const topResources: readonly ResourcePlaceholderItem[] = [
     { id: 'grain', label: 'Зерно', amount: Math.round(r.grain), unit: 'кг' },
@@ -83,11 +94,7 @@ export function Hud() {
     { id: 'salt', label: 'Соль', amount: Math.round(r.salt), unit: 'кг' },
     { id: 'iron', label: 'Железо', amount: Math.round(r.iron), unit: 'кг' },
   ];
-
-  const handleSpeedClick = (nextSpeed: SimSpeed, target: HTMLButtonElement) => {
-    setSpeed(nextSpeed);
-    target.blur();
-  };
+  const handleSpeedClick = (nextSpeed: SimSpeed, target: HTMLButtonElement) => { setSpeed(nextSpeed); target.blur(); };
 
   return (
     <div
@@ -156,18 +163,19 @@ export function Hud() {
               </div>
 
               <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Настройки и сохранение"
-                aria-expanded={settingsOpen}
+                type="button" tabIndex={-1} aria-label="Новое поселение: выбор биома и карты" title="Новая карта / Биом"
+                data-testid="hud-new-settlement-btn"
+                onClick={(e) => { openNewSettlementModal(); e.currentTarget.blur(); }}
+                className="btn-iron h-[32px] sm:h-[36px] px-1.5 sm:px-2 flex items-center justify-center text-[11px] font-semibold shrink-0 cursor-pointer"
+              >
+                <span className="hidden md:inline">Карта</span>
+                <span className="md:hidden" aria-hidden="true">🗺</span>
+              </button>
+              <button
+                type="button" tabIndex={-1} aria-label="Настройки и сохранение" aria-expanded={settingsOpen}
                 data-testid="settings-btn"
-                onClick={(e) => {
-                  toggleSettings();
-                  e.currentTarget.blur();
-                }}
-                className={`btn-iron min-w-[32px] h-[32px] sm:min-w-[36px] sm:h-[36px] flex items-center justify-center shrink-0 cursor-pointer ${
-                  settingsOpen ? 'btn-iron-active' : ''
-                }`}
+                onClick={(e) => { toggleSettings(); e.currentTarget.blur(); }}
+                className={`btn-iron min-w-[32px] h-[32px] sm:min-w-[36px] sm:h-[36px] flex items-center justify-center shrink-0 cursor-pointer ${settingsOpen ? 'btn-iron-active' : ''}`}
               >
                 <GearGlyph className="w-4 h-4" />
               </button>
@@ -217,54 +225,54 @@ export function Hud() {
         <div className="flex items-start justify-between gap-2">
           <AlertsColumn />
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
             {showSavedToast && (
-              <span
-                className="pointer-events-none text-[10px] font-semibold text-[#d7ecc6] bg-[#1e2d16]/95 border border-[#6f9e4c] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] select-none"
-                data-testid="saved-toast"
-              >
+              <span className="pointer-events-none text-[10px] font-semibold text-[#d7ecc6] bg-[#1e2d16]/95 border border-[#6f9e4c] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] select-none" data-testid="saved-toast">
                 Сохранено
               </span>
             )}
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="settlement-tier-badge"
-              aria-label="Статус поселения и повышение Тира"
-              onClick={(e) => {
-                toggleWarehouse();
-                e.currentTarget.blur();
-              }}
-              className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${
-                getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade
-                  ? 'btn-iron-active'
-                  : ''
-              }`}
+              type="button" tabIndex={-1} data-testid="hud-world-map-btn"
+              aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen}
+              onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }}
+              className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}
+            >
+              <span aria-hidden="true">🧭</span>
+              <span>Карта мира</span>
+              {(settlement.worldMap?.agents.length ?? 0) > 0 && (
+                <span className="font-mono-num text-[#f5cb5c]">·{settlement.worldMap?.agents.length}</span>
+              )}
+            </button>
+            {settlement.dynasty && (
+              <button
+                type="button" tabIndex={-1} data-testid="hud-dynasty-btn"
+                aria-label="Династия: правитель, брак и наследование" aria-expanded={dynastyOpen}
+                onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }}
+                className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${dynastyOpen ? 'btn-iron-active' : 'text-[#f2ddb0]'}`}
+              >
+                <span aria-hidden="true">⚜</span>
+                <span>Род</span>
+                <span className="font-mono-num text-[#d7ad5c]">{settlement.dynasty.ruler.age}л·★{settlement.dynasty.prestige}</span>
+              </button>
+            )}
+            <button
+              type="button" tabIndex={-1} data-testid="settlement-tier-badge" aria-label="Статус поселения и повышение Тира"
+              onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }}
+              className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade || getTier4UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''}`}
             >
               {SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel}
             </button>
             {devModeEnabled && (
               <button
-                type="button"
-                tabIndex={-1}
-                data-testid="hud-dev-btn"
-                aria-label="Открыть панель разработчика"
-                aria-expanded={devPanelOpen}
-                onClick={(e) => {
-                  toggleDevPanel();
-                  e.currentTarget.blur();
-                }}
-                className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${
-                  devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'
-                }`}
+                type="button" tabIndex={-1} data-testid="hud-dev-btn" aria-label="Открыть панель разработчика" aria-expanded={devPanelOpen}
+                onClick={(e) => { toggleDevPanel(); e.currentTarget.blur(); }}
+                className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'}`}
               >
                 DEV
               </button>
             )}
             <button
-              type="button"
-              tabIndex={-1}
-              aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`}
+              type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`}
               onClick={(e) => handleVersionBadgeTap(e.currentTarget)}
               className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer"
               data-testid="app-version-badge"
@@ -331,6 +339,11 @@ export function Hud() {
       <PlacementConfirmBar />
       <WarehouseModal />
       <SettingsModal />
+      <NewSettlementModal />
+      <DynastyModal />
+      <WorldMapModal />
+      <EventModal />
+      <RaidModals />
       <OutcomeModal />
     </div>
   );

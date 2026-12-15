@@ -1,6 +1,7 @@
 import { SQUAD_STANCES, SQUAD_STANCE_ORDER, type SquadStanceId } from '../data/armyConfig';
 import { ESTATES_CONFIG } from '../data/estatesConfig';
-import { computeSquadMetrics, getSquadMembers, isMilitiaActiveMember, isMilitiaEligible } from '../sim/squads';
+import { getSquadWarDogs } from '../sim/kennel';
+import { computeSquadMetrics, getSquadMembers, isMilitiaActiveMember, isMilitiaEligible, selectBestBannerBearer } from '../sim/squads';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
 
@@ -12,6 +13,7 @@ interface ArmySquadsTabProps {
 export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
   const toggleMilitia = useGameStore((s) => s.toggleMilitia);
   const setSquadStance = useGameStore((s) => s.setSquadStance);
+  const setSquadBannerBearer = useGameStore((s) => s.setSquadBannerBearer);
   const startBannerPlacement = useGameStore((s) => s.startBannerPlacement);
   const clearSquadBanner = useGameStore((s) => s.clearSquadBanner);
   const focusVillager = useGameStore((s) => s.focusVillager);
@@ -83,6 +85,7 @@ export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
         {settlement.squads.map((squad, idx) => {
           const metrics = computeSquadMetrics(settlement, squad);
           const members = getSquadMembers(settlement, squad.id);
+          const warDogs = getSquadWarDogs(settlement, squad.id);
           const activeStance = SQUAD_STANCES[squad.stance];
           return (
             <div
@@ -115,6 +118,7 @@ export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-[#baa684]">
                 <span>
                   Дружина: {metrics.retainerCount} · Наёмн.: {metrics.mercenaryCount} · Ополч.: {metrics.militiaCount}
+                  {metrics.warDogCount > 0 ? ` · Волкодавы: ${metrics.warDogCount}` : ''}
                 </span>
                 <div className="flex items-center gap-1">
                   {squad.rallyPoint && (
@@ -169,19 +173,60 @@ export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
                 </p>
               )}
 
-              {members.length > 0 && (
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {members.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      tabIndex={-1}
-                      onClick={() => focusVillager(m.id)}
-                      title={`${m.name} (${ESTATES_CONFIG[m.estate].label}) — клик для фокуса`}
-                      className="text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[#4a4238] bg-[#1a140f] text-[#e8dcc4] hover:border-[#c89b4b] cursor-pointer"
+              {members.length > 0 && (() => {
+                const bearer = members.find((m) => m.id === squad.bannerBearerId) ?? selectBestBannerBearer(members);
+                return (
+                  <div className="flex items-center justify-between gap-2 text-[10px] pt-0.5">
+                    <span className="text-[#c89b4b] font-semibold truncate">
+                      Знаменосец: {squad.droppedBannerPos ? 'знамя упало!' : (bearer?.name ?? '—')}
+                    </span>
+                    <select
+                      aria-label={`Знаменосец отряда ${squad.name}`}
+                      data-testid={`bearer-select-${squad.id}`}
+                      value={bearer?.id ?? ''}
+                      onChange={(e) => {
+                        const res = setSquadBannerBearer(squad.id, e.target.value);
+                        onNotice(res.ok ? null : (res.reason ?? 'Не удалось сменить знаменосца'));
+                      }}
+                      className="inset-slot bg-[#1a140f] text-[#f0e2c6] text-[10px] px-1.5 py-0.5 max-w-[140px] cursor-pointer"
                     >
-                      {m.name}
-                    </button>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} (Бой {m.skills.combat})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
+
+              {(members.length > 0 || warDogs.length > 0) && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {members.map((m) => {
+                    const isBearer = m.id === (squad.bannerBearerId ?? selectBestBannerBearer(members)?.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => focusVillager(m.id)}
+                        title={`${m.name} (${ESTATES_CONFIG[m.estate].label}) — клик для фокуса`}
+                        className={`text-[10px] px-1.5 py-0.5 rounded-[2px] border bg-[#1a140f] text-[#e8dcc4] hover:border-[#c89b4b] cursor-pointer ${
+                          isBearer ? 'border-[#d6a449] text-[#f4d799]' : 'border-[#4a4238]'
+                        }`}
+                      >
+                        {isBearer ? `⚑ ${m.name}` : m.name}
+                      </button>
+                    );
+                  })}
+                  {warDogs.map((d) => (
+                    <span
+                      key={d.id}
+                      data-testid={`squad-dog-badge-${d.id}`}
+                      className="text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[#9b7638] bg-[#241b11] text-[#f0cf88]"
+                    >
+                      Пёс: {d.name}
+                    </span>
                   ))}
                 </div>
               )}

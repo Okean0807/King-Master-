@@ -10,8 +10,11 @@ export function DevPanel() {
   const calendar = useGameStore((s) => s.calendar);
 
   const closeDevPanel = useGameStore((s) => s.closeDevPanel);
+  const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
   const forceUnlockTier2 = useGameStore((s) => s.forceUnlockTier2);
   const forceUnlockTier3 = useGameStore((s) => s.forceUnlockTier3);
+  const forceUnlockTier4 = useGameStore((s) => s.forceUnlockTier4);
+  const triggerDevHistoricalEvent = useGameStore((s) => s.triggerDevHistoricalEvent);
   const addDevEquipmentKit = useGameStore((s) => s.addDevEquipmentKit);
   const assembleDevTestRetinue = useGameStore((s) => s.assembleDevTestRetinue);
   const finishAllConstructions = useGameStore((s) => s.finishAllConstructions);
@@ -25,8 +28,15 @@ export function DevPanel() {
   const spawnVillagers = useGameStore((s) => s.spawnVillagers);
   const spawnMerchant = useGameStore((s) => s.spawnMerchant);
   const populateBarnTestHerd = useGameStore((s) => s.populateBarnTestHerd);
+  const addDevKennelDogs = useGameStore((s) => s.addDevKennelDogs);
   const addHay = useGameStore((s) => s.addHay);
   const jumpToStMartinsSlaughter = useGameStore((s) => s.jumpToStMartinsSlaughter);
+  const triggerDevRaid = useGameStore((s) => s.triggerDevRaid);
+  const devAgeDynastyOneYear = useGameStore((s) => s.devAgeDynastyOneYear);
+  const devBirthDynastyHeir = useGameStore((s) => s.devBirthDynastyHeir);
+  const devSimulateRulerDeath = useGameStore((s) => s.devSimulateRulerDeath);
+  const devFinishWorldAgents = useGameStore((s) => s.devFinishWorldAgents);
+  const devRevealWorldIntel = useGameStore((s) => s.devRevealWorldIntel);
 
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -96,6 +106,13 @@ export function DevPanel() {
               Открыть Тир 3 (Бург)
             </button>
             <button
+              type="button" tabIndex={-1} data-testid="dev-force-tier4"
+              onClick={(e) => { forceUnlockTier4(); setFeedback('Тир 4 (Торговый град) разблокирован'); e.currentTarget.blur(); }}
+              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Открыть Тир 4 (Град)
+            </button>
+            <button
               type="button" tabIndex={-1} data-testid="dev-finish-all"
               onClick={(e) => {
                 const done = finishAllConstructions();
@@ -120,6 +137,13 @@ export function DevPanel() {
               <span>Мгновенная стройка при установке</span>
               <span className="font-mono-num text-[10px] font-bold">{instantBuild ? 'ВКЛ' : 'ВЫКЛ'}</span>
             </button>
+            <button
+              type="button" tabIndex={-1} data-testid="dev-open-mapgen"
+              onClick={(e) => { openNewSettlementModal(); e.currentTarget.blur(); }}
+              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+            >
+              Генератор карты / Биом
+            </button>
           </div>
         </section>
 
@@ -132,53 +156,29 @@ export function DevPanel() {
           </h3>
           <div className="grid grid-cols-2 gap-1.5">
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-add-pfennigs"
-              onClick={(e) => {
-                addPfennigs(500);
-                setFeedback('Казна: +500 пф.');
-                e.currentTarget.blur();
-              }}
+              type="button" tabIndex={-1} data-testid="dev-add-pfennigs"
+              onClick={(e) => { addPfennigs(500); setFeedback('Казна: +500 пф.'); e.currentTarget.blur(); }}
               className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
             >
               +500 пф.
             </button>
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-refill-needs"
-              onClick={(e) => {
-                refillVillagerNeeds();
-                setFeedback('Сытость, тепло, бодрость и настрой = 100%');
-                e.currentTarget.blur();
-              }}
+              type="button" tabIndex={-1} data-testid="dev-refill-needs"
+              onClick={(e) => { refillVillagerNeeds(); setFeedback('Сытость, тепло, бодрость и настрой = 100%'); e.currentTarget.blur(); }}
               className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               Нужды 100%
             </button>
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-add-build-res"
-              onClick={(e) => {
-                addBuildingResources();
-                setFeedback('+100 брёвен, +2000 камня, +1500 глины, +50 жел., +10 инстр.');
-                e.currentTarget.blur();
-              }}
+              type="button" tabIndex={-1} data-testid="dev-add-build-res"
+              onClick={(e) => { addBuildingResources(); setFeedback('+100 брёвен, +2000 камня, +1500 глины, +50 жел., +10 инстр.'); e.currentTarget.blur(); }}
               className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               +Стройматериалы
             </button>
             <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-add-survival-res"
-              onClick={(e) => {
-                addSurvivalResources();
-                setFeedback('+500 зерна, +300 мяса, +50 соли, +3000 дров, +200 угля, +20 шкур');
-                e.currentTarget.blur();
-              }}
+              type="button" tabIndex={-1} data-testid="dev-add-survival-res"
+              onClick={(e) => { addSurvivalResources(); setFeedback('+500 зерна, +300 мяса, +50 соли, +3000 дров, +200 угля, +20 шкур'); e.currentTarget.blur(); }}
               className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               +Запасы и дрова
@@ -211,65 +211,48 @@ export function DevPanel() {
 
         {/* Section 3: Time & Seasons */}
         <section className="space-y-1.5">
-          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
-            Время и сезоны
-          </h3>
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">Время и сезоны</h3>
           <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-skip-1d"
-              onClick={(e) => {
-                skipDays(1);
-                setFeedback('Промотан +1 игровой день');
-                e.currentTarget.blur();
-              }}
-              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
-            >
-              +1 день
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-skip-10d"
-              onClick={(e) => {
-                skipDays(10);
-                setFeedback('Промотано +10 игровых дней');
-                e.currentTarget.blur();
-              }}
-              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer"
-            >
-              +10 дней
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-next-season"
-              onClick={(e) => {
-                jumpToNextSeason();
-                const nextCal = useGameStore.getState().calendar;
-                setFeedback(
-                  `Переход: ${SEASON_PALETTES[nextCal.season].label}, День 1 (Год ${nextCal.year})`,
-                );
-                e.currentTarget.blur();
-              }}
-              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              Следующий сезон (День 1) →
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-jump-st-martin"
-              onClick={(e) => {
-                jumpToStMartinsSlaughter();
-                setFeedback('Переход к Мартынову дню (Осень, День 35)');
-                e.currentTarget.blur();
-              }}
-              className="col-span-2 btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              К Мартынову дню (Осень Д.35)
-            </button>
+            <button type="button" tabIndex={-1} data-testid="dev-skip-1d" onClick={(e) => { skipDays(1); setFeedback('Промотан +1 игровой день'); e.currentTarget.blur(); }} className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer">+1 день</button>
+            <button type="button" tabIndex={-1} data-testid="dev-skip-10d" onClick={(e) => { skipDays(10); setFeedback('Промотано +10 игровых дней'); e.currentTarget.blur(); }} className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer">+10 дней</button>
+            <button type="button" tabIndex={-1} data-testid="dev-next-season" onClick={(e) => { jumpToNextSeason(); const nextCal = useGameStore.getState().calendar; setFeedback(`Переход: ${SEASON_PALETTES[nextCal.season].label}, День 1 (Год ${nextCal.year})`); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Следующий сезон (День 1) →</button>
+            <button type="button" tabIndex={-1} data-testid="dev-jump-st-martin" onClick={(e) => { jumpToStMartinsSlaughter(); setFeedback('Переход к Мартынову дню (Осень, День 35)'); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">К Мартынову дню (Осень Д.35)</button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 3b: Raids (Tier 3) */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#e57e6a]">Набеги и бой (Тир 3)</h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" tabIndex={-1} data-testid="dev-raid-wolves" onClick={(e) => { triggerDevRaid('wolves'); setFeedback('Вызвана стая волков'); e.currentTarget.blur(); }} className="btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Набег волков</button>
+            <button type="button" tabIndex={-1} data-testid="dev-raid-bandits" onClick={(e) => { triggerDevRaid('bandits'); setFeedback('Вызван набег разбойников'); e.currentTarget.blur(); }} className="btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Набег разбойников</button>
+            <button type="button" tabIndex={-1} data-testid="dev-raid-danes" onClick={(e) => { triggerDevRaid('danes'); setFeedback('Вызван речной рейд данов'); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Рейд данов (река)</button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 3c: Dynasty & Events (v0.4.2) */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#d7ad5c]">Династия и события (v0.4.2)</h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" tabIndex={-1} data-testid="dev-dynasty-age" onClick={(e) => { devAgeDynastyOneYear(); setFeedback('Род постарел на +1 год'); e.currentTarget.blur(); }} className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">+1 год (состарить род)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-dynasty-heir" onClick={(e) => { devBirthDynastyHeir(); setFeedback('Рождён тестовый наследник (сын)'); e.currentTarget.blur(); }} className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Родить наследника (тест)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-trigger-event" onClick={(e) => { triggerDevHistoricalEvent(); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Вызвать событие (Thing/Wergeld)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-dynasty-death" onClick={(e) => { devSimulateRulerDeath(); setFeedback('Симулирована смерть правителя'); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-crimson min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Симулировать смерть правителя</button>
+          </div>
+        </section>
+
+        <div className="divider-iron" />
+
+        {/* Section 3d: Global Map (v0.5.1) */}
+        <section className="space-y-1.5">
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#7db8dc]">Глобальная карта (v0.5.1)</h3>
+          <div className="grid grid-cols-1 gap-1.5">
+            <button type="button" tabIndex={-1} data-testid="dev-finish-world-agents" onClick={(e) => { devFinishWorldAgents(); setFeedback('Все мировые агенты завершили походы'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Ускорить агентов мира (завершить походы)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-reveal-world-intel" onClick={(e) => { devRevealWorldIntel(); setFeedback('Разведка открыта по всей Саксонии (1 сезон)'); e.currentTarget.blur(); }} className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Открыть разведку всей Саксонии</button>
           </div>
         </section>
 
@@ -331,6 +314,19 @@ export function DevPanel() {
             >
               Заселить хлев (тест-стадо)
             </button>
+            {settlement.buildings.some((b) => b.typeId === 'kennel' && b.status === 'completed') && (
+              <button
+                type="button" tabIndex={-1} data-testid="dev-add-dogs"
+                onClick={(e) => {
+                  const res = addDevKennelDogs();
+                  setFeedback(res.ok ? `Добавлено +${res.added} собак (охотн. и боев.)` : res.reason ?? 'Нет мест в псарне');
+                  e.currentTarget.blur();
+                }}
+                className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
+              >
+                +4 собаки (2 охотн. + 2 боев.)
+              </button>
+            )}
           </div>
         </section>
       </div>
