@@ -14,11 +14,7 @@ export type BuildingTypeId =
   | 'chapel' | 'sacred_grove'
   | Tier2BuildingTypeId | Tier3BuildingTypeId | Tier4BuildingTypeId | Tier5BuildingTypeId;
 
-export interface BuildingCost {
-  readonly logs: number;
-  readonly stone: number;
-  readonly clay: number;
-}
+export interface BuildingCost { readonly logs: number; readonly stone: number; readonly clay: number; }
 
 export interface BuildingConfig {
   readonly id: BuildingTypeId;
@@ -43,10 +39,8 @@ export interface BuildingConfig {
 }
 
 export const BUILDING_CATEGORIES: ReadonlyArray<{ readonly id: BuildingCategory; readonly label: string }> = [
-  { id: 'housing', label: 'Жильё и быт' },
-  { id: 'food', label: 'Еда и вода' },
-  { id: 'craft', label: 'Промыслы' },
-  { id: 'defense', label: 'Защита и сход' },
+  { id: 'housing', label: 'Жильё и быт' }, { id: 'food', label: 'Еда и вода' },
+  { id: 'craft', label: 'Промыслы' }, { id: 'defense', label: 'Защита и сход' },
 ];
 
 export const TIER1_BUILDING_ORDER: readonly BuildingTypeId[] = [

@@ -106,7 +106,7 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
                 </div>
                 <div className="text-[11px] text-[#c89b4b] leading-snug">
                   {SOCIAL_ESTATE_LABELS[villager.estate]} · {villager.age} г.{isMinor ? ` (${getLifeStageLabel(villager.age)})` : ''} ·{' '}
-                  <span data-testid="villager-religion-badge" title={vRel.name}>{vRel.icon} {vRel.shortLabel}</span>
+                  <span data-testid="villager-religion-badge" title={vRel.label}>{vRel.icon} {vRel.shortLabel}</span>
                 </div>
               </div>
               <button

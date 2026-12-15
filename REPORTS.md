@@ -696,3 +696,11 @@
 - **4 игровых народа (`src/data/culturesConfig.ts`, `src/sim/cultureModifiers.ts`, `src/sim/worldTick.ts`, `src/sim/combatAuto.ts`, `src/sim/persistence.ts`, `src/ui/CultureSelector.tsx`, `src/ui/DynastyModal.tsx`)**: саксы, даны, полабские славяне и франки со скидками построек/ладей, бонусами боя, проходимостью леса/болот, дипломатией, культурными именами и титулами; безопасная миграция `v0.8.1 → v0.8.2` и DEV-переключатель в сухую пустошь (`src/ui/DevEnvironmentSection.tsx`).
 - **Проверки**: `tsc --noEmit` (0 ошибок), **111/111** модульных тестов (`src/sim/v082.test.ts` + регрессия), все файлы `src/` `≤ 350` строк, `PURE_OK`, `npm run build` и `npm run lint` — пройдено; живая проверка `playwright-cli` (`1280×720` и Portrait `390×844`, `overflowX: false`, `0` ошибок приложения: HUD `v0.8.2`, `CultureSelector` + 8 биомов + клик произвольной точки `(1156, 170)`, `DynastyModal` с титлом данов, `WorldMapModal`, переключение в `dry_heath` с блокировкой водных построек и скидкой на колодец).
 
+
+---
+
+## Отчёт №35 — v0.8.3 (Религия, Двоеверие и Имперские Епископы на базе v0.8.2)
+
+- **Версия и стыковка с v0.8.2**: `0.8.3` (`package.json`, `APP_VERSION = 'v0.8.3'`, `PROGRESS.md`); стартовые религии увязаны с `src/data/culturesConfig.ts` (франки 100% христиане, саксы ~30% двоеверие, даны `norse_pagan`, славяне `slavic_pagan`), 7 епископств/аббатств помечены `isBishopric: true` в `src/data/saxonyNodesData.ts`, риск *Kirchenbann* при скандале в `src/sim/familyRomance.ts`, `drawSpriteOrFallback` в `BuildingRenderer.ts` для `chapel` и `sacred_grove`, миграция `v0.8.2 → v0.8.3` в `src/sim/persistence.ts`.
+- **Исправления стыковки**: исправлены `vRel.label` в `src/ui/VillagerInspectorCard.tsx`, вызовы `dispatchMilitaryExpedition` / `SquadStanceId` / `moraleBonus` / `roundShield` в `src/sim/v083.test.ts`, счётчики построек/спрайтов в регрессионных тестах и компактность `src/data/buildingsConfig.ts` (`≤ 350` строк).
+- **Проверки**: `npx tsc --noEmit` — 0 ошибок (`TSC_OK`), все файлы `src/` `≤ 350` строк, `src/sim/` и `src/data/` чистые (`PURE_OK`), все **118/118** модульных тестов (`src/sim/*.test.ts`, включая `v082.test.ts` и `v083.test.ts`) пройдены, `npm run build` — успешно.

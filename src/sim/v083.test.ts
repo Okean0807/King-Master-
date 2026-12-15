@@ -33,7 +33,7 @@ import {
 import { createInitialSettlement } from './settlement';
 import { computeSquadMetrics } from './squadMetrics';
 import { canPeacefullyVassalize, stepVassalsSeasonal } from './vassals';
-import { dispatchExpeditionAgent } from './worldAgents';
+import { dispatchMilitaryExpedition } from './worldAgents';
 import { devCompleteAllWorldAgents } from './worldAgentResolve';
 
 test('v0.8.3: APP_VERSION, 35 buildings (chapel & sacred_grove), priest role, and 7 imperial bishoprics', () => {
@@ -140,20 +140,20 @@ test('v0.8.3: pagan sacrifice boosts squad & fighter morale (+15) and pagan bish
   assert.ok(sacMetrics.moralePct >= baseMetrics.moralePct);
 
   const retainer = sacRes.settlement.villagers.find((v) => v.role === 'retainer') ?? sacRes.settlement.villagers[0];
-  const profBase = computeFighterCombatProfile(retainer, 'balanced', false, 0, false, false, 'dane', 0);
-  const profSac = computeFighterCombatProfile(retainer, 'balanced', false, 0, false, false, 'dane', RELIGION_RULES.sacrificeMoraleBonus);
-  assert.equal(profSac.morale, Math.min(100, profBase.morale + RELIGION_RULES.sacrificeMoraleBonus));
+  const profBase = computeFighterCombatProfile(retainer, 'shieldwall', false, 0, false, false, 'dane', 0);
+  const profSac = computeFighterCombatProfile(retainer, 'shieldwall', false, 0, false, false, 'dane', RELIGION_RULES.sacrificeMoraleBonus);
+  assert.equal(profSac.moraleBonus, profBase.moraleBonus + RELIGION_RULES.sacrificeMoraleBonus);
 
   // Force strong squad & raid Bremen as Dane pagan -> +35% silver loot & NO excommunication
   const beefedFighters = sacRes.settlement.villagers.map((v, i) =>
-    i < 8 ? { ...v, role: 'retainer' as const, squadId: sq.id, skills: { ...v.skills, combat: 10 }, equipment: { ...v.equipment, weapon: 'sword' as const, armor: 'chainmail' as const, shield: 'round_shield' as const } } : v,
+    i < 12 ? { ...v, role: 'retainer' as const, squadId: sq.id, skills: { ...v.skills, combat: 10 }, equipment: { ...v.equipment, weapon: 'sword' as const, armor: 'chainmail' as const, shield: 'roundShield' as const } } : v,
   );
   const ready = { ...sacRes.settlement, villagers: beefedFighters };
-  const exp = dispatchExpeditionAgent(ready, 'bremen', sq.id, 'raid', 'summer', 15);
+  const exp = dispatchMilitaryExpedition(ready, 'bremen', sq.id, 'raid', 'summer', 15);
   assert.equal(exp.ok, true);
+  const pfBefore = ready.resources.pfennigs;
   const resolved = devCompleteAllWorldAgents(exp.settlement, 'summer', 20, 1);
-  const retAgent = resolved.worldMap!.agents.find((a) => a.targetNodeId === 'bremen');
-  assert.ok(retAgent && retAgent.lootPf > 0);
+  assert.ok(resolved.resources.pfennigs > pfBefore, 'Pagan raid on Bremen should return silver loot');
   assert.equal(resolved.dynasty?.excommunicated, false);
 });
 

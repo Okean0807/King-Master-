@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v0.8.2');
+  assert.equal(APP_VERSION, 'v0.8.3');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -115,7 +115,7 @@ test('Starting village places 2 Langhaus and 1 Speicher on free meadow tiles wit
   const map = generateWorldMap(842);
   const settlement = createInitialSettlement(map);
 
-  assert.equal(TIER1_BUILDING_ORDER.length, 13);
+  assert.equal(TIER1_BUILDING_ORDER.length, 15);
   assert.equal(settlement.population, 12);
   assert.equal(settlement.seedReserveLocked, true);
   assert.deepEqual(settlement.resources, STARTING_RESOURCES);

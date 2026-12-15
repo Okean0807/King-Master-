@@ -46,9 +46,9 @@ function createMockCtx() {
 }
 
 test('v0.6.2: APP_VERSION, sprite key catalog coverage, and public/sprites/manifest.json parsing', () => {
-  assert.equal(APP_VERSION, 'v0.8.2');
+  assert.equal(APP_VERSION, 'v0.8.3');
   assert.equal(TILE_SPRITE_KEYS.length, 7);
-  assert.equal(BUILDING_SPRITE_KEYS.length, 33);
+  assert.equal(BUILDING_SPRITE_KEYS.length, 35);
   assert.ok(UNIT_SPRITE_KEYS.length >= 20);
   assert.equal(ANIMAL_SPRITE_KEYS.length, 9);
   assert.equal(
