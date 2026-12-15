@@ -8,8 +8,10 @@ import type { EquipmentItemId, EquipmentSlot } from '../data/equipmentConfig';
 import type { HistoricalEventId } from '../data/eventsConfig';
 import type { LivestockSpeciesId } from '../data/livestockConfig';
 import type { RaidTypeId } from '../data/raidsConfig';
+import type { RareGoodId, TradeContractId } from '../data/deepTradeConfig';
 import type { ReligionId, TitheModeId } from '../data/religionConfig';
 import type { MerchantChannelId, TradeGoodId } from '../data/tradeConfig';
+import type { BarterGiveId, BarterTakeId } from '../sim/deepTrade';
 import type { PerkId } from '../data/traitsPerksConfig';
 import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
 import { DEFAULT_MAP_SEED, type HudMenuId, type SimSpeed } from '../data/worldConfig';
@@ -248,6 +250,16 @@ export interface GameStoreState {
   devAddPiety: (amount?: number) => void;
   devToggleExcommunication: () => void;
   devTriggerReligiousEvent: (eventId?: HistoricalEventId) => void;
+  executeBarter: (channel: MerchantChannelId, giveLots: Readonly<Partial<Record<BarterGiveId, number>>>, takeLots: Readonly<Partial<Record<BarterTakeId, number>>>) => ActionResult;
+  buyMarktrecht: (grantor: 'duke' | 'bishop') => ActionResult & { readonly summary?: string };
+  buyFairRareGood: (goodId: RareGoodId) => ActionResult & { readonly summary?: string };
+  toggleTradeContract: (contractId: TradeContractId) => ActionResult & { readonly summary?: string };
+  acceptCaravanEscort: () => ActionResult & { readonly summary?: string };
+  declineCaravanEscort: () => ActionResult & { readonly summary?: string };
+  devGrantMarktrecht: () => void;
+  devLaunchFairNow: () => void;
+  devSpawnEscortOffer: () => void;
+  devTriggerPriceSpike: (kind: 'salt' | 'grain' | 'iron') => void;
 }
 
 export const EMPTY_PLACEMENT: BuildPlacementState = {

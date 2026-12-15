@@ -36,6 +36,9 @@ import { evaluateGameOutcome } from './survival';
 import { executeTradeDeal, syncMerchantsForDay, type TradeDealResult } from './trade';
 import { serveVillagerMeal, stepVillagersAndConstruction } from './villagers';
 import { assignWatchtowerArcher, removeWatchtowerArcher, type WatchtowerActionResult } from './watchtower';
+import { stepCaravanEscortDaily } from './caravanEscort';
+import { stepDynamicPricesDaily } from './deepTrade';
+import { stepTradeFairsDaily } from './tradeFairs';
 import { stepWorldAgentsDaily } from './worldAgents';
 import { stepWorldMapDaily } from './worldTick';
 
@@ -314,7 +317,8 @@ export class SimulationEngine {
       const evtStep = stepHistoricalEventsDaily(afterRel, seasonOfDay, this.lastProcessedDay);
       const afterWorld = stepWorldMapDaily(evtStep.settlement, seasonOfDay, this.lastProcessedDay, this.map.seed);
       const afterEnv = stepEnvironmentDaily(this.map, afterWorld, seasonOfDay, this.lastProcessedDay);
-      this.settlement = stepVillagerProgressionDaily(stepWorldAgentsDaily(afterEnv, seasonOfDay, this.lastProcessedDay, yearOfDay), this.lastProcessedDay);
+      const afterTrade = stepCaravanEscortDaily(stepTradeFairsDaily(stepDynamicPricesDaily(afterEnv), seasonOfDay, dayOfYear, this.lastProcessedDay, isSeasonRollover), this.lastProcessedDay, this.map.seed);
+      this.settlement = stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay), this.lastProcessedDay);
       if (raidStep.raidArrived || evtStep.eventTriggered) this.setSpeed(0);
     }
     const cal = this.getCalendar();

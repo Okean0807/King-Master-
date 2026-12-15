@@ -21,6 +21,7 @@ import { buildSeasonalMercenaryOffers } from './mercenaries';
 import type { ActiveRaidState, BattleReport, PendingRaidWarning } from './raids';
 import { createInitialDynasty, type DynastyState } from './dynasty';
 import { createInitialSquads, type SquadState } from './squads';
+import { createInitialDeepTradeState, type DeepTradeState } from './deepTradeTypes';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS, type GameOutcomeState, type SettlementYearStats } from './survival';
 import { getMilitaryOrBaseFoodDemandKg } from './villagerNeeds';
@@ -152,6 +153,7 @@ export interface SettlementState {
   readonly paganApostate?: boolean;
   readonly religionUnrestUntilDay?: number;
   readonly bishopPunitiveRaidDay?: number;
+  readonly deepTrade?: DeepTradeState;
   readonly stats: SettlementYearStats;
   readonly outcome: GameOutcomeState;
 }
@@ -236,7 +238,7 @@ export function createInitialSettlement(
     dynasty: createInitialDynasty(map.seed, culture), activeEvent: null, lastHistoricalEventId: null, nextHistoricalEventDay: 18,
     eventWorkSpeedMult: 1, eventWorkSpeedUntilDay: null, riverBoatsCount: 0,
     worldMap: createInitialWorldMapState(map.seed, { startSiteId: opts.startSiteId, customCoords: opts.customCoords, culture }),
-    environment: createInitialEnvironmentState(), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
+    environment: createInitialEnvironmentState(), deepTrade: createInitialDeepTradeState(), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
   }, map.seed);
   return { ...withGen, relationships: initializeStartingRelationships(withGen.villagers, map.seed) };
 }

@@ -233,6 +233,7 @@ export const COMBAT_RULES = {
     spear: 10,
     sax: 11,
     sword: 15,
+    ulfberht_blade: 20,
     bow: 9,
   },
   armorDefense: {

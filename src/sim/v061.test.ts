@@ -23,7 +23,7 @@ function createMemoryStorage(): AudioStorageLike & { readonly dump: Record<strin
 }
 
 test('v0.6.1: SoundEngine headless graceful fallback, mute/volume persistence, and clean New Settlement reset', () => {
-  assert.equal(APP_VERSION, 'v0.8.3');
+  assert.equal(APP_VERSION, 'v0.8.4');
 
   // 1. Graceful fallback in headless Node environment without AudioContext
   const mem = createMemoryStorage();

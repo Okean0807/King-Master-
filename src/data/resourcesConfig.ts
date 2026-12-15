@@ -21,15 +21,8 @@ export type ResourceId =
   | 'bogOre'
   | 'iron'
   | 'silver'
-  | 'logs'
-  | 'wool'
-  | 'hides'
-  | 'furs'
-  | 'leather'
-  | 'cloth'
-  | 'tools'
-  | 'warmClothes'
-  | 'pfennigs';
+  | 'logs' | 'wool' | 'hides' | 'furs' | 'leather' | 'cloth' | 'frisian_cloth'
+  | 'wine' | 'amber' | 'tools' | 'warmClothes' | 'pfennigs';
 
 export type ResourceInventory = Record<ResourceId, number>;
 
@@ -43,32 +36,10 @@ export interface ResourceMeta {
 }
 
 export const RESOURCE_ORDER: readonly ResourceId[] = [
-  'grain',
-  'flour',
-  'dairy',
-  'meatFresh',
-  'offal',
-  'meatSalted',
-  'ale',
-  'salt',
-  'firewood',
-  'charcoal',
-  'hay',
-  'logs',
-  'stone',
-  'clay',
-  'bones',
-  'wool',
-  'bogOre',
-  'iron',
-  'silver',
-  'hides',
-  'furs',
-  'leather',
-  'cloth',
-  'tools',
-  'warmClothes',
-  'pfennigs',
+  'grain', 'flour', 'dairy', 'meatFresh', 'offal', 'meatSalted', 'ale', 'wine',
+  'salt', 'firewood', 'charcoal', 'hay', 'logs', 'stone', 'clay', 'bones',
+  'wool', 'bogOre', 'iron', 'silver', 'amber', 'hides', 'furs', 'leather',
+  'cloth', 'frisian_cloth', 'tools', 'warmClothes', 'pfennigs',
 ];
 
 export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
@@ -250,35 +221,16 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
     unit: 'пф.',
     category: 'currency',
   },
+  wine: { id: 'wine', label: 'Рейнское вино', unit: 'л', category: 'goods', note: 'Усиливает пиры (+15 Настроя) и обряды (+5 Благочестия)' },
+  frisian_cloth: { id: 'frisian_cloth', label: 'Фризское сукно', unit: 'шт.', category: 'goods', note: 'Элитная ткань для подарков и ярмарок (+Престиж)' },
+  amber: { id: 'amber', label: 'Балтийский янтарь', unit: 'кг', category: 'goods', note: 'Ценный товар для спекуляций и бартера' },
 };
 
 export const STARTING_RESOURCES: Readonly<ResourceInventory> = {
-  grain: 180,
-  flour: 0,
-  dairy: 0,
-  meatFresh: 120,
-  offal: 0,
-  meatSalted: 0,
-  ale: 0,
-  salt: 0,
-  bones: 15,
-  logs: 30,
-  firewood: 900,
-  charcoal: 0,
-  hay: 0,
-  stone: 600,
-  clay: 400,
-  wool: 0,
-  bogOre: 0,
-  iron: 0,
-  silver: 0,
-  hides: 3,
-  furs: 2,
-  leather: 0,
-  cloth: 0,
-  tools: 3,
-  warmClothes: 6,
-  pfennigs: 80,
+  grain: 180, flour: 0, dairy: 0, meatFresh: 120, offal: 0, meatSalted: 0,
+  ale: 0, wine: 0, salt: 0, bones: 15, logs: 30, firewood: 900, charcoal: 0, hay: 0,
+  stone: 600, clay: 400, wool: 0, bogOre: 0, iron: 0, silver: 0, amber: 0,
+  hides: 3, furs: 2, leather: 0, cloth: 0, frisian_cloth: 0, tools: 3, warmClothes: 6, pfennigs: 80,
 };
 
 export const ECONOMY_RULES = {

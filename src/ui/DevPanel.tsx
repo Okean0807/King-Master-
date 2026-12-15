@@ -5,6 +5,7 @@ import { useGameStore } from '../store/gameStore';
 import { DevBreedingSection } from './DevBreedingSection';
 import { DevEnvironmentSection } from './DevEnvironmentSection';
 import { DevSocialSection } from './DevSocialSection';
+import { DevTradeSection } from './DevTradeSection';
 
 export function DevPanel() {
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
@@ -267,6 +268,8 @@ export function DevPanel() {
           </div>
         </section>
 
+        <div className="divider-iron" />
+        <DevTradeSection onFeedback={setFeedback} />
         <div className="divider-iron" />
 
         {/* Section 4: Villagers & Merchants */}

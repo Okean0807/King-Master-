@@ -7,6 +7,7 @@ export type EquipmentItemId =
   | 'spear'
   | 'sax'
   | 'sword'
+  | 'ulfberht_blade'
   | 'bow'
   | 'roundShield'
   | 'gambeson'
@@ -57,6 +58,7 @@ export const EQUIPMENT_ORDER: readonly EquipmentItemId[] = [
   'spear',
   'sax',
   'sword',
+  'ulfberht_blade',
   'bow',
   'roundShield',
   'gambeson',
@@ -122,6 +124,21 @@ export const EQUIPMENT_CONFIG: Record<EquipmentItemId, EquipmentItemConfig> = {
     sellPfennigs: 55,
     weightKg: 1.8,
     damageBonus: 20,
+    soldByMerchants: false,
+    overlandStock: 0,
+    riverStock: 0,
+  },
+  ulfberht_blade: {
+    id: 'ulfberht_blade',
+    slot: 'weapon',
+    label: 'Клинок Ulfberht',
+    statSummary: 'Урон +30% (реликвия франкских кузнецов)',
+    craftCost: { iron: 4, charcoal: 25 },
+    craftDays: 5,
+    buyPfennigs: 160,
+    sellPfennigs: 95,
+    weightKg: 1.5,
+    damageBonus: 26,
     soldByMerchants: false,
     overlandStock: 0,
     riverStock: 0,
@@ -210,6 +227,7 @@ export function createEmptyEquipmentStock(): EquipmentStock {
     spear: 0,
     sax: 0,
     sword: 0,
+    ulfberht_blade: 0,
     bow: 0,
     roundShield: 0,
     gambeson: 0,

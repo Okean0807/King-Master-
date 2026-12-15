@@ -8,6 +8,7 @@ import {
 import { SETTLEMENT_TIER_META } from '../sim/progression';
 import type { SeasonId } from '../data/worldConfig';
 import type { SettlementState } from '../sim/settlement';
+import { getNodePriceDistortionLabels } from '../sim/deepTrade';
 import { computeExpeditionFoodCostKg, getBusyExpeditionSquadIds } from '../sim/worldAgents';
 import {
   canReachByRiver,
@@ -120,6 +121,15 @@ export function WorldMapNodeCard({
         <span aria-hidden="true">{weatherInfo.icon}</span>
         <span className="font-medium leading-tight">{weatherInfo.text}</span>
       </div>
+      {getNodePriceDistortionLabels(settlement, nodeId).length > 0 && (
+        <div className="flex flex-wrap gap-1" data-testid="wm-price-distortions">
+          {getNodePriceDistortionLabels(settlement, nodeId).map((lbl) => (
+            <span key={lbl} className="px-1.5 py-0.5 rounded bg-[#3b1c15] border border-[#c45b33] text-[10px] font-semibold text-[#ffd7be]">
+              {lbl}
+            </span>
+          ))}
+        </div>
+      )}
 
       {!isCapital && (
         <WorldMapBishopSection cfg={cfg} settlement={settlement} onFeedback={(ok, text) => setFeedback({ ok, text })} />

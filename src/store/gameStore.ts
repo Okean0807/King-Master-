@@ -14,6 +14,7 @@ import { canAssignVillagerRole } from '../sim/estates';
 import { generateMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
+import { createDeepTradeActions } from './deepTradeActions';
 import { createDynastyActions } from './dynastyActions';
 import { createRaidActions } from './raidActions';
 import { createReligionActions } from './religionActions';
@@ -341,5 +342,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     ...createDynastyActions(set, get),
     ...createWorldMapActions(set, get),
     ...createReligionActions(set, get, applyEngineResult),
+    ...createDeepTradeActions(set, get),
   };
 });

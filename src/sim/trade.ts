@@ -15,6 +15,7 @@ import { getCultureTradeDiplomacyMult, getSettlementCulture } from './cultureMod
 import { appendEventLogs } from './economy';
 import { isRiverPortFlooded } from './disasterTypes';
 import { computeCustomsTollPfennigs, computeTavernVisitBonusPfennigs, getRiverTradeMultiplier } from './tier4';
+import { getDynamicPriceMult } from './deepTrade';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 
 export interface MerchantVisitState {
@@ -114,9 +115,8 @@ export function syncMerchantsForDay(
     const riverless = !biomeCfg.hasRiver && !biomeCfg.hasCoast;
     const schedule = channel === 'overland' && riverless ? [20, 42, 65, 88, 110, 133, 155] : cfg.scheduleDaysOfYear;
     const arrivalDay = findActiveArrivalDay(schedule, dayOfYear, cfg.stayDays);
-    if (arrivalDay === null) {
-      return null;
-    }
+    if (arrivalDay === null) return null;
+    if (channel === 'overland' && state.deepTrade?.roadUnsafe && (arrivalDay + year * 7) % 5 < 2) return null;
     const visitKey = `${channel}-y${year}-d${arrivalDay}`;
     const departDay = arrivalDay + cfg.stayDays;
     const daysRemaining = Math.max(1, departDay - dayOfYear);
@@ -131,7 +131,8 @@ export function syncMerchantsForDay(
 
     const isWinterSled = channel === 'overland' && season === 'winter';
     const cultureTradeMult = getCultureTradeDiplomacyMult(getSettlementCulture(state));
-    const mult = channel === 'river' ? riverMult : biomeCfg.caravanCargoMult * cultureTradeMult;
+    const fairMult = state.deepTrade?.activeFair?.active ? 3 : 1;
+    const mult = (channel === 'river' ? riverMult : biomeCfg.caravanCargoMult * cultureTradeMult) * fairMult;
     const bonusPf = computeTavernVisitBonusPfennigs(state, totalDayNumber + (channel === 'river' ? 11 : 3));
     if (bonusPf > 0) {
       tavernIncomePf += bonusPf;
@@ -244,7 +245,13 @@ export function executeTradeDeal(
   }
 
   const good = TRADE_GOODS[goodId];
-  const prices = getMerchantLotPrices(goodId, channel, season);
+  const basePrices = getMerchantLotPrices(goodId, channel, season);
+  const dynMult = getDynamicPriceMult(state, 'engern', goodId);
+  const unsafeBuyMult = state.deepTrade?.roadUnsafe ? 1.2 : 1;
+  const prices = {
+    sellPfennigs: Math.max(1, Math.round(basePrices.sellPfennigs * dynMult)),
+    buyPfennigs: Math.max(1, Math.round(basePrices.buyPfennigs * dynMult * unsafeBuyMult)),
+  };
   const res: ResourceInventory = { ...state.resources };
   const nextStock = { ...visit.stockLots };
 

@@ -704,3 +704,14 @@
 - **Версия и стыковка с v0.8.2**: `0.8.3` (`package.json`, `APP_VERSION = 'v0.8.3'`, `PROGRESS.md`); стартовые религии увязаны с `src/data/culturesConfig.ts` (франки 100% христиане, саксы ~30% двоеверие, даны `norse_pagan`, славяне `slavic_pagan`), 7 епископств/аббатств помечены `isBishopric: true` в `src/data/saxonyNodesData.ts`, риск *Kirchenbann* при скандале в `src/sim/familyRomance.ts`, `drawSpriteOrFallback` в `BuildingRenderer.ts` для `chapel` и `sacred_grove`, миграция `v0.8.2 → v0.8.3` в `src/sim/persistence.ts`.
 - **Исправления стыковки**: исправлены `vRel.label` в `src/ui/VillagerInspectorCard.tsx`, вызовы `dispatchMilitaryExpedition` / `SquadStanceId` / `moraleBonus` / `roundShield` в `src/sim/v083.test.ts`, счётчики построек/спрайтов в регрессионных тестах и компактность `src/data/buildingsConfig.ts` (`≤ 350` строк).
 - **Проверки**: `npx tsc --noEmit` — 0 ошибок (`TSC_OK`), все файлы `src/` `≤ 350` строк, `src/sim/` и `src/data/` чистые (`PURE_OK`), все **118/118** модульных тестов (`src/sim/*.test.ts`, включая `v082.test.ts` и `v083.test.ts`) пройдены, `npm run build` — успешно.
+
+---
+
+## Отчёт №36 — v0.8.4 (Глубокая торговля: бартер, Marktrecht, Jahrmarkt, Geleitrecht и контракты)
+
+- **Версия**: `0.8.4` (`package.json`, `APP_VERSION = 'v0.8.4'`, бейдж HUD, `PROGRESS.md`).
+- **Редкие товары и конфиг (`src/data/deepTradeConfig.ts`, `src/data/resourcesConfig.ts`, `src/data/equipmentConfig.ts`, `src/data/raidsConfig.ts`)**: `wine` (л, 18 пф.), `frisian_cloth` (шт., 45 пф.), `ulfberht_blade` (шт., 160 пф., `+30%` урона в бою), `amber` (кг, 32 пф.).
+- **Прямой бартер, динамические цены и безопасность трактов (`src/sim/deepTrade.ts`, `src/sim/trade.ts`)**: прямой бартер даже при `0 пф.` в казне (`netPf <= 0`), ежедневный пересчёт региональных коэффициентов (`0.65×..2.4×`) от войн в Люнебурге/Гарце и засухи/паводка/саранчи, штраф опасных трактов (`−40%` обозов, `+20%` наценка покупки).
+- **Marktrecht, Jahrmarkt, Geleitrecht и контракты (`src/sim/tradeFairs.ts`, `src/sim/caravanEscort.ts`)**: выкуп грамоты у герцога или епископа, 2 сезонные ярмарки в год (`5` дн., `×3` груз, пошлина `25–80 пф.`, `+10` Настроя), конвои *Geleitrecht* (`3–5` бойцов на `4–7` дн., `45–110 пф.`, `±tradeReputation`), до `2` сезонных контрактов Тира 4–5.
+- **UI, DEV и миграция (`src/ui/TradeBarterView.tsx`, `src/ui/TradeFairsTab.tsx`, `src/ui/TradeEscortTab.tsx`, `src/ui/TradePanel.tsx`, `src/ui/WorldMapNodeCard.tsx`, `src/ui/DevTradeSection.tsx`, `src/sim/deepTradePersistence.ts`)**: вкладки бартера, ярмарок и конвоев, ценовые перекосы в карточке узла, 4 DEV-кнопки, миграция `v0.8.3 → v0.8.4`.
+- **Проверки**: `npx tsc --noEmit` (`TSC_OK`), все файлы `≤ 350` строк, `PURE_OK`, **123/123** модульных тестов (`src/sim/v084.test.ts` + регрессия), `npm run build` — успешно.
