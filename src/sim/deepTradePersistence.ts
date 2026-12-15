@@ -43,3 +43,10 @@ export function normalizeDeepTradeState(raw: unknown): DeepTradeState {
     lastContractSeason: Math.max(0, Math.floor(num(raw.lastContractSeason, 0))),
   };
 }
+
+export function normalizePrisoners(raw: unknown): readonly import('./prisonersDeep').PrisonerRecord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p): p is import('./prisonersDeep').PrisonerRecord => isRec(p) && typeof p.id === 'string' && typeof p.name === 'string')
+    .slice(0, 24);
+}

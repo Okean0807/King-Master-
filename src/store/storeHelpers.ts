@@ -260,6 +260,21 @@ export interface GameStoreState {
   devLaunchFairNow: () => void;
   devSpawnEscortOffer: () => void;
   devTriggerPriceSpike: (kind: 'salt' | 'grain' | 'iron') => void;
+  startExpeditionTacticalBattle: () => void;
+  resolveEncounterAutoBattle: () => void;
+  stepExpeditionBattleTick: (dtSec: number) => void;
+  setExpeditionBattleStance: (stance: SquadStanceId) => void;
+  setExpeditionBattleRally: (x: number, y: number) => void;
+  toggleExpeditionBattlePause: () => void;
+  triggerExpeditionBattleAbility: () => void;
+  retreatExpeditionBattle: () => void;
+  finishExpeditionBattle: () => void;
+  ransomPrisoner: (id: string) => ActionResult & { readonly summary?: string };
+  enslavePrisoner: (id: string) => ActionResult & { readonly summary?: string };
+  recruitPrisoner: (id: string) => ActionResult & { readonly summary?: string };
+  releaseOrSellPrisoner: (id: string, mode: 'mercy' | 'market') => ActionResult & { readonly summary?: string };
+  devStartTestExpeditionBattle: () => void;
+  devAddTestPrisoners: () => void;
 }
 
 export const EMPTY_PLACEMENT: BuildPlacementState = {

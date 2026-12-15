@@ -22,6 +22,8 @@ import type { ActiveRaidState, BattleReport, PendingRaidWarning } from './raids'
 import { createInitialDynasty, type DynastyState } from './dynasty';
 import { createInitialSquads, type SquadState } from './squads';
 import { createInitialDeepTradeState, type DeepTradeState } from './deepTradeTypes';
+import type { ExpeditionBattleState, PendingExpeditionEncounter } from './expeditionBattle';
+import type { PrisonerRecord } from './prisonersDeep';
 import { createInitialTradeChannels, type TradeChannelsState } from './trade';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS, type GameOutcomeState, type SettlementYearStats } from './survival';
 import { getMilitaryOrBaseFoodDemandKg } from './villagerNeeds';
@@ -154,6 +156,9 @@ export interface SettlementState {
   readonly religionUnrestUntilDay?: number;
   readonly bishopPunitiveRaidDay?: number;
   readonly deepTrade?: DeepTradeState;
+  readonly prisoners?: readonly PrisonerRecord[];
+  readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null;
+  readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly stats: SettlementYearStats;
   readonly outcome: GameOutcomeState;
 }

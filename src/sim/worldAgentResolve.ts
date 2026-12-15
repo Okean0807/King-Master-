@@ -3,6 +3,7 @@ import { SAXONY_NODE_BY_ID, WORLD_AGENT_RULES } from '../data/saxonyMapConfig';
 import type { SeasonId } from '../data/worldConfig';
 import { inflictExcommunication, isBishopricNodeConfig } from './bishops';
 import { getCultureRaidLootMult, getCultureTradeDiplomacyMult } from './cultureModifiers';
+import { pickBattlegroundKind, type PendingExpeditionEncounter } from './expeditionBattle';
 import { appendDynastyChronicle } from './dynastyTypes';
 import { appendEventLogs } from './economyHelpers';
 import { getSettlementReligion } from './religion';
@@ -212,6 +213,7 @@ export function stepWorldAgentsDaily(
   season: SeasonId,
   dayNumber: number,
   year: number,
+  interactiveEncounters = false,
 ): SettlementState {
   const wm = settlement.worldMap;
   if (!wm || wm.agents.length === 0) return settlement;
@@ -235,6 +237,28 @@ export function stepWorldAgentsDaily(
     const agent = spoiledGrain !== rawAgent.sentGrainKg ? { ...rawAgent, sentGrainKg: spoiledGrain } : rawAgent;
     const progressed = agent.progressDays + stepInc;
     if (agent.phase === 'outbound' && progressed >= agent.oneWayDays) {
+      if (interactiveEncounters && agent.type === 'expedition' && !cur.pendingExpeditionEncounter && !cur.activeExpeditionBattle) {
+        const cfg = SAXONY_NODE_BY_ID[agent.targetNodeId];
+        const node = nextNodes[agent.targetNodeId];
+        if (cfg && node) {
+          const encounter: PendingExpeditionEncounter = {
+            id: `enc-${agent.id}-${dayNumber}`,
+            agentId: agent.id,
+            targetNodeId: cfg.id,
+            targetName: cfg.name,
+            faction: cfg.faction,
+            battlegroundKind: pickBattlegroundKind(cfg.id, agent.expeditionMode ?? 'raid'),
+            enemyCount: Math.max(2, node.garrison),
+            mode: agent.expeditionMode ?? 'raid',
+            squadId: agent.squadId ?? 'squad-1',
+            fighterIds: agent.fighterIds ?? [],
+            season,
+          };
+          cur = { ...cur, pendingExpeditionEncounter: encounter };
+          remaining.push({ ...agent, progressDays: agent.oneWayDays });
+          continue;
+        }
+      }
       const resolved = resolveArrivalAtTarget(cur, nextNodes, agent, season, dayNumber, year);
       cur = resolved.settlement;
       remaining.push(resolved.agent);

@@ -20,6 +20,7 @@ import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from 
 import { isOnMilitaryDuty, syncSquadBannerBearers } from './squads';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 import { getWatchtowerEffects } from './watchtower';
+import { capturePrisonersFromBattle } from './prisonersDeep';
 
 export interface FighterCombatProfile {
   readonly attack: number;
@@ -210,23 +211,17 @@ export function finalizeRaidBattle(
         : `Поражение в набеге «${cfg.title}» (потеряно ${raid.lootedPfennigs} пф., ${raid.lootedGrainKg} кг зерна).`,
   };
 
-  const afterBattle = syncSquadBannerBearers({
-    ...settlement,
-    population: syncedHousing.villagers.length,
-    villagers: syncedHousing.villagers,
-    buildings: syncedHousing.buildings,
-    resources: nextResources,
-    equipmentStock: nextStock,
-    squads: cleanedSquads,
-    activeRaid: null,
-    lastBattleReport: report,
-    stats: {
-      ...settlement.stats,
-      deathsCount: settlement.stats.deathsCount + deadIds.size,
-      raidsRepelled: (settlement.stats.raidsRepelled ?? 0) + (outcome === 'victory' ? 1 : 0),
-    },
+  let afterBattle = syncSquadBannerBearers({
+    ...settlement, population: syncedHousing.villagers.length, villagers: syncedHousing.villagers, buildings: syncedHousing.buildings,
+    resources: nextResources, equipmentStock: nextStock, squads: cleanedSquads, activeRaid: null, lastBattleReport: report,
+    stats: { ...settlement.stats, deathsCount: settlement.stats.deathsCount + deadIds.size, raidsRepelled: (settlement.stats.raidsRepelled ?? 0) + (outcome === 'victory' ? 1 : 0) },
     eventLog: appendEventLogs(settlement.eventLog, [log, ...redeemed.logs]),
   });
+  if (prisonersCount > 0) {
+    const faction = raid.type === 'danes' ? 'danes' : 'bandits';
+    const cap = Array.from({ length: prisonersCount }, () => ({ combatSkill: 3, isNoble: false, routed: true }));
+    afterBattle = capturePrisonersFromBattle(afterBattle, cap, faction, cfg.title, dayNumber, dayNumber * 13).settlement;
+  }
   if (deadVillagers.length === 0) return afterBattle;
   const withChronicle = recordClanBatchEvents(
     afterBattle,

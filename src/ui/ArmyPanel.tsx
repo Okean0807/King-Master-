@@ -5,8 +5,9 @@ import { useGameStore } from '../store/gameStore';
 import { ArmyMercenariesTab } from './ArmyMercenariesTab';
 import { ArmyRetinueTab } from './ArmyRetinueTab';
 import { ArmySquadsTab } from './ArmySquadsTab';
+import { PrisonersPanel } from './PrisonersPanel';
 
-type ArmyTabId = 'squads' | 'retinue' | 'mercenaries';
+type ArmyTabId = 'squads' | 'retinue' | 'mercenaries' | 'prisoners';
 
 export function ArmyPanel() {
   const settlement = useGameStore((s) => s.settlement);
@@ -17,6 +18,7 @@ export function ArmyPanel() {
   const armedCount = settlement.villagers.filter((v) => isOnMilitaryDuty(settlement, v)).length;
   const militiaCount = settlement.villagers.filter((v) => isMilitiaActiveMember(settlement, v)).length;
   const forecast = getSeasonalWageForecast(settlement);
+  const prisonersCount = (settlement.prisoners ?? []).length;
 
   return (
     <section
@@ -46,40 +48,35 @@ export function ArmyPanel() {
         </button>
       </div>
 
-      {/* 3 compact tabs */}
-      <div className="grid grid-cols-3 gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#19130d] shrink-0">
+      {/* 4 compact tabs */}
+      <div className="grid grid-cols-4 gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#19130d] shrink-0">
         <button
-          type="button"
-          tabIndex={-1}
-          data-testid="army-tab-squads"
+          type="button" tabIndex={-1} data-testid="army-tab-squads"
           onClick={() => { setTab('squads'); setNotice(null); }}
-          className={`btn-iron min-h-[32px] px-1.5 text-[10px] sm:text-[11px] font-semibold cursor-pointer ${
-            tab === 'squads' ? 'btn-iron-active' : ''
-          }`}
+          className={`btn-iron min-h-[32px] px-1 text-[10px] font-semibold cursor-pointer truncate ${tab === 'squads' ? 'btn-iron-active' : ''}`}
         >
-          Отряды и Ополчение
+          Отряды
         </button>
         <button
-          type="button"
-          tabIndex={-1}
-          data-testid="army-tab-retinue"
+          type="button" tabIndex={-1} data-testid="army-tab-retinue"
           onClick={() => { setTab('retinue'); setNotice(null); }}
-          className={`btn-iron min-h-[32px] px-1.5 text-[10px] sm:text-[11px] font-semibold cursor-pointer ${
-            tab === 'retinue' ? 'btn-iron-active' : ''
-          }`}
+          className={`btn-iron min-h-[32px] px-1 text-[10px] font-semibold cursor-pointer truncate ${tab === 'retinue' ? 'btn-iron-active' : ''}`}
         >
           Дружина ({forecast.retainerCount})
         </button>
         <button
-          type="button"
-          tabIndex={-1}
-          data-testid="army-tab-mercenaries"
+          type="button" tabIndex={-1} data-testid="army-tab-mercenaries"
           onClick={() => { setTab('mercenaries'); setNotice(null); }}
-          className={`btn-iron min-h-[32px] px-1.5 text-[10px] sm:text-[11px] font-semibold cursor-pointer ${
-            tab === 'mercenaries' ? 'btn-iron-active' : ''
-          }`}
+          className={`btn-iron min-h-[32px] px-1 text-[10px] font-semibold cursor-pointer truncate ${tab === 'mercenaries' ? 'btn-iron-active' : ''}`}
         >
           Наёмники ({forecast.mercenaryCount})
+        </button>
+        <button
+          type="button" tabIndex={-1} data-testid="army-tab-prisoners"
+          onClick={() => { setTab('prisoners'); setNotice(null); }}
+          className={`btn-iron min-h-[32px] px-1 text-[10px] font-semibold cursor-pointer truncate ${tab === 'prisoners' ? 'btn-iron-active' : ''}`}
+        >
+          Пленные ({prisonersCount})
         </button>
       </div>
 
@@ -93,6 +90,7 @@ export function ArmyPanel() {
         {tab === 'squads' && <ArmySquadsTab settlement={settlement} onNotice={setNotice} />}
         {tab === 'retinue' && <ArmyRetinueTab settlement={settlement} onNotice={setNotice} />}
         {tab === 'mercenaries' && <ArmyMercenariesTab settlement={settlement} onNotice={setNotice} />}
+        {tab === 'prisoners' && <PrisonersPanel settlement={settlement} onNotice={setNotice} />}
       </div>
     </section>
   );

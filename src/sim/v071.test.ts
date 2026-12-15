@@ -36,7 +36,7 @@ function makeBuilding(id: string, typeId: BuildingInstance['typeId'], x: number,
 }
 
 test('v0.7.1.2: APP_VERSION is v0.7.1.2 and seasonal daylight is longer in summer than winter', () => {
-  assert.equal(APP_VERSION, 'v0.8.4');
+  assert.equal(APP_VERSION, 'v0.9.1');
 
   const summerMid = getDayNightState('summer', 0.65);
   const winterMid = getDayNightState('winter', 0.65);

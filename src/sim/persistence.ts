@@ -35,7 +35,7 @@ import {
 import type { BuildingInstance, SettlementState } from './settlement';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS } from './survival';
 import { createInitialTradeChannels } from './trade';
-import { normalizeDeepTradeState } from './deepTradePersistence';
+import { normalizeDeepTradeState, normalizePrisoners } from './deepTradePersistence';
 import { normalizeWorldMapState } from './worldTick';
 
 export const SAVE_STORAGE_KEY = 'king-master-save-v1';
@@ -285,6 +285,9 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       ...(isFiniteNum(s.religionUnrestUntilDay) ? { religionUnrestUntilDay: Math.max(0, Math.floor(s.religionUnrestUntilDay)) } : {}),
       ...(isFiniteNum(s.bishopPunitiveRaidDay) ? { bishopPunitiveRaidDay: Math.max(0, Math.floor(s.bishopPunitiveRaidDay)) } : {}),
       deepTrade: normalizeDeepTradeState(s.deepTrade),
+      prisoners: normalizePrisoners(s.prisoners),
+      pendingExpeditionEncounter: null,
+      activeExpeditionBattle: null,
       stats,
       outcome: normalizeOutcome(s.outcome),
     };

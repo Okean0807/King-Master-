@@ -318,8 +318,8 @@ export class SimulationEngine {
       const afterWorld = stepWorldMapDaily(evtStep.settlement, seasonOfDay, this.lastProcessedDay, this.map.seed);
       const afterEnv = stepEnvironmentDaily(this.map, afterWorld, seasonOfDay, this.lastProcessedDay);
       const afterTrade = stepCaravanEscortDaily(stepTradeFairsDaily(stepDynamicPricesDaily(afterEnv), seasonOfDay, dayOfYear, this.lastProcessedDay, isSeasonRollover), this.lastProcessedDay, this.map.seed);
-      this.settlement = stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay), this.lastProcessedDay);
-      if (raidStep.raidArrived || evtStep.eventTriggered) this.setSpeed(0);
+      this.settlement = stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay, true), this.lastProcessedDay);
+      if (raidStep.raidArrived || evtStep.eventTriggered || this.settlement.pendingExpeditionEncounter) this.setSpeed(0);
     }
     const cal = this.getCalendar();
     this.settlement = syncMerchantsForDay(this.settlement, cal.year, cal.season, cal.dayOfYear, cal.totalDaysElapsed + 1);

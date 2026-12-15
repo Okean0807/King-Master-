@@ -22,6 +22,7 @@ import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './Hud
 import { NewSettlementModal } from './NewSettlementModal';
 import { OutcomeModal } from './OutcomeModal';
 import { PlacementConfirmBar } from './PlacementConfirmBar';
+import { ExpeditionBattleModal } from './ExpeditionBattleModal';
 import { RaidModals } from './RaidModals';
 import { ReligionModal } from './ReligionModal';
 import { SelectionPanel } from './SelectionPanel';
@@ -250,6 +251,7 @@ export function Hud() {
       <WorldMapModal />
       <EventModal />
       <RaidModals />
+      <ExpeditionBattleModal />
       <OutcomeModal />
     </div>
   );

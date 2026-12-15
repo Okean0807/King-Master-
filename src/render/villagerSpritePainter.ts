@@ -27,6 +27,7 @@ export interface FigureDrawOptions {
   readonly walkPhase?: number;
   readonly isMoving?: boolean;
   readonly isPortrait?: boolean;
+  readonly isMounted?: boolean;
 }
 
 function drawLegs(ctx: CanvasRenderingContext2D, walkPhase: number, isMoving: boolean): void {
@@ -67,6 +68,7 @@ export function drawBattleBrothersFigure(
     walkPhase = 0,
     isMoving = false,
     isPortrait = false,
+    isMounted = false,
   } = options;
   const app = v.appearance;
   const tool = VILLAGER_ROLES[v.role]?.tool ?? 'stave';
@@ -82,16 +84,40 @@ export function drawBattleBrothersFigure(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Soft oval ground shadow beneath boots
+  // Soft oval ground shadow beneath boots or mount
   if (showShadow) {
     ctx.fillStyle = 'rgba(15, 11, 7, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(0, 15.6, 9.8, 4.0, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, isMounted ? 18.2 : 15.6, isMounted ? 14.5 : 9.8, 4.0, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  drawLegs(ctx, walkPhase, isMoving);
-  ctx.translate(0, bobOffset);
+  if (isMounted) {
+    ctx.save();
+    if (v.facing < 0) ctx.scale(-1, 1);
+    drawSpriteOrFallback(ctx, 'animal:warhorse', -16, 0, 32, 22, () => {
+      ctx.fillStyle = '#5a3b23';
+      ctx.strokeStyle = VILLAGER_INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 12.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(7, 7);
+      ctx.lineTo(13, 1);
+      ctx.lineTo(16, 4);
+      ctx.lineTo(11, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+    ctx.translate(0, -5 + bobOffset);
+  } else {
+    drawLegs(ctx, walkPhase, isMoving);
+    ctx.translate(0, bobOffset);
+  }
 
   if (v.role === 'hunter') {
     ctx.save();

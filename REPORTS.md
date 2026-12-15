@@ -715,3 +715,15 @@
 - **Marktrecht, Jahrmarkt, Geleitrecht и контракты (`src/sim/tradeFairs.ts`, `src/sim/caravanEscort.ts`)**: выкуп грамоты у герцога или епископа, 2 сезонные ярмарки в год (`5` дн., `×3` груз, пошлина `25–80 пф.`, `+10` Настроя), конвои *Geleitrecht* (`3–5` бойцов на `4–7` дн., `45–110 пф.`, `±tradeReputation`), до `2` сезонных контрактов Тира 4–5.
 - **UI, DEV и миграция (`src/ui/TradeBarterView.tsx`, `src/ui/TradeFairsTab.tsx`, `src/ui/TradeEscortTab.tsx`, `src/ui/TradePanel.tsx`, `src/ui/WorldMapNodeCard.tsx`, `src/ui/DevTradeSection.tsx`, `src/sim/deepTradePersistence.ts`)**: вкладки бартера, ярмарок и конвоев, ценовые перекосы в карточке узла, 4 DEV-кнопки, миграция `v0.8.3 → v0.8.4`.
 - **Проверки**: `npx tsc --noEmit` (`TSC_OK`), все файлы `≤ 350` строк, `PURE_OK`, **123/123** модульных тестов (`src/sim/v084.test.ts` + регрессия), `npm run build` — успешно.
+
+
+---
+
+## Отчёт №37 — v0.9.1 (Тактические бои на карте Саксонии, конница Panzerreiter и система пленных)
+
+- **Версия**: `0.9.1` (`package.json`, `APP_VERSION = 'v0.9.1'`, бейдж HUD, `PROGRESS.md`).
+- **Выездные тактические бои (`src/data/expeditionBattleConfig.ts`, `src/sim/expeditionBattle.ts`, `src/sim/expeditionBattleEngine.ts`, `src/sim/worldAgentResolve.ts`)**: при бое отряда на карте открывается выбор «Командовать лично / Автобой»; генерируется временное поле боя `48×36` под биом без мутации карты столицы, с паузой, приказами отрядов, победой по бегству/отступлению и переносом HP, травм, опыта, искупления `deserter` и трофеев.
+- **Конница Panzerreiter (`src/sim/cavalryCombat.ts`, `src/render/villagerSpritePainter.ts`)**: дружинники с боевым конём получают `+60%` скорости (`+swift`), «Конный натиск» (`+45%` урона `+mighty`, `-15` морали цели) и контр-урон от «Стены щитов» с копьями; добавлен слой `animal:warhorse` через `drawSpriteOrFallback`.
+- **Система пленных (`src/sim/prisonersDeep.ts`, `src/sim/combatAuto.ts`, `src/ui/PrisonersPanel.tsx`, `src/ui/ArmyPanel.tsx`)**: пленение с сохранением имени, культуры, навыка, статуса знатности и фракции; 4 действия: Выкуп, Обращение в кнехтов, Перевербовка в дружину (`deserter`), Отпустить за милосердие / Продать на торге.
+- **Рендер, UI, DEV и миграция (`src/render/ExpeditionBattleRenderer.ts`, `src/ui/ExpeditionBattleModal.tsx`, `src/ui/DevBattleSection.tsx`, `src/sim/deepTradePersistence.ts`, `src/sim/persistence.ts`)**: интерактивный Canvas тактического боя, вкладка «Пленные», 2 DEV-кнопки, миграция `v0.8.4 → v0.9.1`.
+- **Проверки**: `npx tsc --noEmit` (`0` ошибок), все файлы `≤ 350` строк, `PURE_OK`, **127/127** модульных тестов (`src/sim/*.test.ts`, включая `v091.test.ts`), `npm run build` — успешно; браузер (`127.0.0.1:4173`, Portrait `390×844` + Landscape `844×390`): `v0.9.1`, запуск тактического боя и отступление, вкладка «Пленные», `0` JS-ошибок и `0` горизонтального переполнения.
