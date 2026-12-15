@@ -8,8 +8,10 @@ import {
 } from '../data/saxonyMapConfig';
 import { getCapitalNodeCoords } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
+import { getEffectiveNodeIntel } from '../sim/espionage';
 import type { WorldMapState } from '../sim/worldTick';
 import { getBakedWorldMapLayers } from './worldMapBorders';
+import { drawWorldMapFogOfWar } from './worldMapFogPainter';
 import {
   drawRoadsAndBridges,
   drawSaxonyRivers,
@@ -208,9 +210,11 @@ export function drawSaxonyWorldMap(
   for (const cfg of SAXONY_NODES) {
     const rt = worldMap.nodes[cfg.id];
     const isCapital = cfg.id === 'player_capital';
+    const intel = getEffectiveNodeIntel(worldMap, cfg.id, currentDay);
+    if (cfg.kind === 'bandit_camp' && intel.level === 'unknown') continue;
     const effTier: WorldNodeTier = isCapital ? capitalTier : cfg.tier;
     const isCleared = cfg.kind === 'bandit_camp' && rt && rt.garrison === 0;
-    const hasIntel = isCapital || (rt ? rt.intelUntilDay >= currentDay : false);
+    const hasIntel = isCapital || intel.level === 'scouted';
     drawSettlementTierIcon(
       ctx,
       cfg,
@@ -227,6 +231,7 @@ export function drawSaxonyWorldMap(
   // Active world agents & translucent moving weather fronts / wildfire smoke
   drawWorldAgents(ctx, worldMap.agents, iconScale, cap);
   drawWorldMapWeatherOverlay(ctx, worldMap, simTimeSec, cap);
+  drawWorldMapFogOfWar(ctx, worldMap, currentDay, cap);
 
   // Crisp inner ink border on the parchment
   ctx.strokeStyle = 'rgba(56, 36, 18, 0.72)';

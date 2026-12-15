@@ -50,3 +50,50 @@ export function normalizePrisoners(raw: unknown): readonly import('./prisonersDe
     .filter((p): p is import('./prisonersDeep').PrisonerRecord => isRec(p) && typeof p.id === 'string' && typeof p.name === 'string')
     .slice(0, 24);
 }
+
+export function normalizeCapturedSpies(raw: unknown): readonly import('./espionage').CapturedSpyRecord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is import('./espionage').CapturedSpyRecord => isRec(c) && typeof c.id === 'string' && typeof c.villagerId === 'string')
+    .slice(0, 12);
+}
+
+export function normalizeIntelByNode(
+  raw: unknown,
+  fallback: Readonly<Record<string, import('./espionage').NodeIntelState>>,
+): Record<string, import('./espionage').NodeIntelState> {
+  const result: Record<string, import('./espionage').NodeIntelState> = { ...fallback };
+  if (!isRec(raw)) return result;
+  for (const [nodeId, fb] of Object.entries(fallback)) {
+    const r = raw[nodeId];
+    if (!isRec(r)) continue;
+    const lvl = r.level === 'unknown' || r.level === 'rumors' || r.level === 'scouted' ? r.level : fb.level;
+    result[nodeId] = {
+      level: lvl,
+      lastUpdatedDay: Math.max(0, Math.floor(num(r.lastUpdatedDay, fb.lastUpdatedDay))),
+      scoutedUntilDay: Math.max(0, Math.floor(num(r.scoutedUntilDay, fb.scoutedUntilDay))),
+      infiltratedUntilDay: Math.max(0, Math.floor(num(r.infiltratedUntilDay, 0))),
+      sabotageBonusUntilDay: Math.max(0, Math.floor(num(r.sabotageBonusUntilDay, 0))),
+    };
+  }
+  return result;
+}
+
+export function normalizeCounterIntelState(raw: unknown): import('./counterIntel').CounterIntelState {
+  if (!isRec(raw)) {
+    return {
+      vigilanceBonusUntilDay: 0,
+      nextEnemySpyDay: 18,
+      pendingSpyEvent: null,
+      totalCaught: 0,
+      totalSabotages: 0,
+    };
+  }
+  return {
+    vigilanceBonusUntilDay: Math.max(0, Math.floor(num(raw.vigilanceBonusUntilDay, 0))),
+    nextEnemySpyDay: Math.max(1, Math.floor(num(raw.nextEnemySpyDay, 18))),
+    pendingSpyEvent: null,
+    totalCaught: Math.max(0, Math.floor(num(raw.totalCaught, 0))),
+    totalSabotages: Math.max(0, Math.floor(num(raw.totalSabotages, 0))),
+  };
+}

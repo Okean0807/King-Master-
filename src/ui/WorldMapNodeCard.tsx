@@ -21,7 +21,9 @@ import {
 } from '../sim/worldTick';
 import { formatNodeWeatherSummary } from '../sim/worldWeather';
 import { useGameStore } from '../store/gameStore';
+import { getEffectiveNodeIntel } from '../sim/espionage';
 import { WorldMapBishopSection } from './WorldMapBishopSection';
+import { WorldMapEspionageSection } from './WorldMapEspionageSection';
 import { WorldMapVassalSection } from './WorldMapVassalSection';
 
 interface WorldMapNodeCardProps {
@@ -43,7 +45,6 @@ export function WorldMapNodeCard({
 }: WorldMapNodeCardProps) {
   const sendWorldTradeAgent = useGameStore((s) => s.sendWorldTradeAgent);
   const sendWorldEnvoy = useGameStore((s) => s.sendWorldEnvoy);
-  const sendWorldSpy = useGameStore((s) => s.sendWorldSpy);
   const sendWorldExpedition = useGameStore((s) => s.sendWorldExpedition);
 
   const [buyGood, setBuyGood] = useState<WorldTradeBuyGood>('salt');
@@ -58,7 +59,10 @@ export function WorldMapNodeCard({
   const faction = SAXONY_FACTIONS[cfg.faction];
   const region = SAXONY_REGIONS[cfg.region];
   const diplo = getDiplomacyStatus(node);
-  const hasIntel = isCapital || node.intelUntilDay >= currentDay;
+  const intel = getEffectiveNodeIntel(settlement.worldMap, nodeId, currentDay);
+  const hasIntel = isCapital || intel.level === 'scouted';
+  const isUnknown = !isCapital && intel.level === 'unknown';
+  const foodQuality = node.foodKg < 180 ? 'мало' : node.foodKg < 450 ? 'средне' : 'много';
   const riverReachable = canReachByRiver(nodeId);
   const landDays = computeOneWayDays(nodeId, false, season, settlement.worldMap);
   const riverDays = computeOneWayDays(nodeId, true, season, settlement.worldMap);
@@ -147,10 +151,10 @@ export function WorldMapNodeCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5 bg-black/20 rounded p-1.5 border border-[#493622] text-[11px]">
+      <div className="grid grid-cols-2 gap-1.5 bg-black/20 rounded p-1.5 border border-[#493622] text-[11px]" data-testid="wm-node-stats">
         <div>
           <span className="text-[#b8a27b]">Население:</span>{' '}
-          <strong className="text-[#f3e3bd]">{hasIntel ? `${node.population} чел.` : approxRange(node.population)}</strong>
+          <strong className="text-[#f3e3bd]">{hasIntel ? `${node.population} чел.` : isUnknown ? '?' : approxRange(node.population)}</strong>
         </div>
         <div>
           <span className="text-[#b8a27b]">Достаток:</span>{' '}
@@ -158,7 +162,7 @@ export function WorldMapNodeCard({
         </div>
         <div>
           <span className="text-[#b8a27b]">Гарнизон:</span>{' '}
-          <strong className="text-[#f3e3bd]">{hasIntel ? `${node.garrison} бойц.` : approxRange(node.garrison)}</strong>
+          <strong className="text-[#f3e3bd]">{hasIntel ? `${node.garrison} бойц.` : isUnknown ? '?' : approxRange(node.garrison)}</strong>
         </div>
         <div>
           <span className="text-[#b8a27b]">Казна:</span>{' '}
@@ -169,8 +173,10 @@ export function WorldMapNodeCard({
             {hasIntel
               ? isCapital
                 ? `Провиант: ${node.foodKg} кг`
-                : `Разведка точна до дня ${node.intelUntilDay} · Еда: ${node.foodKg} кг`
-              : 'Данные примерные — отправьте лазутчика (25 пф.)'}
+                : `Данные от дн. ${intel.lastUpdatedDay} · Еда: ${node.foodKg} кг`
+              : isUnknown
+                ? 'Туман войны — отправьте лазутчика (15 пф.)'
+                : `Слухи (дн. ${intel.lastUpdatedDay}) · Еда: ${foodQuality}`}
           </span>
         </div>
       </div>
@@ -229,37 +235,33 @@ export function WorldMapNodeCard({
         </div>
       )}
 
+      {!isCapital && faction.canDiplomacy && (
+        <button
+          type="button"
+          data-testid="wm-send-envoy"
+          onClick={() => {
+            const intent: EnvoyIntentId =
+              node.relations < -15 ? 'peace' : !node.hasTradePact ? 'trade_pact' : !node.hasAlliance && node.relations >= 25 ? 'alliance' : 'improve';
+            runAction(sendWorldEnvoy(nodeId, intent), `Посол направлен в ${cfg.name}`);
+          }}
+          className="btn-iron py-1 px-2 text-[11px] rounded"
+        >
+          {node.relations < -15
+            ? `Мир (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
+            : !node.hasTradePact
+              ? `Пакт (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
+              : !node.hasAlliance && node.relations >= 25
+                ? `Союз (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
+                : `Посол (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`}
+        </button>
+      )}
       {!isCapital && (
-        <div className="grid grid-cols-2 gap-1.5">
-          {faction.canDiplomacy && (
-            <button
-              type="button"
-              data-testid="wm-send-envoy"
-              onClick={() => {
-                const intent: EnvoyIntentId =
-                  node.relations < -15 ? 'peace' : !node.hasTradePact ? 'trade_pact' : !node.hasAlliance && node.relations >= 25 ? 'alliance' : 'improve';
-                runAction(sendWorldEnvoy(nodeId, intent), `Посол направлен в ${cfg.name}`);
-              }}
-              className="btn-iron py-1 px-2 text-[11px] rounded"
-            >
-              {node.relations < -15
-                ? `Мир (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
-                : !node.hasTradePact
-                  ? `Пакт (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
-                  : !node.hasAlliance && node.relations >= 25
-                    ? `Союз (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`
-                    : `Посол (${WORLD_AGENT_RULES.envoyCostPfennigs} пф.)`}
-            </button>
-          )}
-          <button
-            type="button"
-            data-testid="wm-send-spy"
-            onClick={() => runAction(sendWorldSpy(nodeId), `Лазутчик направлен к ${cfg.name}`)}
-            className={`btn-iron py-1 px-2 text-[11px] rounded ${faction.canDiplomacy ? '' : 'col-span-2'}`}
-          >
-            Лазутчик ({WORLD_AGENT_RULES.spyCostPfennigs} пф.)
-          </button>
-        </div>
+        <WorldMapEspionageSection
+          nodeId={nodeId}
+          settlement={settlement}
+          currentDay={currentDay}
+          onFeedback={(ok, text) => setFeedback({ ok, text })}
+        />
       )}
 
       {!isCapital && (

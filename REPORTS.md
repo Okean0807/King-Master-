@@ -727,3 +727,15 @@
 - **Система пленных (`src/sim/prisonersDeep.ts`, `src/sim/combatAuto.ts`, `src/ui/PrisonersPanel.tsx`, `src/ui/ArmyPanel.tsx`)**: пленение с сохранением имени, культуры, навыка, статуса знатности и фракции; 4 действия: Выкуп, Обращение в кнехтов, Перевербовка в дружину (`deserter`), Отпустить за милосердие / Продать на торге.
 - **Рендер, UI, DEV и миграция (`src/render/ExpeditionBattleRenderer.ts`, `src/ui/ExpeditionBattleModal.tsx`, `src/ui/DevBattleSection.tsx`, `src/sim/deepTradePersistence.ts`, `src/sim/persistence.ts`)**: интерактивный Canvas тактического боя, вкладка «Пленные», 2 DEV-кнопки, миграция `v0.8.4 → v0.9.1`.
 - **Проверки**: `npx tsc --noEmit` (`0` ошибок), все файлы `≤ 350` строк, `PURE_OK`, **127/127** модульных тестов (`src/sim/*.test.ts`, включая `v091.test.ts`), `npm run build` — успешно; браузер (`127.0.0.1:4173`, Portrait `390×844` + Landscape `844×390`): `v0.9.1`, запуск тактического боя и отступление, вкладка «Пленные», `0` JS-ошибок и `0` горизонтального переполнения.
+
+
+---
+
+## Отчёт №38 — v0.9.2 (Туман войны, разведка, лазутчики и контрразведка)
+
+- **Версия**: `0.9.2` (`package.json`, `APP_VERSION = 'v0.9.2'`, бейдж HUD, `PROGRESS.md`).
+- **Туман войны и 3 уровня видимости (`src/data/espionageConfig.ts`, `src/sim/espionage.ts`, `src/sim/worldTick.ts`)**: `unknown` (скрытые статы `?` и лагеря разбойников), `rumors` (диапазоны, автообновление от проходящих обозов/походов, деградация `scouted → rumors` через 30 дн.), `scouted` (точные цифры).
+- **Лазутчики и диверсии (`src/sim/espionage.ts`, `src/sim/worldAgentResolve.ts`)**: 5 миссий (`recon`, `infiltrate` на 60 дн., `sabotage_food` `-30..45%` еды, `open_gates` `+25%` атаки при штурме на 15 дн., `sow_dissent` `-18` лояльности); учёт навыков `hunting`/`craft`, `pathfinder` и `deceitful`; при провале — поимка с возможностью выкупа (`40–80 пф.`).
+- **Контрразведка удела (`src/sim/counterIntel.ts`)**: расчёт бдительности (`0..100` от частокола/стен, башен, псов, дружины, дозоров и штрафа ярмарок), волны вражеских шпионов от недружелюбных соседей (`relations <= -25`), диверсии при провале защиты и модальное событие поимки (Допросить / В пленники / Казнить).
+- **Рендер, UI, DEV и миграция (`src/render/worldMapFogPainter.ts`, `WorldMapCanvas.ts`, `WorldMapNodeCard.tsx`, `WorldMapEspionageSection.tsx`, `EspionageModal.tsx`, `CounterIntelEventModal.tsx`, `DevEspionageSection.tsx`, `src/sim/deepTradePersistence.ts`, `src/sim/persistence.ts`)**: слой тумана войны без потери FPS, скрытие цифр в карточке узла, окно «Разведка», 3 DEV-кнопки, миграция `v0.9.1 → v0.9.2`.
+- **Проверки**: `npx tsc --noEmit` (`0` ошибок), `PURE_OK`, **130/130** модульных тестов (`src/sim/*.test.ts`, включая `v092.test.ts`), `npm run build` — успешно; браузер (`127.0.0.1:4173`, Portrait `390×844` + Landscape `844×390`): HUD `v0.9.2`, туман войны, скрытые статы, отправка лазутчика, усиление дозоров (`35% → 60%`) и событие поимки шпиона, `0` JS-ошибок и `0` горизонтального переполнения.

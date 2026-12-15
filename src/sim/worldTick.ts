@@ -3,6 +3,8 @@ import { SAXONY_FACTIONS, SAXONY_NODES, SAXONY_NODE_BY_ID, WORLD_AGENT_RULES, ty
 import { getCapitalNodeCoords, getStartSiteById } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
 import { getCultureBoatSpeedMult, getCultureFactionRelationOffset } from './cultureModifiers';
+import { normalizeIntelByNode } from './deepTradePersistence';
+import { buildInitialIntelByNode } from './espionage';
 import type { SettlementState } from './settlement';
 import { stepVassalsSeasonal, type VassalGovernor, type VassalTributeRate } from './vassals';
 import { createInitialWeatherFronts, getFrontAtPoint, getRouteWeatherImpact, normalizeWeatherFronts, stepNodeWeatherDaily, stepWeatherFrontsDaily, WORLD_WEATHER_RULES, type WeatherFront, type WeatherFrontType } from './worldWeather';
@@ -62,6 +64,8 @@ export interface WorldAgentMission {
   readonly fighterCount?: number;
   readonly levyBonusFighters?: number;
   readonly expeditionMode?: ExpeditionModeId;
+  readonly spyMissionId?: import('../data/espionageConfig').SpyMissionId;
+  readonly spyVillagerId?: string;
   readonly summary: string;
 }
 
@@ -75,6 +79,7 @@ export interface WorldMapState {
   readonly pendingLevyBonus?: number;
   readonly weatherFronts?: readonly WeatherFront[];
   readonly nextDeserterWaveDay?: number;
+  readonly intelByNode?: Readonly<Record<string, import('./espionage').NodeIntelState>>;
 }
 
 function clamp(v: number, min: number, max: number): number { return Math.max(min, Math.min(max, v)); }
@@ -158,6 +163,7 @@ export function createInitialWorldMapState(
     capitalSiteId: opts.customCoords ? 'custom' : site.id,
     capitalCoords: { x: capX, y: capY },
     pendingLevyBonus: 0, weatherFronts: fronts, nextDeserterWaveDay: 12,
+    intelByNode: buildInitialIntelByNode(nodes, { x: capX, y: capY }, 1),
   };
 }
 
@@ -314,6 +320,8 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
         fighterCount: typeof a.fighterCount === 'number' ? Math.max(0, Math.floor(a.fighterCount)) : undefined,
         levyBonusFighters: typeof a.levyBonusFighters === 'number' ? Math.max(0, Math.floor(a.levyBonusFighters)) : undefined,
         expeditionMode: a.expeditionMode === 'subjugate' ? 'subjugate' : a.expeditionMode === 'raid' ? 'raid' : undefined,
+        spyMissionId: typeof a.spyMissionId === 'string' ? (a.spyMissionId as WorldAgentMission['spyMissionId']) : undefined,
+        spyVillagerId: typeof a.spyVillagerId === 'string' ? a.spyVillagerId : undefined,
         summary: typeof a.summary === 'string' ? a.summary : '',
       });
     }
@@ -329,5 +337,6 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
     pendingLevyBonus: Math.max(0, Math.floor(num(raw.pendingLevyBonus, 0))),
     weatherFronts: normalizeWeatherFronts(raw.weatherFronts, seed),
     nextDeserterWaveDay: Math.max(1, Math.floor(num(raw.nextDeserterWaveDay, 12))),
+    intelByNode: normalizeIntelByNode(raw.intelByNode, buildInitialIntelByNode(nodes, capCoords, 1)),
   };
 }

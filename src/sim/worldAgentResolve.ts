@@ -1,8 +1,10 @@
+import { ESPIONAGE_RULES } from '../data/espionageConfig';
 import { RELIGION_RULES } from '../data/religionConfig';
 import { SAXONY_NODE_BY_ID, WORLD_AGENT_RULES } from '../data/saxonyMapConfig';
 import type { SeasonId } from '../data/worldConfig';
 import { inflictExcommunication, isBishopricNodeConfig } from './bishops';
 import { getCultureRaidLootMult, getCultureTradeDiplomacyMult } from './cultureModifiers';
+import { revealNodeAndNeighbors, resolveSpyMissionArrival, type NodeIntelState } from './espionage';
 import { pickBattlegroundKind, type PendingExpeditionEncounter } from './expeditionBattle';
 import { appendDynastyChronicle } from './dynastyTypes';
 import { appendEventLogs } from './economyHelpers';
@@ -143,6 +145,9 @@ function resolveArrivalAtTarget(
     return sum + 2.2 + gear + v.skills.combat * 0.25;
   }, 0) + rulerCombat * 0.6 + levyPower;
   if (season === 'winter') playerPower *= 0.85;
+  if ((settlement.worldMap?.intelByNode?.[cfg.id]?.sabotageBonusUntilDay ?? 0) >= dayNumber) {
+    playerPower *= 1 + ESPIONAGE_RULES.openGatesAttackBonus;
+  }
   const isBishopric = isBishopricNodeConfig(cfg);
   const enemyPower = Math.max(4, node.garrison * 2.5 * (isBishopric ? 1.25 : 1));
   const victory = playerPower >= enemyPower;
@@ -220,6 +225,7 @@ export function stepWorldAgentsDaily(
 
   let cur = settlement;
   const nextNodes: Record<string, WorldNodeRuntimeState> = { ...wm.nodes };
+  let nextIntel: Record<string, NodeIntelState> = { ...(wm.intelByNode ?? {}) };
   const remaining: WorldAgentMission[] = [];
   const logs: { id: string; day: number; kind: 'trade' | 'warning'; text: string }[] = [];
   let lastReport = wm.lastReport;
@@ -237,6 +243,29 @@ export function stepWorldAgentsDaily(
     const agent = spoiledGrain !== rawAgent.sentGrainKg ? { ...rawAgent, sentGrainKg: spoiledGrain } : rawAgent;
     const progressed = agent.progressDays + stepInc;
     if (agent.phase === 'outbound' && progressed >= agent.oneWayDays) {
+      if (agent.type === 'spy') {
+        if (!agent.spyMissionId) {
+          const until = dayNumber + WORLD_AGENT_RULES.spyIntelDurationDays;
+          const node = nextNodes[agent.targetNodeId];
+          if (node) nextNodes[agent.targetNodeId] = { ...node, intelUntilDay: until };
+          nextIntel = revealNodeAndNeighbors(nextIntel, agent.targetNodeId, 'scouted', dayNumber, true);
+          const report = `Лазутчик раскрыл ${SAXONY_NODE_BY_ID[agent.targetNodeId]?.name ?? agent.targetNodeId} (до дня ${until}).`;
+          lastReport = report;
+          remaining.push({ ...agent, phase: 'returning', progressDays: 0, summary: report });
+          logs.push({ id: `${agent.id}-spy-${dayNumber}`, day: dayNumber, kind: 'trade', text: report });
+          continue;
+        }
+        const spyRes = resolveSpyMissionArrival(cur, nextNodes, nextIntel, agent, dayNumber, dayNumber * 17 + 101);
+        cur = spyRes.settlement;
+        nextIntel = spyRes.intelByNode;
+        if (spyRes.agent) remaining.push(spyRes.agent);
+        if (spyRes.report) {
+          lastReport = spyRes.report;
+          logs.push({ id: `${agent.id}-spy-${dayNumber}`, day: dayNumber, kind: spyRes.agent ? 'trade' : 'warning', text: spyRes.report });
+        }
+        continue;
+      }
+      nextIntel = revealNodeAndNeighbors(nextIntel, agent.targetNodeId, agent.type === 'envoy' ? 'rumors' : 'scouted', dayNumber, false);
       if (interactiveEncounters && agent.type === 'expedition' && !cur.pendingExpeditionEncounter && !cur.activeExpeditionBattle) {
         const cfg = SAXONY_NODE_BY_ID[agent.targetNodeId];
         const node = nextNodes[agent.targetNodeId];
@@ -289,7 +318,7 @@ export function stepWorldAgentsDaily(
 
   return {
     ...cur,
-    worldMap: { ...wm, nodes: nextNodes, agents: remaining, lastReport },
+    worldMap: { ...wm, nodes: nextNodes, agents: remaining, lastReport, intelByNode: nextIntel },
     eventLog: logs.length > 0 ? appendEventLogs(cur.eventLog, logs) : cur.eventLog,
   };
 }
@@ -312,11 +341,20 @@ export function devRevealAllSaxonyIntel(settlement: SettlementState, dayNumber: 
   const wm = settlement.worldMap ?? createInitialWorldMapState(104729);
   const until = dayNumber + WORLD_AGENT_RULES.spyIntelDurationDays;
   const nextNodes: Record<string, WorldNodeRuntimeState> = {};
+  const nextIntel: Record<string, NodeIntelState> = {};
   for (const [id, node] of Object.entries(wm.nodes)) {
     nextNodes[id] = { ...node, intelUntilDay: Math.max(node.intelUntilDay, until) };
+    const prev = wm.intelByNode?.[id];
+    nextIntel[id] = {
+      level: 'scouted',
+      lastUpdatedDay: dayNumber,
+      scoutedUntilDay: Math.max(prev?.scoutedUntilDay ?? 0, until),
+      infiltratedUntilDay: prev?.infiltratedUntilDay ?? 0,
+      sabotageBonusUntilDay: prev?.sabotageBonusUntilDay ?? 0,
+    };
   }
   return {
     ...settlement,
-    worldMap: { ...wm, nodes: nextNodes, lastReport: `[DEV] Разведка открыта по всей Саксонии до дня ${until}.` },
+    worldMap: { ...wm, nodes: nextNodes, intelByNode: nextIntel, lastReport: `[DEV] Разведка открыта по всей Саксонии до дня ${until}.` },
   };
 }

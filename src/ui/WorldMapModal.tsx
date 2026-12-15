@@ -244,16 +244,12 @@ export function WorldMapModal() {
           </div>
         </div>
 
-        <button
-          type="button"
-          data-testid="world-map-close-btn"
-          aria-label="Вернуться в поселение"
-          onClick={closeWorldMap}
-          className="pointer-events-auto btn-iron px-2.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer shadow-xl"
-        >
-          <span className="hidden sm:inline">В поселение</span>
-          <span className="text-sm leading-none">×</span>
-        </button>
+        <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <button type="button" data-testid="wm-open-espionage-btn" onClick={() => useGameStore.getState().openEspionageModal()} className="btn-iron px-2 py-1.5 rounded text-xs font-semibold cursor-pointer shadow-xl">Разведка</button>
+          <button type="button" data-testid="world-map-close-btn" aria-label="Вернуться в поселение" onClick={closeWorldMap} className="btn-iron px-2.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer shadow-xl">
+            <span className="hidden sm:inline">В поселение</span><span className="text-sm leading-none">×</span>
+          </button>
+        </div>
       </div>
 
       {/* Floating zoom & center controls (kept below top bar on right or left of open desktop card) */}

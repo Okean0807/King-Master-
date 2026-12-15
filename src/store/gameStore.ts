@@ -16,6 +16,7 @@ import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
 import { createDeepTradeActions } from './deepTradeActions';
 import { createDynastyActions } from './dynastyActions';
+import { createEspionageActions } from './espionageActions';
 import { createExpeditionBattleActions } from './expeditionBattleActions';
 import { createRaidActions } from './raidActions';
 import { createReligionActions } from './religionActions';
@@ -25,7 +26,6 @@ import {
   EMPTY_PLACEMENT, bootInitialSession, centerAnchorForTile, computeResizedFieldPlacement, computeRotatedPlacement, countCompletedBuildings, shouldAutoStart,
   type ActionResult, type BuildPlacementState, type GamePhase, type GameStoreState, type HudAlert,
 } from './storeHelpers';
-
 export type { BuildPlacementState, GamePhase, HudAlert };
 
 const booted = bootInitialSession();
@@ -344,6 +344,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     ...createWorldMapActions(set, get),
     ...createReligionActions(set, get, applyEngineResult),
     ...createDeepTradeActions(set, get),
-    ...createExpeditionBattleActions(set, get),
+    ...createExpeditionBattleActions(set, get), ...createEspionageActions(set, get),
   };
 });

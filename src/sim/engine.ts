@@ -41,6 +41,7 @@ import { stepDynamicPricesDaily } from './deepTrade';
 import { stepTradeFairsDaily } from './tradeFairs';
 import { stepWorldAgentsDaily } from './worldAgents';
 import { stepWorldMapDaily } from './worldTick';
+import { stepCounterIntelDaily } from './counterIntel';
 
 export interface CalendarState {
   readonly year: number;
@@ -51,7 +52,6 @@ export interface CalendarState {
   readonly dayProgress: number;
   readonly totalDaysElapsed: number;
 }
-
 export interface EngineSnapshot {
   readonly calendar: CalendarState;
   readonly speed: SimSpeed;
@@ -318,8 +318,8 @@ export class SimulationEngine {
       const afterWorld = stepWorldMapDaily(evtStep.settlement, seasonOfDay, this.lastProcessedDay, this.map.seed);
       const afterEnv = stepEnvironmentDaily(this.map, afterWorld, seasonOfDay, this.lastProcessedDay);
       const afterTrade = stepCaravanEscortDaily(stepTradeFairsDaily(stepDynamicPricesDaily(afterEnv), seasonOfDay, dayOfYear, this.lastProcessedDay, isSeasonRollover), this.lastProcessedDay, this.map.seed);
-      this.settlement = stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay, true), this.lastProcessedDay);
-      if (raidStep.raidArrived || evtStep.eventTriggered || this.settlement.pendingExpeditionEncounter) this.setSpeed(0);
+      this.settlement = stepCounterIntelDaily(stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay, true), this.lastProcessedDay), this.lastProcessedDay, this.map.seed);
+      if (raidStep.raidArrived || evtStep.eventTriggered || this.settlement.pendingExpeditionEncounter || this.settlement.counterIntel?.pendingSpyEvent) this.setSpeed(0);
     }
     const cal = this.getCalendar();
     this.settlement = syncMerchantsForDay(this.settlement, cal.year, cal.season, cal.dayOfYear, cal.totalDaysElapsed + 1);

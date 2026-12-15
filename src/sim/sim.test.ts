@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v0.9.1');
+  assert.equal(APP_VERSION, 'v0.9.2');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 

@@ -157,6 +157,8 @@ export interface SettlementState {
   readonly bishopPunitiveRaidDay?: number;
   readonly deepTrade?: DeepTradeState;
   readonly prisoners?: readonly PrisonerRecord[];
+  readonly capturedSpies?: readonly import('./espionage').CapturedSpyRecord[];
+  readonly counterIntel?: import('./counterIntel').CounterIntelState;
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null;
   readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly stats: SettlementYearStats;

@@ -6,6 +6,7 @@ import { DevBreedingSection } from './DevBreedingSection';
 import { DevEnvironmentSection } from './DevEnvironmentSection';
 import { DevSocialSection } from './DevSocialSection';
 import { DevBattleSection } from './DevBattleSection';
+import { DevEspionageSection } from './DevEspionageSection';
 import { DevTradeSection } from './DevTradeSection';
 
 export function DevPanel() {
@@ -273,6 +274,8 @@ export function DevPanel() {
         <DevTradeSection onFeedback={setFeedback} />
         <div className="divider-iron" />
         <DevBattleSection onFeedback={setFeedback} />
+        <div className="divider-iron" />
+        <DevEspionageSection />
         <div className="divider-iron" />
 
         {/* Section 4: Villagers & Merchants */}
