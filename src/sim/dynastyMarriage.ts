@@ -7,6 +7,12 @@ import {
 } from '../data/dynastyConfig';
 import { APPEARANCE_PALETTES } from '../data/villagersConfig';
 import { appendEventLogs } from './economyHelpers';
+import {
+  createDeterministicRng,
+  generateVillagerGenes,
+  inheritGenes,
+  resolvePhenotypeFromGenes,
+} from './genetics';
 import type { SettlementState } from './settlement';
 import {
   appendDynastyChronicle,
@@ -116,8 +122,10 @@ export function executeDynastyMarriage(
   if (!cand) return { ok: false, reason: 'Кандидатка не найдена', settlement };
 
   const isEqual = cand.estate === 'edeling';
+  const spouseId = `spouse-${dayNumber}-${d.rngCounter}`;
+  const spouseGenes = generateVillagerGenes(`spouse:${spouseId}:${cand.name}`, { hairColor: cand.hairColor });
   const spouse: DynastyMember = {
-    id: `spouse-${dayNumber}-${d.rngCounter}`,
+    id: spouseId,
     name: cand.name,
     clanName: cand.clanName,
     gender: 'female',
@@ -132,10 +140,12 @@ export function executeDynastyMarriage(
     illegitimate: false,
     inClergy: false,
     retinueCommander: false,
-    hairColor: cand.hairColor,
+    hairColor: resolvePhenotypeFromGenes(spouseGenes).hairColor,
     tunicColor: isEqual ? '#7b302a' : '#5e503f',
     cloakColor: cand.cloakColor,
     hasBeard: false,
+    clanId: d.ruler.clanId,
+    genes: spouseGenes,
   };
 
   const nextPrestige = Math.max(
@@ -177,12 +187,20 @@ export function executeDynastyMarriage(
     }),
   };
 
+  const genealogy = settlement.genealogy ? { ...settlement.genealogy } : {};
+  genealogy[spouse.id] = {
+    id: spouse.id, name: spouse.name, gender: 'female', clanId: spouse.clanId ?? d.ruler.clanId ?? 'clan-dyn',
+    birthYear: year - spouse.age, deathYear: null, deathCause: null, parentIds: [], genes: spouseGenes, spouseId: d.ruler.id,
+  };
+  if (genealogy[d.ruler.id]) genealogy[d.ruler.id] = { ...genealogy[d.ruler.id], spouseId: spouse.id };
+
   return {
     ok: true,
     settlement: {
       ...settlement,
       resources: nextResources,
       livestock: nextLivestock,
+      genealogy: settlement.genealogy ? genealogy : settlement.genealogy,
       dynasty: nextDynasty,
       eventLog: appendEventLogs(settlement.eventLog, [
         { id: `dyn-mar-${dayNumber}`, day: dayNumber, kind: isEqual ? 'feast' : 'warning', text },
@@ -207,6 +225,7 @@ export function marryVillageCommoner(
   );
   if (!v) return { ok: false, reason: 'Подходящая жительница не найдена', settlement };
 
+  const spouseGenes = v.genes ?? generateVillagerGenes(`spouse-vil:${v.id}`, { hairColor: v.appearance.hairColor });
   const spouse: DynastyMember = {
     id: `spouse-vil-${v.id}-${dayNumber}`,
     name: v.name,
@@ -227,16 +246,29 @@ export function marryVillageCommoner(
     tunicColor: v.appearance.tunicColor,
     cloakColor: v.appearance.cloakColor,
     hasBeard: false,
+    clanId: v.clanId ?? d.ruler.clanId,
+    fatherId: v.fatherId ?? null,
+    motherId: v.motherId ?? null,
+    genes: spouseGenes,
   };
 
   const nextPrestige = Math.max(0, d.prestige - DYNASTY_RULES.mesalliancePrestigeLoss);
   const nextNobility = Math.max(0, d.nobilityRelations - DYNASTY_RULES.mesallianceNobilityLoss);
   const text = `Мезальянс с жительницей деревни: ${d.ruler.name} обвенчался с ${v.name}. Престиж −${DYNASTY_RULES.mesalliancePrestigeLoss}, отношения со знатью −${DYNASTY_RULES.mesallianceNobilityLoss}.`;
 
+  const genealogy = settlement.genealogy ? { ...settlement.genealogy } : {};
+  genealogy[spouse.id] = {
+    id: spouse.id, name: spouse.name, gender: 'female', clanId: spouse.clanId ?? d.ruler.clanId ?? 'clan-dyn',
+    birthYear: year - spouse.age, deathYear: null, deathCause: null,
+    parentIds: [v.fatherId, v.motherId].filter((x): x is string => Boolean(x)), genes: spouseGenes, spouseId: d.ruler.id,
+  };
+  if (genealogy[d.ruler.id]) genealogy[d.ruler.id] = { ...genealogy[d.ruler.id], spouseId: spouse.id };
+
   return {
     ok: true,
     settlement: {
       ...settlement,
+      genealogy: settlement.genealogy ? genealogy : settlement.genealogy,
       dynasty: {
         ...d,
         spouse,
@@ -281,6 +313,11 @@ export function createChildMember(
     }
   }
 
+  const fatherGenes = dynasty.ruler.genes ?? generateVillagerGenes(`dyn:${dynasty.ruler.id}`);
+  const motherGenes = dynasty.spouse?.genes ?? generateVillagerGenes(`dyn-sp:${dynasty.spouse?.id ?? seed}`);
+  const childGenes = inheritGenes(fatherGenes, motherGenes, createDeterministicRng(`child:${seed}:${c}`));
+  const phenotype = resolvePhenotypeFromGenes(childGenes);
+
   const child: DynastyMember = {
     id: `child-${dynasty.generation}-${dynasty.children.length + 1}-${c}`,
     name,
@@ -297,10 +334,14 @@ export function createChildMember(
     illegitimate: isMesalliance,
     inClergy: false,
     retinueCommander: false,
-    hairColor: dynasty.spouse && rGen.value > 0.5 ? dynasty.spouse.hairColor : dynasty.ruler.hairColor,
+    hairColor: phenotype.hairColor,
     tunicColor: '#5c402c',
     cloakColor: '#6f2e28',
     hasBeard: false,
+    clanId: dynasty.ruler.clanId,
+    fatherId: dynasty.ruler.id,
+    motherId: dynasty.spouse?.id ?? null,
+    genes: childGenes,
   };
   return { child, rngCounter: c };
 }

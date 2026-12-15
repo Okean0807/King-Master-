@@ -1,4 +1,15 @@
+import { playSound } from '../audio/soundEngine';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { mintSilverCoins, upgradeSettlementToTier5 } from '../sim/tier5';
+import {
+  assignVassalGovernor,
+  callVassalLevy,
+  devVassalizeNearestVillage,
+  setVassalTributeRate,
+  vassalizeNodePeacefully,
+  type VassalGovernor,
+  type VassalTributeRate,
+} from '../sim/vassals';
 import {
   devCompleteAllWorldAgents,
   devRevealAllSaxonyIntel,
@@ -26,6 +37,13 @@ export type WorldMapStoreActions = Pick<
   | 'sendWorldExpedition'
   | 'devFinishWorldAgents'
   | 'devRevealWorldIntel'
+  | 'upgradeToTier5'
+  | 'mintSilverCoins'
+  | 'vassalizeNodePeacefully'
+  | 'assignVassalGovernor'
+  | 'setVassalTributeRate'
+  | 'callVassalLevy'
+  | 'devVassalizeNearestVillage'
 >;
 
 export function createWorldMapActions(set: StoreSet, get: StoreGet): WorldMapStoreActions {
@@ -42,6 +60,23 @@ export function createWorldMapActions(set: StoreSet, get: StoreGet): WorldMapSto
     });
   };
 
+  const runWorldAction = (
+    fn: (s: GameStoreState['settlement'], cal: GameStoreState['calendar']) => {
+      readonly ok: boolean;
+      readonly reason?: string;
+      readonly settlement: GameStoreState['settlement'];
+    },
+  ): ActionResult => {
+    let res: ActionResult = { ok: false, reason: 'Ошибка' };
+    get().engine.applySettlementTransform((s, cal) => {
+      const out = fn(s, cal);
+      res = { ok: out.ok, reason: out.reason };
+      return out.ok ? out.settlement : s;
+    });
+    if (res.ok) syncAfterWorld();
+    return res;
+  };
+
   return {
     toggleWorldMap: () =>
       set((s) => ({
@@ -56,49 +91,17 @@ export function createWorldMapActions(set: StoreSet, get: StoreGet): WorldMapSto
 
     closeWorldMap: () => set({ worldMapOpen: false }),
 
-    sendWorldTradeAgent: (targetNodeId: string, viaRiver: boolean, buyGood: WorldTradeBuyGood): ActionResult => {
-      let res: ActionResult = { ok: false, reason: 'Ошибка' };
-      get().engine.applySettlementTransform((s, cal) => {
-        const out = dispatchTradeAgent(s, targetNodeId, viaRiver, buyGood, cal.season, cal.totalDaysElapsed + 1);
-        res = { ok: out.ok, reason: out.reason };
-        return out.ok ? out.settlement : s;
-      });
-      if (res.ok) syncAfterWorld();
-      return res;
-    },
+    sendWorldTradeAgent: (targetNodeId: string, viaRiver: boolean, buyGood: WorldTradeBuyGood): ActionResult =>
+      runWorldAction((s, cal) => dispatchTradeAgent(s, targetNodeId, viaRiver, buyGood, cal.season, cal.totalDaysElapsed + 1)),
 
-    sendWorldEnvoy: (targetNodeId: string, intent: EnvoyIntentId): ActionResult => {
-      let res: ActionResult = { ok: false, reason: 'Ошибка' };
-      get().engine.applySettlementTransform((s, cal) => {
-        const out = dispatchEnvoyAgent(s, targetNodeId, intent, cal.season, cal.totalDaysElapsed + 1);
-        res = { ok: out.ok, reason: out.reason };
-        return out.ok ? out.settlement : s;
-      });
-      if (res.ok) syncAfterWorld();
-      return res;
-    },
+    sendWorldEnvoy: (targetNodeId: string, intent: EnvoyIntentId): ActionResult =>
+      runWorldAction((s, cal) => dispatchEnvoyAgent(s, targetNodeId, intent, cal.season, cal.totalDaysElapsed + 1)),
 
-    sendWorldSpy: (targetNodeId: string): ActionResult => {
-      let res: ActionResult = { ok: false, reason: 'Ошибка' };
-      get().engine.applySettlementTransform((s, cal) => {
-        const out = dispatchSpyAgent(s, targetNodeId, cal.season, cal.totalDaysElapsed + 1);
-        res = { ok: out.ok, reason: out.reason };
-        return out.ok ? out.settlement : s;
-      });
-      if (res.ok) syncAfterWorld();
-      return res;
-    },
+    sendWorldSpy: (targetNodeId: string): ActionResult =>
+      runWorldAction((s, cal) => dispatchSpyAgent(s, targetNodeId, cal.season, cal.totalDaysElapsed + 1)),
 
-    sendWorldExpedition: (targetNodeId: string, squadId: string, mode: ExpeditionModeId): ActionResult => {
-      let res: ActionResult = { ok: false, reason: 'Ошибка' };
-      get().engine.applySettlementTransform((s, cal) => {
-        const out = dispatchMilitaryExpedition(s, targetNodeId, squadId, mode, cal.season, cal.totalDaysElapsed + 1);
-        res = { ok: out.ok, reason: out.reason };
-        return out.ok ? out.settlement : s;
-      });
-      if (res.ok) syncAfterWorld();
-      return res;
-    },
+    sendWorldExpedition: (targetNodeId: string, squadId: string, mode: ExpeditionModeId): ActionResult =>
+      runWorldAction((s, cal) => dispatchMilitaryExpedition(s, targetNodeId, squadId, mode, cal.season, cal.totalDaysElapsed + 1)),
 
     devFinishWorldAgents: () => {
       get().engine.applySettlementTransform((s, cal) =>
@@ -113,5 +116,29 @@ export function createWorldMapActions(set: StoreSet, get: StoreGet): WorldMapSto
       );
       syncAfterWorld();
     },
+
+    upgradeToTier5: () =>
+      runWorldAction((s, cal) => upgradeSettlementToTier5(s, cal.totalDaysElapsed + 1)),
+
+    mintSilverCoins: () => {
+      const res = runWorldAction((s, cal) => mintSilverCoins(s, cal.totalDaysElapsed + 1));
+      if (res.ok) playSound('coinTrade');
+      return res;
+    },
+
+    vassalizeNodePeacefully: (nodeId: string) =>
+      runWorldAction((s, cal) => vassalizeNodePeacefully(s, nodeId, cal.totalDaysElapsed + 1)),
+
+    assignVassalGovernor: (nodeId: string, governor: VassalGovernor | null) =>
+      runWorldAction((s, cal) => assignVassalGovernor(s, nodeId, governor, cal.totalDaysElapsed + 1)),
+
+    setVassalTributeRate: (nodeId: string, rate: VassalTributeRate) =>
+      runWorldAction((s) => setVassalTributeRate(s, nodeId, rate)),
+
+    callVassalLevy: (nodeId: string) =>
+      runWorldAction((s, cal) => callVassalLevy(s, nodeId, cal.totalDaysElapsed + 1)),
+
+    devVassalizeNearestVillage: () =>
+      runWorldAction((s, cal) => devVassalizeNearestVillage(s, cal.totalDaysElapsed + 1)),
   };
 }

@@ -1,3 +1,4 @@
+import { BIOMES_CONFIG } from '../data/biomesConfig';
 import {
   TERRAIN_TO_ID,
   TILE_SIZE,
@@ -29,33 +30,13 @@ function traceSmoothBandPolygon(
   leftOffset: number,
   rightOffset: number,
 ): void {
-  const step = 2;
-  const rows: number[] = [];
-  for (let y = 0; y < height; y += step) {
-    rows.push(y);
+  const leftPts = new Array<{ x: number; y: number }>(height);
+  const rightPts = new Array<{ x: number; y: number }>(height);
+  for (let r = 0; r < height; r += 1) {
+    const y = r === 0 ? -TILE_SIZE : r === height - 1 ? height * TILE_SIZE + TILE_SIZE : (r + 0.5) * TILE_SIZE;
+    leftPts[r] = { x: leftX[r] + leftOffset, y };
+    rightPts[r] = { x: rightX[r] + rightOffset, y };
   }
-  if (rows[rows.length - 1] !== height - 1) {
-    rows.push(height - 1);
-  }
-
-  const leftPts = rows.map((r) => ({
-    x: leftX[r] + leftOffset,
-    y:
-      r === 0
-        ? -TILE_SIZE
-        : r === height - 1
-          ? height * TILE_SIZE + TILE_SIZE
-          : (r + 0.5) * TILE_SIZE,
-  }));
-  const rightPts = rows.map((r) => ({
-    x: rightX[r] + rightOffset,
-    y:
-      r === 0
-        ? -TILE_SIZE
-        : r === height - 1
-          ? height * TILE_SIZE + TILE_SIZE
-          : (r + 0.5) * TILE_SIZE,
-  }));
 
   ctx.beginPath();
   ctx.moveTo(leftPts[0].x, leftPts[0].y);
@@ -78,6 +59,25 @@ function traceSmoothBandPolygon(
   ctx.closePath();
 }
 
+function strokeSmoothEdge(
+  ctx: Render2DContext,
+  edgeX: number[],
+  height: number,
+  offset: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(edgeX[0] + offset, -TILE_SIZE);
+  for (let i = 1; i < height - 1; i += 1) {
+    const x1 = edgeX[i] + offset;
+    const y1 = (i + 0.5) * TILE_SIZE;
+    const mx = (x1 + edgeX[i + 1] + offset) * 0.5;
+    const my = (y1 + (i + 1.5) * TILE_SIZE) * 0.5;
+    ctx.quadraticCurveTo(x1, y1, mx, my);
+  }
+  ctx.lineTo(edgeX[height - 1] + offset, height * TILE_SIZE + TILE_SIZE);
+  ctx.stroke();
+}
+
 export function paintSmoothRiverAndShore(
   ctx: Render2DContext,
   map: WorldMap,
@@ -87,6 +87,8 @@ export function paintSmoothRiverAndShore(
   const shoreR = new Array<number>(map.height).fill(map.width * TILE_SIZE);
   const riverL = new Array<number>(map.height).fill(map.width * TILE_SIZE);
   const riverR = new Array<number>(map.height).fill(map.width * TILE_SIZE);
+  const mainChannelMinX = Math.floor(map.width * 0.72);
+  let hasMainRiver = false;
 
   for (let y = 0; y < map.height; y += 1) {
     const row = y * map.width;
@@ -94,13 +96,14 @@ export function paintSmoothRiverAndShore(
     let sMax = 0;
     let rMin = map.width;
     let rMax = 0;
-    for (let x = 0; x < map.width; x += 1) {
+    for (let x = mainChannelMinX; x < map.width; x += 1) {
       const tid = map.tiles[row + x];
       if (tid === TERRAIN_TO_ID.shore || tid === TERRAIN_TO_ID.river) {
         if (x < sMin) sMin = x;
         if (x > sMax) sMax = x;
       }
       if (tid === TERRAIN_TO_ID.river) {
+        hasMainRiver = true;
         if (x < rMin) rMin = x;
         if (x > rMax) rMax = x;
       }
@@ -111,15 +114,21 @@ export function paintSmoothRiverAndShore(
     riverR[y] = (rMax + 1) * TILE_SIZE;
   }
 
-  const smShoreL = smoothSeries(shoreL, 3);
-  const smShoreR = smoothSeries(shoreR, 3);
-  const smRiverL = smoothSeries(riverL, 3);
-  const smRiverR = smoothSeries(riverR, 3);
+  if (!hasMainRiver) return;
 
-  // 1. Soft grass-to-sand outer transition
-  traceSmoothBandPolygon(ctx, smShoreL, smShoreR, map.height, -12, 12);
+  // Double-pass smoothing eliminates angular tile staircases completely
+  const smShoreL = smoothSeries(smoothSeries(shoreL, 4), 3);
+  const smShoreR = smoothSeries(smoothSeries(shoreR, 4), 3);
+  const smRiverL = smoothSeries(smoothSeries(riverL, 4), 3);
+  const smRiverR = smoothSeries(smoothSeries(riverR, 4), 3);
+
+  // 1. Soft grass-to-sand outer transition (two feathered passes)
+  traceSmoothBandPolygon(ctx, smShoreL, smShoreR, map.height, -20, 20);
   ctx.fillStyle = palette.shore[0];
-  ctx.globalAlpha = 0.42;
+  ctx.globalAlpha = 0.24;
+  ctx.fill();
+  traceSmoothBandPolygon(ctx, smShoreL, smShoreR, map.height, -10, 10);
+  ctx.globalAlpha = 0.52;
   ctx.fill();
   ctx.globalAlpha = 1;
 
@@ -129,29 +138,44 @@ export function paintSmoothRiverAndShore(
   ctx.fill();
 
   // 3. Damp darker sand band hugging river waterline
-  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -14, 14);
+  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -16, 16);
   ctx.fillStyle = palette.snowDust > 0 ? '#9eb0be' : palette.shore[1];
-  ctx.globalAlpha = 0.8;
+  ctx.globalAlpha = 0.48;
+  ctx.fill();
+  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -8, 8);
+  ctx.globalAlpha = 0.85;
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // 4. Shallow bright water / frosted shore ice
-  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 0, 0);
-  ctx.fillStyle = palette.isRiverFrozen ? '#a8c6d8' : '#3a7289';
+  // 4. Graduated shallow shoal -> mid water -> deep channel
+  const isSea = BIOMES_CONFIG[map.biomeId].hasCoast;
+  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -1, 1);
+  ctx.fillStyle = palette.isRiverFrozen ? '#b8d2e2' : isSea ? '#417d96' : '#4f8c9f';
   ctx.fill();
 
-  // 5. Deep central river channel
-  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 22, -22);
-  ctx.fillStyle = palette.river[0];
+  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 10, -10);
+  ctx.fillStyle = palette.isRiverFrozen ? '#a0c0d4' : isSea ? '#2b5f7a' : '#356d84';
   ctx.fill();
 
-  // Subtle shore pebbles & winter ice cracks along smooth river
+  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 24, -24);
+  ctx.fillStyle = isSea && !palette.isRiverFrozen ? '#214d68' : palette.river[0];
+  ctx.fill();
+
+  // 5. Soft waterline foam / frosted rim highlights
+  ctx.save();
+  ctx.strokeStyle = palette.isRiverFrozen ? 'rgba(232, 244, 252, 0.55)' : 'rgba(202, 232, 242, 0.34)';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  strokeSmoothEdge(ctx, smRiverL, map.height, 2);
+  strokeSmoothEdge(ctx, smRiverR, map.height, -2);
+  ctx.restore();
+
+  // 6. Subtle shore pebbles & winter ice cracks along smooth river
   for (let ty = 0; ty < map.height; ty += 1) {
     const h = hashCoords(ty, 17, map.seed + 719);
     const sx = smShoreL[ty] + 10 + h * Math.max(8, smRiverL[ty] - smShoreL[ty] - 20);
     const sy = (ty + 0.5) * TILE_SIZE;
-    ctx.fillStyle =
-      palette.snowDust > 0 ? 'rgba(242,248,254,0.45)' : 'rgba(84,70,48,0.28)';
+    ctx.fillStyle = palette.snowDust > 0 ? 'rgba(242,248,254,0.45)' : 'rgba(84,70,48,0.28)';
     ctx.beginPath();
     ctx.ellipse(sx, sy, 2.5 + h * 2.5, 1.6 + h, h * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -194,12 +218,7 @@ export function paintCurvedTradeRoad(
   }
   pts.push({ x: smoothX[map.height - 1], y: map.height * TILE_SIZE + TILE_SIZE });
 
-  const strokeSpline = (
-    offsetX: number,
-    width: number,
-    color: string,
-    alpha: number,
-  ) => {
+  const strokeSpline = (offsetX: number, width: number, color: string, alpha: number) => {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;

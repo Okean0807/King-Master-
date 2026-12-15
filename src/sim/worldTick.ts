@@ -1,17 +1,16 @@
-import {
-  SAXONY_FACTIONS,
-  SAXONY_NODES,
-  SAXONY_NODE_BY_ID,
-  WORLD_AGENT_RULES,
-  type SaxonyNodeConfig,
-} from '../data/saxonyMapConfig';
+import type { CultureId } from '../data/culturesConfig';
+import { SAXONY_FACTIONS, SAXONY_NODES, SAXONY_NODE_BY_ID, WORLD_AGENT_RULES, type SaxonyNodeConfig } from '../data/saxonyMapConfig';
+import { getCapitalNodeCoords, getStartSiteById } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
+import { getCultureBoatSpeedMult, getCultureFactionRelationOffset } from './cultureModifiers';
 import type { SettlementState } from './settlement';
+import { stepVassalsSeasonal, type VassalGovernor, type VassalTributeRate } from './vassals';
+import { createInitialWeatherFronts, getFrontAtPoint, getRouteWeatherImpact, normalizeWeatherFronts, stepNodeWeatherDaily, stepWeatherFrontsDaily, WORLD_WEATHER_RULES, type WeatherFront, type WeatherFrontType } from './worldWeather';
 
 export type DiplomacyStatusId = 'war' | 'hostile' | 'neutral' | 'trade_pact' | 'alliance';
 export type WorldAgentType = 'trade_caravan' | 'river_boat' | 'envoy' | 'spy' | 'expedition';
 export type EnvoyIntentId = 'improve' | 'trade_pact' | 'alliance' | 'peace';
-export type WorldTradeBuyGood = 'salt' | 'iron' | 'none';
+export type WorldTradeBuyGood = 'salt' | 'iron' | 'silver' | 'sell_grain' | 'none';
 export type ExpeditionModeId = 'raid' | 'subjugate';
 
 export interface WorldNodeRuntimeState {
@@ -27,6 +26,16 @@ export interface WorldNodeRuntimeState {
   readonly intelUntilDay: number;
   readonly vassalized: boolean;
   readonly clearedUntilDay: number;
+  readonly vassalLoyalty?: number;
+  readonly tributeRate?: VassalTributeRate;
+  readonly governor?: VassalGovernor | null;
+  readonly lastLevyDay?: number | null;
+  readonly soilMoisture?: number;
+  readonly snowDepth?: number;
+  readonly flooded?: boolean;
+  readonly drought?: boolean;
+  readonly wildfire?: boolean;
+  readonly activeFront?: WeatherFrontType | null;
 }
 
 export interface WorldAgentMission {
@@ -40,15 +49,18 @@ export interface WorldAgentMission {
   readonly viaRiver: boolean;
   readonly sentFurs: number;
   readonly sentHides: number;
+  readonly sentGrainKg?: number;
   readonly buyGood: WorldTradeBuyGood;
   readonly budgetPf: number;
   readonly lootPf: number;
   readonly boughtSaltKg: number;
   readonly boughtIronKg: number;
+  readonly boughtSilverKg?: number;
   readonly envoyIntent?: EnvoyIntentId;
   readonly squadId?: string;
   readonly fighterIds?: readonly string[];
   readonly fighterCount?: number;
+  readonly levyBonusFighters?: number;
   readonly expeditionMode?: ExpeditionModeId;
   readonly summary: string;
 }
@@ -58,11 +70,14 @@ export interface WorldMapState {
   readonly agents: readonly WorldAgentMission[];
   readonly lastReport: string | null;
   readonly lastTickDay: number;
+  readonly capitalSiteId?: string;
+  readonly capitalCoords?: { readonly x: number; readonly y: number };
+  readonly pendingLevyBonus?: number;
+  readonly weatherFronts?: readonly WeatherFront[];
+  readonly nextDeserterWaveDay?: number;
 }
 
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
+function clamp(v: number, min: number, max: number): number { return Math.max(min, Math.min(max, v)); }
 
 function detHash(seed: number, salt: number): number {
   let x = (seed ^ Math.imul(salt, 2654435761)) >>> 0;
@@ -82,92 +97,78 @@ export function getDiplomacyStatus(
   return { id: 'neutral', label: 'Нейтралитет', color: '#c4b89c' };
 }
 
-export function computeNodeDistance(fromId: string, toId: string): number {
-  const a = SAXONY_NODE_BY_ID[fromId];
-  const b = SAXONY_NODE_BY_ID[toId];
+export function computeNodeDistance(fromId: string, toId: string, worldMap?: WorldMapState): number {
+  const a = fromId === 'player_capital' ? getCapitalNodeCoords(worldMap) : SAXONY_NODE_BY_ID[fromId];
+  const b = toId === 'player_capital' ? getCapitalNodeCoords(worldMap) : SAXONY_NODE_BY_ID[toId];
   if (!a || !b) return 200;
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 export function canReachByRiver(targetNodeId: string): boolean {
   const target = SAXONY_NODE_BY_ID[targetNodeId];
-  return Boolean(target && target.id !== 'player_capital' && target.hasRiver);
+  return Boolean(target && target.id !== 'player_capital' && (target.hasRiver || target.hasCoast));
 }
 
 export function computeOneWayDays(
-  targetNodeId: string,
-  viaRiver: boolean,
-  season: SeasonId,
+  targetNodeId: string, viaRiver: boolean, season: SeasonId,
+  worldMap?: WorldMapState, caravanHorseMult = 1, culture: CultureId = 'saxon',
 ): number {
-  const dist = computeNodeDistance('player_capital', targetNodeId);
+  const dist = computeNodeDistance('player_capital', targetNodeId, worldMap);
   const baseSpeed = WORLD_AGENT_RULES.baseLandUnitsPerDay;
-  const speed = viaRiver
-    ? baseSpeed * WORLD_AGENT_RULES.riverBoatSpeedMult
-    : season === 'winter'
-      ? baseSpeed * WORLD_AGENT_RULES.winterLandSpeedMult
-      : baseSpeed;
+  const weatherMult = getRouteWeatherImpact(worldMap, targetNodeId, 0.5).speedMult;
+  const speed = (viaRiver
+    ? baseSpeed * WORLD_AGENT_RULES.riverBoatSpeedMult * getCultureBoatSpeedMult(culture)
+    : (season === 'winter' ? baseSpeed * WORLD_AGENT_RULES.winterLandSpeedMult : baseSpeed) * caravanHorseMult) * weatherMult;
   return Math.max(1, Math.ceil(dist / Math.max(10, speed)));
 }
 
-function createInitialNode(cfg: SaxonyNodeConfig, seed: number, idx: number): WorldNodeRuntimeState {
+function createInitialNode(cfg: SaxonyNodeConfig, seed: number, idx: number, front: WeatherFrontType | null = null, culture: CultureId = 'saxon'): WorldNodeRuntimeState {
   const jitter = (detHash(seed, idx + 17) - 0.5) * 0.14;
-  const factionMeta = SAXONY_FACTIONS[cfg.faction];
+  const rel = clamp(SAXONY_FACTIONS[cfg.faction].initialRelations + getCultureFactionRelationOffset(culture, cfg.faction), -100, 100);
   return {
-    id: cfg.id,
-    population: Math.max(8, Math.round(cfg.basePop * (1 + jitter))),
+    id: cfg.id, population: Math.max(8, Math.round(cfg.basePop * (1 + jitter))),
     prosperity: clamp(Math.round(cfg.baseProsperity + jitter * 40), 10, 100),
     foodKg: Math.max(100, Math.round(cfg.baseFoodKg * (1 + jitter))),
     treasuryPf: Math.max(30, Math.round(cfg.baseTreasuryPf * (1 + jitter))),
     garrison: Math.max(2, Math.round(cfg.baseGarrison * (1 + jitter * 0.5))),
-    relations: clamp(factionMeta.initialRelations, -100, 100),
-    hasTradePact: false,
-    hasAlliance: false,
-    intelUntilDay: cfg.id === 'player_capital' ? 999999 : 0,
-    vassalized: false,
-    clearedUntilDay: 0,
+    relations: rel, hasTradePact: false, hasAlliance: false,
+    intelUntilDay: cfg.id === 'player_capital' ? 999999 : 0, vassalized: false, clearedUntilDay: 0,
+    soilMoisture: WORLD_WEATHER_RULES.defaultMoisture, snowDepth: 0,
+    flooded: false, drought: false, wildfire: false, activeFront: front,
   };
 }
 
-export function createInitialWorldMapState(seed: number): WorldMapState {
+export function createInitialWorldMapState(
+  seed: number,
+  startOrId?: string | { readonly startSiteId?: string; readonly customCoords?: { readonly x: number; readonly y: number }; readonly culture?: CultureId },
+): WorldMapState {
+  const opts = typeof startOrId === 'string' ? { startSiteId: startOrId } : (startOrId ?? {});
+  const site = getStartSiteById(opts.startSiteId);
+  const capX = opts.customCoords?.x ?? site.x;
+  const capY = opts.customCoords?.y ?? site.y;
+  const culture = opts.culture ?? 'saxon';
+  const fronts = createInitialWeatherFronts(seed, 'spring');
   const nodes: Record<string, WorldNodeRuntimeState> = {};
   SAXONY_NODES.forEach((cfg, idx) => {
-    nodes[cfg.id] = createInitialNode(cfg, seed, idx);
+    const f = getFrontAtPoint(fronts, cfg.id === 'player_capital' ? capX : cfg.x, cfg.id === 'player_capital' ? capY : cfg.y);
+    nodes[cfg.id] = createInitialNode(cfg, seed, idx, f?.type ?? null, culture);
   });
   return {
-    nodes,
-    agents: [],
-    lastReport: null,
-    lastTickDay: 0,
+    nodes, agents: [], lastReport: null, lastTickDay: 0,
+    capitalSiteId: opts.customCoords ? 'custom' : site.id,
+    capitalCoords: { x: capX, y: capY },
+    pendingLevyBonus: 0, weatherFronts: fronts, nextDeserterWaveDay: 12,
   };
 }
 
-export function syncPlayerCapitalNode(
-  settlement: SettlementState,
-  current: WorldNodeRuntimeState,
-): WorldNodeRuntimeState {
-  const foodKg = Math.round(
-    settlement.resources.grain +
-      settlement.resources.flour +
-      settlement.resources.meatFresh +
-      settlement.resources.meatSalted +
-      settlement.resources.dairy +
-      settlement.resources.offal,
-  );
+export function syncPlayerCapitalNode(settlement: SettlementState, current: WorldNodeRuntimeState): WorldNodeRuntimeState {
+  const r = settlement.resources;
+  const foodKg = Math.round(r.grain + r.flour + r.meatFresh + r.meatSalted + r.dairy + r.offal);
   const fighters = settlement.villagers.filter((v) => v.role === 'retainer' || v.isMercenary).length;
-  const prosperity = clamp(
-    30 + settlement.settlementTier * 14 + Math.min(20, Math.floor(settlement.population / 2)),
-    15,
-    100,
-  );
+  const prosperity = clamp(30 + settlement.settlementTier * 14 + Math.min(20, Math.floor(settlement.population / 2)), 15, 100);
   return {
-    ...current,
-    population: settlement.population,
-    prosperity,
-    foodKg,
-    treasuryPf: Math.round(settlement.resources.pfennigs),
-    garrison: fighters,
-    relations: 100,
-    intelUntilDay: 999999,
+    ...current, population: settlement.population, prosperity, foodKg,
+    treasuryPf: Math.round(r.pfennigs), garrison: fighters, relations: 100, intelUntilDay: 999999,
   };
 }
 
@@ -196,8 +197,10 @@ function stepForeignNodeDaily(
   const dailyNeed = node.population * (isWinter ? 1.15 : 0.92);
   const seasonProdMult =
     season === 'autumn' ? 1.48 : season === 'summer' ? 1.24 : season === 'spring' ? 1.04 : 0.32;
-  const dailyProd = node.population * 0.96 * seasonProdMult * (0.8 + node.prosperity / 250);
-  const nextFood = clamp(Math.round(node.foodKg + dailyProd - dailyNeed), 0, cfg.baseFoodKg * 2.2);
+  const weatherProdMult = node.drought || node.flooded ? 0.45 : 1;
+  const disasterFoodLoss = node.drought || node.flooded ? Math.round(node.foodKg * 0.04) : 0;
+  const dailyProd = node.population * 0.96 * seasonProdMult * weatherProdMult * (0.8 + node.prosperity / 250);
+  const nextFood = clamp(Math.round(node.foodKg + dailyProd - dailyNeed - disasterFoodLoss), 0, cfg.baseFoodKg * 2.2);
 
   const taxIncome = Math.round(
     (node.population * (node.prosperity / 100) * (isWinter ? 0.03 : 0.06)) +
@@ -220,18 +223,9 @@ function stepForeignNodeDaily(
 
   let nextGarrison = node.garrison;
   const targetGarrison = Math.max(4, Math.round(cfg.baseGarrison * (0.7 + nextProsperity / 220)));
-  if (dayNumber % 12 === 0 && nextGarrison < targetGarrison && nextTreasury > 80) {
-    nextGarrison += 1;
-  }
+  if (dayNumber % 12 === 0 && nextGarrison < targetGarrison && nextTreasury > 80) nextGarrison += 1;
 
-  return {
-    ...node,
-    population: nextPop,
-    prosperity: nextProsperity,
-    foodKg: nextFood,
-    treasuryPf: nextTreasury,
-    garrison: nextGarrison,
-  };
+  return { ...node, population: nextPop, prosperity: nextProsperity, foodKg: nextFood, treasuryPf: nextTreasury, garrison: nextGarrison };
 }
 
 export function stepWorldMapDaily(
@@ -241,31 +235,27 @@ export function stepWorldMapDaily(
   seed = 104729,
 ): SettlementState {
   const wm = settlement.worldMap ?? createInitialWorldMapState(seed);
+  const capCoords = getCapitalNodeCoords(wm);
+  const baseFronts = wm.weatherFronts && wm.weatherFronts.length > 0 ? wm.weatherFronts : createInitialWeatherFronts(seed, season);
+  const nextFronts = stepWeatherFrontsDaily(baseFronts, season, dayNumber, seed);
   const nextNodes: Record<string, WorldNodeRuntimeState> = {};
   for (const cfg of SAXONY_NODES) {
     const existing = wm.nodes[cfg.id] ?? createInitialNode(cfg, seed, 0);
+    const weathered = stepNodeWeatherDaily(cfg, existing, nextFronts, season, dayNumber, seed, cfg.id === 'player_capital' ? capCoords : undefined);
     nextNodes[cfg.id] =
       cfg.id === 'player_capital'
-        ? syncPlayerCapitalNode(settlement, existing)
-        : stepForeignNodeDaily(cfg, existing, season, dayNumber, seed);
+        ? syncPlayerCapitalNode(settlement, weathered)
+        : stepForeignNodeDaily(cfg, weathered, season, dayNumber, seed);
   }
-  return {
+  const nextState: SettlementState = {
     ...settlement,
-    worldMap: {
-      ...wm,
-      nodes: nextNodes,
-      lastTickDay: dayNumber,
-    },
+    worldMap: { ...wm, nodes: nextNodes, weatherFronts: nextFronts, lastTickDay: dayNumber },
   };
+  return dayNumber > 1 && (dayNumber - 1) % 45 === 0 ? stepVassalsSeasonal(nextState, dayNumber) : nextState;
 }
 
-function isRec(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function num(v: unknown, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-}
+function isRec(v: unknown): v is Record<string, unknown> { return typeof v === 'object' && v !== null && !Array.isArray(v); }
+function num(v: unknown, fallback: number): number { return typeof v === 'number' && Number.isFinite(v) ? v : fallback; }
 
 export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapState {
   const base = createInitialWorldMapState(seed);
@@ -274,10 +264,15 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
   for (const cfg of SAXONY_NODES) {
     const def = base.nodes[cfg.id];
     const r = raw.nodes[cfg.id];
-    if (!isRec(r)) {
-      nodes[cfg.id] = def;
-      continue;
-    }
+    if (!isRec(r)) { nodes[cfg.id] = def; continue; }
+    const rg: VassalGovernor | null =
+      isRec(r.governor) &&
+      (r.governor.kind === 'dynasty' || r.governor.kind === 'retainer') &&
+      typeof r.governor.id === 'string' &&
+      typeof r.governor.name === 'string'
+        ? { kind: r.governor.kind, id: r.governor.id, name: r.governor.name }
+        : null;
+    const rate: VassalTributeRate = r.tributeRate === 'low' || r.tributeRate === 'high' ? r.tributeRate : 'normal';
     nodes[cfg.id] = {
       id: cfg.id,
       population: Math.max(1, Math.round(num(r.population, def.population))),
@@ -286,58 +281,53 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
       treasuryPf: Math.max(0, Math.round(num(r.treasuryPf, def.treasuryPf))),
       garrison: Math.max(0, Math.round(num(r.garrison, def.garrison))),
       relations: clamp(Math.round(num(r.relations, def.relations)), -100, 100),
-      hasTradePact: Boolean(r.hasTradePact),
-      hasAlliance: Boolean(r.hasAlliance),
+      hasTradePact: Boolean(r.hasTradePact), hasAlliance: Boolean(r.hasAlliance),
       intelUntilDay: Math.max(0, Math.floor(num(r.intelUntilDay, def.intelUntilDay))),
       vassalized: Boolean(r.vassalized),
       clearedUntilDay: Math.max(0, Math.floor(num(r.clearedUntilDay, 0))),
+      soilMoisture: clamp(Math.round(num(r.soilMoisture, WORLD_WEATHER_RULES.defaultMoisture)), 0, 100),
+      snowDepth: clamp(Math.round(num(r.snowDepth, 0)), 0, 100),
+      flooded: Boolean(r.flooded), drought: Boolean(r.drought), wildfire: Boolean(r.wildfire),
+      activeFront: r.activeFront === 'rain' || r.activeFront === 'storm' || r.activeFront === 'dry_heat' || r.activeFront === 'snowstorm' ? r.activeFront : null,
+      ...(r.vassalized ? { vassalLoyalty: clamp(Math.round(num(r.vassalLoyalty, 55)), 0, 100), tributeRate: rate, governor: rg, lastLevyDay: typeof r.lastLevyDay === 'number' ? Math.floor(r.lastLevyDay) : null } : {}),
     };
   }
   const agents: WorldAgentMission[] = [];
   if (Array.isArray(raw.agents)) {
     for (const a of raw.agents) {
-      if (!isRec(a) || typeof a.id !== 'string' || typeof a.targetNodeId !== 'string') continue;
-      if (!SAXONY_NODE_BY_ID[a.targetNodeId]) continue;
+      if (!isRec(a) || typeof a.id !== 'string' || typeof a.targetNodeId !== 'string' || !SAXONY_NODE_BY_ID[a.targetNodeId]) continue;
       const type = a.type;
-      if (
-        type !== 'trade_caravan' &&
-        type !== 'river_boat' &&
-        type !== 'envoy' &&
-        type !== 'spy' &&
-        type !== 'expedition'
-      ) continue;
+      if (type !== 'trade_caravan' && type !== 'river_boat' && type !== 'envoy' && type !== 'spy' && type !== 'expedition') continue;
       agents.push({
-        id: a.id,
-        type,
-        targetNodeId: a.targetNodeId,
-        phase: a.phase === 'returning' ? 'returning' : 'outbound',
-        departDay: Math.max(1, Math.floor(num(a.departDay, 1))),
-        progressDays: Math.max(0, num(a.progressDays, 0)),
-        oneWayDays: Math.max(1, Math.floor(num(a.oneWayDays, 2))),
-        viaRiver: Boolean(a.viaRiver),
-        sentFurs: Math.max(0, Math.floor(num(a.sentFurs, 0))),
-        sentHides: Math.max(0, Math.floor(num(a.sentHides, 0))),
-        buyGood: a.buyGood === 'salt' || a.buyGood === 'iron' ? a.buyGood : 'none',
-        budgetPf: Math.max(0, Math.round(num(a.budgetPf, 0))),
-        lootPf: Math.max(0, Math.round(num(a.lootPf, 0))),
-        boughtSaltKg: Math.max(0, Math.round(num(a.boughtSaltKg, 0))),
-        boughtIronKg: Math.max(0, Math.round(num(a.boughtIronKg, 0))),
-        envoyIntent:
-          a.envoyIntent === 'improve' || a.envoyIntent === 'trade_pact' || a.envoyIntent === 'alliance' || a.envoyIntent === 'peace'
-            ? a.envoyIntent
-            : undefined,
+        id: a.id, type, targetNodeId: a.targetNodeId, phase: a.phase === 'returning' ? 'returning' : 'outbound',
+        departDay: Math.max(1, Math.floor(num(a.departDay, 1))), progressDays: Math.max(0, num(a.progressDays, 0)),
+        oneWayDays: Math.max(1, Math.floor(num(a.oneWayDays, 2))), viaRiver: Boolean(a.viaRiver),
+        sentFurs: Math.max(0, Math.floor(num(a.sentFurs, 0))), sentHides: Math.max(0, Math.floor(num(a.sentHides, 0))),
+        sentGrainKg: Math.max(0, Math.round(num(a.sentGrainKg, 0))),
+        buyGood: a.buyGood === 'salt' || a.buyGood === 'iron' || a.buyGood === 'silver' || a.buyGood === 'sell_grain' ? a.buyGood : 'none',
+        budgetPf: Math.max(0, Math.round(num(a.budgetPf, 0))), lootPf: Math.max(0, Math.round(num(a.lootPf, 0))),
+        boughtSaltKg: Math.max(0, Math.round(num(a.boughtSaltKg, 0))), boughtIronKg: Math.max(0, Math.round(num(a.boughtIronKg, 0))),
+        boughtSilverKg: Math.max(0, num(a.boughtSilverKg, 0)),
+        envoyIntent: a.envoyIntent === 'improve' || a.envoyIntent === 'trade_pact' || a.envoyIntent === 'alliance' || a.envoyIntent === 'peace' ? a.envoyIntent : undefined,
         squadId: typeof a.squadId === 'string' ? a.squadId : undefined,
         fighterIds: Array.isArray(a.fighterIds) ? a.fighterIds.filter((x): x is string => typeof x === 'string') : undefined,
         fighterCount: typeof a.fighterCount === 'number' ? Math.max(0, Math.floor(a.fighterCount)) : undefined,
+        levyBonusFighters: typeof a.levyBonusFighters === 'number' ? Math.max(0, Math.floor(a.levyBonusFighters)) : undefined,
         expeditionMode: a.expeditionMode === 'subjugate' ? 'subjugate' : a.expeditionMode === 'raid' ? 'raid' : undefined,
         summary: typeof a.summary === 'string' ? a.summary : '',
       });
     }
   }
+  const siteId = typeof raw.capitalSiteId === 'string' ? raw.capitalSiteId : undefined;
+  const site = getStartSiteById(siteId);
+  const capCoords = isRec(raw.capitalCoords) && typeof raw.capitalCoords.x === 'number' && typeof raw.capitalCoords.y === 'number'
+    ? { x: raw.capitalCoords.x, y: raw.capitalCoords.y } : { x: site.x, y: site.y };
   return {
-    nodes,
-    agents,
-    lastReport: typeof raw.lastReport === 'string' ? raw.lastReport : null,
+    nodes, agents, lastReport: typeof raw.lastReport === 'string' ? raw.lastReport : null,
     lastTickDay: Math.max(0, Math.floor(num(raw.lastTickDay, 0))),
+    capitalSiteId: siteId === 'custom' ? 'custom' : site.id, capitalCoords: capCoords,
+    pendingLevyBonus: Math.max(0, Math.floor(num(raw.pendingLevyBonus, 0))),
+    weatherFronts: normalizeWeatherFronts(raw.weatherFronts, seed),
+    nextDeserterWaveDay: Math.max(1, Math.floor(num(raw.nextDeserterWaveDay, 12))),
   };
 }

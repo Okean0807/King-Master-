@@ -1,46 +1,47 @@
 import { SQUAD_STANCES, type MercenaryOriginId } from '../data/armyConfig';
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
-import { createEmptyVillagerEquipment, type VillagerEquipment } from '../data/equipmentConfig';
-import { STARTING_VILLAGER_ROSTER } from '../data/startingVillagers';
+import type { ReligionId } from '../data/culturesConfig';
+import type { VillagerEquipment } from '../data/equipmentConfig';
 import {
-  APPEARANCE_PALETTES, VILLAGER_NEEDS_RULES,
+  VILLAGER_NEEDS_RULES,
   type HeadgearId, type SkillId, type SocialEstateId, type TraitId, type VillagerGender, type VillagerRoleId,
 } from '../data/villagersConfig';
+import { DISASTER_RULES } from '../data/disastersConfig';
+import { ECONOMY_RULES } from '../data/resourcesConfig';
 import { DAY_DURATION_SECONDS_1X, type SeasonId } from '../data/worldConfig';
-import type { WorldMap } from './mapGen';
+import { getDayNightState } from './dayNight';
+import { applyLandslideClearWork } from './disasters';
+import {
+  findNearestBurningTile, findNearestDryRefugePoint, getActiveLandslideArea, getWeather,
+  getWeatherBuildSpeedMult, getWeatherOutdoorColdMult, getWeatherWalkSpeedMult,
+  isRiverPortFlooded, isTileFlooded, isWildfireActive,
+} from './disasterTypes';
+import { getTerrainAt, type WorldMap } from './mapGen';
+import type { VillagerGenes } from '../data/geneticsConfig';
+import type { BackgroundId, BodyBuildId, HairStyleId, PerkId, VillagerInjuryRecord } from '../data/traitsPerksConfig';
+import { getVillagerInjuryMultipliers } from './combatAbilities';
+import { hasPerk } from './characterProgression';
+import { getCultureTerrainSpeedMult, getSettlementCulture } from './cultureModifiers';
+import { getActiveClericInfo, getReligionMoodModifier } from './religion';
 import type { BuildingInstance, SettlementState } from './settlement';
 import { computeDraftBonuses } from './livestock';
 import { getBearerRelativeSlotPoint, getSquadMembers, isOnMilitaryDuty, selectBestBannerBearer, type SquadState } from './squads';
 import { buildingWorkSpot, chooseWorkDestination, isNearBuilding, steerTowardPoint } from './villagerMovement';
-import {
-  buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier,
-  reassignHomesAndSyncOccupants, serveVillagerMeal, stepSingleVillagerNeeds,
-} from './villagerNeeds';
+import { SOCIAL_RULES } from '../data/socialConfig';
+import { buildVillagerAlerts, computeWorkSpeedMultiplier, createStartingVillagers, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal, stepSingleVillagerNeeds, type VillagerAlert } from './villagerNeeds';
 import { applyMortalityAndReassign, updateVillagerHealth } from './survival';
 import { getWatchtowerBuildingForVillager, getWatchtowerEffects } from './watchtower';
 
-export { buildVillagerAlerts, computeWorkSpeedMultiplier, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal };
+export { buildVillagerAlerts, computeWorkSpeedMultiplier, createStartingVillagers, getFoodMultiplier, reassignHomesAndSyncOccupants, serveVillagerMeal, type VillagerAlert };
 
 export interface VillagerAppearance {
-  readonly skinTone: string;
-  readonly hairColor: string;
-  readonly tunicColor: string;
-  readonly cloakColor: string;
-  readonly headgear: HeadgearId;
-  readonly headgearColor: string;
-  readonly hasBeard: boolean;
-  readonly beardStyle: 0 | 1 | 2;
+  readonly skinTone: string; readonly hairColor: string; readonly tunicColor: string; readonly cloakColor: string;
+  readonly headgear: HeadgearId; readonly headgearColor: string; readonly hasBeard: boolean; readonly beardStyle: 0 | 1 | 2;
+  readonly hairStyle?: HairStyleId; readonly eyeColor?: string; readonly build?: BodyBuildId;
 }
 
-export interface VillagerNeeds {
-  readonly hunger: number;
-  readonly warmth: number;
-  readonly energy: number;
-  readonly mood: number;
-}
-
+export interface VillagerNeeds { readonly hunger: number; readonly warmth: number; readonly energy: number; readonly mood: number; }
 export type VillagerSkills = Record<SkillId, number>;
-
 export type VillagerActivity = 'sleeping' | 'warming' | 'building' | 'working' | 'idle';
 
 export interface Villager {
@@ -50,6 +51,7 @@ export interface Villager {
   readonly age: number;
   readonly estate: SocialEstateId;
   readonly role: VillagerRoleId;
+  readonly religion?: ReligionId;
   readonly hasWarmClothes: boolean;
   readonly homeId: string | null;
   readonly homeSlot: number;
@@ -75,78 +77,25 @@ export interface Villager {
   readonly isMercenary: boolean;
   readonly mercenaryOrigin: MercenaryOriginId | null;
   readonly mercenaryWagePerSeason: number;
-}
-
-export interface VillagerAlert {
-  readonly id: string;
-  readonly kind: 'hungry' | 'cold' | 'homeless';
-  readonly severity: 'warning' | 'danger';
-  readonly villagerId: string;
-  readonly message: string;
-}
-
-export function createStartingVillagers(
-  buildings: readonly BuildingInstance[],
-): readonly Villager[] {
-  const houses = buildings.filter(
-    (b) => b.status === 'completed' && BUILDINGS_CONFIG[b.typeId].housingCapacity > 0,
-  );
-
-  return STARTING_VILLAGER_ROSTER.map((tpl, idx) => {
-    const houseIdx = Math.floor(idx / 6);
-    const home = houses[houseIdx] ?? houses[0] ?? null;
-    const slot = idx % 6;
-    const spawnX = home ? home.x + 0.7 + (slot % 3) * 1.5 : 46 + (idx % 4);
-    const spawnY = home ? home.y + home.height + 0.65 + Math.floor(slot / 3) * 0.65 : 46;
-
-    return {
-      id: `villager-${idx + 1}`,
-      name: tpl.name,
-      gender: tpl.gender,
-      age: tpl.age,
-      estate: tpl.estate,
-      role: tpl.role,
-      hasWarmClothes: tpl.hasWarmClothes,
-      homeId: home?.id ?? null,
-      homeSlot: slot,
-      traits: tpl.traits,
-      skills: tpl.skills,
-      needs: {
-        hunger: 82 - (idx % 4) * 3,
-        warmth: tpl.hasWarmClothes ? 88 : 78,
-        energy: 94 - (idx % 3) * 2,
-        mood: tpl.traits.includes('grumpy') ? 68 : 78,
-      },
-      appearance: {
-        skinTone: APPEARANCE_PALETTES.skinTones[idx % APPEARANCE_PALETTES.skinTones.length],
-        hairColor: APPEARANCE_PALETTES.hairColors[idx % APPEARANCE_PALETTES.hairColors.length],
-        tunicColor: APPEARANCE_PALETTES.tunicColors[idx % APPEARANCE_PALETTES.tunicColors.length],
-        cloakColor: APPEARANCE_PALETTES.cloakColors[idx % APPEARANCE_PALETTES.cloakColors.length],
-        headgear: tpl.headgear,
-        headgearColor:
-          APPEARANCE_PALETTES.headgearColors[idx % APPEARANCE_PALETTES.headgearColors.length],
-        hasBeard: tpl.hasBeard,
-        beardStyle: (idx % 3) as 0 | 1 | 2,
-      },
-      x: spawnX,
-      y: spawnY,
-      targetX: spawnX,
-      targetY: spawnY,
-      facing: idx % 2 === 0 ? 1 : -1,
-      walkPhase: idx * 0.7,
-      activity: 'idle',
-      activityLabel: 'Начинает день',
-      targetBuildingId: null,
-      isIndoors: false,
-      health: 100,
-      equipment: createEmptyVillagerEquipment(),
-      lowMoodDays: 0,
-      squadId: null,
-      isMercenary: false,
-      mercenaryOrigin: null,
-      mercenaryWagePerSeason: 0,
-    };
-  });
+  readonly backgroundId?: BackgroundId;
+  readonly nickname?: string | null;
+  readonly perks?: readonly PerkId[];
+  readonly perkPoints?: number;
+  readonly injuries?: readonly VillagerInjuryRecord[];
+  readonly biography?: readonly string[];
+  readonly killsCount?: number;
+  readonly deserterWinsWithoutFlee?: number;
+  readonly clanId?: string;
+  readonly fatherId?: string | null;
+  readonly motherId?: string | null;
+  readonly genes?: VillagerGenes;
+  readonly biologicalFatherId?: string;
+  readonly isBastard?: boolean;
+  readonly isSecretBastard?: boolean;
+  readonly inbreedingCoeff?: number;
+  readonly spouseId?: string | null;
+  readonly loverId?: string | null;
+  readonly griefDaysLeft?: number;
 }
 
 export function stepVillagersAndConstruction(
@@ -159,20 +108,31 @@ export function stepVillagersAndConstruction(
 ): SettlementState {
   if (dtSimSeconds <= 0) return settlement;
   const deltaDays = dtSimSeconds / DAY_DURATION_SECONDS_1X;
-  const isNight =
-    dayProgress >= VILLAGER_NEEDS_RULES.nightStartProgress ||
-    dayProgress < VILLAGER_NEEDS_RULES.nightEndProgress;
+  const dayNight = getDayNightState(season, dayProgress);
+  const isNight = dayNight.isNight;
+  const weather = getWeather(settlement);
+  const outdoorColdMult = dayNight.outdoorColdMultiplier * getWeatherOutdoorColdMult(settlement);
+  const weatherWalkMult = getWeatherWalkSpeedMult(settlement);
+  const weatherBuildMult = getWeatherBuildSpeedMult(settlement);
+  const wildfireOn = isWildfireActive(settlement);
+  const floodActive = isRiverPortFlooded(settlement);
+  const isFloodForbidden = floodActive ? (tx: number, ty: number) => isTileFlooded(map, settlement, tx, ty) : undefined;
+  const landslideArea = getActiveLandslideArea(settlement);
   const hasFirewood = settlement.resources.firewood > 0.5;
   const horseWalkMult = computeDraftBonuses(settlement.livestock, 1, 1).walkSpeedMultiplier;
   const hasGarrisonHouse = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'garrison_house');
   const hasMeadHall = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'mead_hall');
-  const hasBrewery = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'brewery_tavern');
-  const hasChurch = settlement.buildings.some((b) => b.status === 'completed' && b.typeId === 'church');
-  const civicMoodBonus = getWatchtowerEffects(settlement).securityMoodBonus + (hasBrewery ? 6 : 0) + (hasChurch ? 10 : 0);
+  const hasB = (id: BuildingInstance['typeId']) => settlement.buildings.some((b) => b.status === 'completed' && b.typeId === id);
+  const civicMoodBonus = getWatchtowerEffects(settlement).securityMoodBonus + (hasB('brewery_tavern') ? 6 : 0) + (hasB('church') ? 10 : 0) + (hasB('pfalz') ? 25 : 0) + (hasB('cathedral') ? 25 : 0);
+  const clericActive = getActiveClericInfo(settlement).active;
   const hasArmoryJob = Boolean(settlement.armoryActiveJob || settlement.armoryQueue.length > 0);
   const houseMap = new Map<string, BuildingInstance>();
-  for (const b of settlement.buildings) { if (b.status === 'completed') houseMap.set(b.id, b); }
-
+  let heatedHouses = 0;
+  for (const b of settlement.buildings) {
+    if (b.status !== 'completed') continue;
+    houseMap.set(b.id, b);
+    if (BUILDINGS_CONFIG[b.typeId].hasHearth) heatedHouses += 1;
+  }
   const raidActive = Boolean(settlement.activeRaid);
   const shelterHouse = settlement.buildings.find((b) => b.status === 'completed' && (b.typeId === 'mead_hall' || b.typeId === 'langhaus')) ?? null;
   const squadById = new Map<string, SquadState>(settlement.squads.map((s) => [s.id, s]));
@@ -188,6 +148,7 @@ export function stepVillagersAndConstruction(
   }
 
   const buildContributionBySite = new Map<string, number>();
+  let landslideWorkTotal = 0;
   const deaths: Array<{ readonly villager: Villager; readonly cause: 'starvation' | 'freezing' }> = [];
   const nextVillagers: Villager[] = [];
   for (let idx = 0; idx < settlement.villagers.length; idx += 1) {
@@ -198,10 +159,11 @@ export function stepVillagersAndConstruction(
     const watchtower = getWatchtowerBuildingForVillager(settlement, v.id);
     const hasActiveBanner = onMilitaryDuty && squad !== null && (squad.rallyPoint !== null || raidActive) && squad.stance !== 'retreat';
 
-    const mustSleep = !hasActiveBanner && !raidActive && (v.activity === 'sleeping'
+    const onGuardPost = watchtower !== null || onMilitaryDuty;
+    const mustSleep = !hasActiveBanner && !raidActive && !wildfireOn && !onGuardPost && (v.activity === 'sleeping'
       ? v.needs.energy < VILLAGER_NEEDS_RULES.sleepWakeEnergy || isNight
       : isNight || v.needs.energy < VILLAGER_NEEDS_RULES.sleepTriggerEnergy);
-    const mustWarm = !hasActiveBanner && !raidActive && !mustSleep && hasFirewood && home !== null &&
+    const mustWarm = !hasActiveBanner && !raidActive && !wildfireOn && !mustSleep && hasFirewood && home !== null &&
       (v.needs.warmth < 28 || (v.activity === 'warming' && v.needs.warmth < 76));
 
     let activity: VillagerActivity;
@@ -212,7 +174,16 @@ export function stepVillagersAndConstruction(
     let stanceSpeedMult = 1;
     let isSheltering = false;
 
-    if (hasActiveBanner && squad) {
+    const inFloodWaterNow = floodActive && !v.isIndoors && isTileFlooded(map, settlement, Math.floor(v.x), Math.floor(v.y));
+    const isInfant = v.age <= SOCIAL_RULES.infantMaxAge;
+    let clearingLandslide = false;
+    if (isInfant && !inFloodWaterNow) {
+      const refuge = home ?? shelterHouse;
+      const spot = refuge ? buildingWorkSpot(refuge, v.homeSlot) : { x: v.x, y: v.y };
+      isSheltering = refuge !== null;
+      activity = 'idle'; activityLabel = 'Младенец в доме';
+      targetX = spot.x; targetY = spot.y; targetBuildingId = refuge?.id ?? null;
+    } else if (hasActiveBanner && squad) {
       const bearer = bearerBySquad.get(squad.id);
       const isBearer = bearer?.id === v.id;
       const raidEnemy = raidActive && settlement.activeRaid?.enemies[0];
@@ -234,6 +205,15 @@ export function stepVillagersAndConstruction(
       isSheltering = true;
       activity = 'idle'; activityLabel = 'В укрытии от набега';
       targetX = spot.x; targetY = spot.y; targetBuildingId = refuge.id;
+    } else if (inFloodWaterNow) {
+      const dry = findNearestDryRefugePoint(map, settlement, home, shelterHouse, v.x, v.y);
+      activity = dry.buildingId ? 'warming' : 'idle';
+      activityLabel = 'Спасается от паводка на сушу';
+      targetX = dry.x; targetY = dry.y; targetBuildingId = dry.buildingId;
+    } else if (wildfireOn && !onMilitaryDuty && !watchtower && v.age >= SOCIAL_RULES.adultMinAge) {
+      const fire = findNearestBurningTile(settlement, v.x, v.y);
+      activity = 'working'; activityLabel = 'Тушит пожар водой!';
+      targetX = fire ? fire.x + 0.5 : v.x; targetY = fire ? fire.y + 0.5 : v.y;
     } else if (mustSleep && home) {
       const spot = buildingWorkSpot(home, v.homeSlot);
       activity = 'sleeping'; activityLabel = 'Спит в доме';
@@ -247,46 +227,64 @@ export function stepVillagersAndConstruction(
       targetX = watchtower.x + watchtower.width * 0.5; targetY = watchtower.y + watchtower.height + 0.35;
       targetBuildingId = watchtower.id;
     } else if (onMilitaryDuty) {
-      const dest = chooseWorkDestination(map, settlement.buildings, 'retainer', 'normal', v.x, v.y, idx, false);
+      const dest = chooseWorkDestination(map, settlement.buildings, 'retainer', 'normal', v.x, v.y, idx, false, isFloodForbidden);
       activity = 'idle';
       activityLabel = v.isMercenary ? 'Наёмник на посту' : v.role === 'retainer' ? dest.label : 'Ополчение в сборе';
       targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
+    } else if (landslideArea && v.age >= SOCIAL_RULES.adultMinAge && (v.role === 'builder' || v.role === 'laborer')) {
+      clearingLandslide = true;
+      activity = 'working'; activityLabel = 'Расчищает завал камней';
+      targetX = landslideArea.x - 0.55; targetY = landslideArea.y + 0.5 + ((idx % landslideArea.height) * 0.85);
     } else {
-      const dest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob);
-      activity = dest.activity; activityLabel = dest.label;
+      const dest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob, isFloodForbidden);
+      activity = dest.activity; activityLabel = isInfant ? 'Младенец в доме' : dest.label;
       targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
     }
 
-    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * dtSimSeconds;
-    const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, targetX, targetY, walkStep);
+    const floodWalkMult = inFloodWaterNow ? DISASTER_RULES.floodWalkSpeedMult : 1;
+    const terrain = getTerrainAt(map, Math.floor(v.x), Math.floor(v.y));
+    const terrainMult = (terrain === 'forest' && hasPerk(v, 'pathfinder') ? 1.25 : 1) * getCultureTerrainSpeedMult(getSettlementCulture(settlement), terrain);
+    const injurySpeedMult = getVillagerInjuryMultipliers(v).speedMult;
+    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * weatherWalkMult * floodWalkMult * terrainMult * injurySpeedMult * dtSimSeconds;
+    const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, targetX, targetY, walkStep, landslideArea);
     const refugeBuilding = isSheltering ? (home ?? shelterHouse) : home;
     const atRefuge = refugeBuilding !== null && isNearBuilding(moved.x, moved.y, refugeBuilding, 0.35);
     const isIndoors = atRefuge && (activity === 'sleeping' || activity === 'warming' || isSheltering);
-    if (activity === 'sleeping' && !isIndoors) activityLabel = 'Идёт спать домой';
+    if (inFloodWaterNow && !isIndoors) activityLabel = 'Спасается от паводка на сушу';
+    else if (isInfant && isIndoors) activityLabel = 'Младенец в доме';
+    else if (activity === 'sleeping' && !isIndoors) activityLabel = 'Идёт спать домой';
     else if (activity === 'warming' && !isIndoors) activityLabel = 'Идёт греться домой';
     else if (isSheltering && !isIndoors) activityLabel = 'Бежит в укрытие';
-    else if (hasActiveBanner && squad && Math.hypot(moved.x - targetX, moved.y - targetY) > 0.25) {
-      activityLabel = `Идёт к знамени: ${squad.name}`;
-    }
+    else if (hasActiveBanner && squad && Math.hypot(moved.x - targetX, moved.y - targetY) > 0.25) activityLabel = `Идёт к знамени: ${squad.name}`;
 
-    if (!onMilitaryDuty && activity === 'building' && targetBuildingId) {
+    const culture = getSettlementCulture(settlement);
+    if (clearingLandslide && landslideArea) {
+      const cx = Math.max(landslideArea.x, Math.min(landslideArea.x + landslideArea.width, moved.x));
+      const cy = Math.max(landslideArea.y, Math.min(landslideArea.y + landslideArea.height, moved.y));
+      if (Math.hypot(moved.x - cx, moved.y - cy) <= 1.8) {
+        landslideWorkTotal += deltaDays * computeWorkSpeedMultiplier(v, settlement.villagers, settlement.relationships, culture) * (settlement.eventWorkSpeedMult ?? 1);
+      } else {
+        activityLabel = 'Идёт расчищать завал';
+      }
+    } else if (!onMilitaryDuty && !isInfant && activity === 'building' && targetBuildingId) {
       const site = settlement.buildings.find((b) => b.id === targetBuildingId && b.status === 'under_construction');
       if (site && isNearBuilding(moved.x, moved.y, site, 1.35)) {
-        const contrib = deltaDays * computeWorkSpeedMultiplier(v) * (settlement.eventWorkSpeedMult ?? 1);
+        const contrib = deltaDays * computeWorkSpeedMultiplier(v, settlement.villagers, settlement.relationships, culture) * (settlement.eventWorkSpeedMult ?? 1) * weatherBuildMult;
         buildContributionBySite.set(site.id, (buildContributionBySite.get(site.id) ?? 0) + contrib);
-      } else if (site) {
-        activityLabel = `Идёт на стройку: ${BUILDINGS_CONFIG[site.typeId].name}`;
-      }
+      } else if (site) activityLabel = `Идёт на стройку: ${BUILDINGS_CONFIG[site.typeId].name}`;
     }
 
     const nextNeeds = stepSingleVillagerNeeds(
-      v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays, civicMoodBonus,
+      v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays,
+      civicMoodBonus + getReligionMoodModifier(settlement, v, dayNumber, clericActive), outdoorColdMult, dayNight.nightSleepRecoveryMultiplier, weather, inFloodWaterNow,
     );
-    const healthCheck = updateVillagerHealth(v, nextNeeds.hunger, nextNeeds.warmth, deltaDays);
+    const healthCheck = updateVillagerHealth(v, nextNeeds.hunger, nextNeeds.warmth, deltaDays, weather, isIndoors, inFloodWaterNow);
     const updatedVillager: Villager = {
       ...v, x: moved.x, y: moved.y, targetX, targetY, facing: moved.facing,
       walkPhase: moved.moved > 0.005 ? v.walkPhase + moved.moved * 3.8 : v.walkPhase,
-      activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health, needs: nextNeeds,
+      activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health,
+      injuredDays: healthCheck.caughtCold ? Math.max(v.injuredDays ?? 0, 2) : v.injuredDays,
+      needs: nextNeeds,
     };
     if (healthCheck.fatalCause) deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
     else nextVillagers.push(updatedVillager);
@@ -310,22 +308,23 @@ export function stepVillagersAndConstruction(
           return { ...b, progress: nextProgress };
         });
 
+  const extraWinterNightBurn =
+    dayNight.winterNightFirewoodMultiplier > 1 && heatedHouses > 0 && settlement.resources.firewood > 0
+      ? Math.round(heatedHouses * ECONOMY_RULES.firewoodPerHouseKgPerDay.winter * (dayNight.winterNightFirewoodMultiplier - 1) * deltaDays * 100) / 100
+      : 0;
   let nextSettlement: SettlementState = {
     ...settlement,
+    resources: extraWinterNightBurn > 0 ? { ...settlement.resources, firewood: Math.max(0, Math.round((settlement.resources.firewood - extraWinterNightBurn) * 100) / 100) } : settlement.resources,
     villagers: nextVillagers,
     buildings: nextBuildings,
-    stats:
-      completedCount > 0
-        ? { ...settlement.stats, buildingsBuiltCount: settlement.stats.buildingsBuiltCount + completedCount }
-        : settlement.stats,
+    stats: completedCount > 0 ? { ...settlement.stats, buildingsBuiltCount: settlement.stats.buildingsBuiltCount + completedCount } : settlement.stats,
   };
   if (completedCount > 0) {
     const synced = reassignHomesAndSyncOccupants(nextSettlement.villagers, nextSettlement.buildings);
     nextSettlement = { ...nextSettlement, villagers: synced.villagers, buildings: synced.buildings };
   }
-  if (deaths.length > 0) {
-    nextSettlement = applyMortalityAndReassign(nextSettlement, nextSettlement.villagers, deaths, dayNumber);
-  }
+  if (landslideWorkTotal > 0) nextSettlement = applyLandslideClearWork(nextSettlement, landslideWorkTotal, dayNumber);
+  if (deaths.length > 0) nextSettlement = applyMortalityAndReassign(nextSettlement, nextSettlement.villagers, deaths, dayNumber);
   return nextSettlement;
 }
 

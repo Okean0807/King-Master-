@@ -1,7 +1,9 @@
 import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
 import { VILLAGER_NEEDS_RULES } from '../data/villagersConfig';
 import { TILE_SIZE } from '../data/worldConfig';
-import type { BuildingInstance } from '../sim/settlement';
+import { isTileFlooded } from '../sim/disasters';
+import type { WorldMap } from '../sim/mapGen';
+import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import type { Villager } from '../sim/villagers';
 import { drawBattleBrothersFigure } from './villagerSpritePainter';
 
@@ -111,20 +113,54 @@ export function isVillagerHiddenUnderOpaqueRoof(
   return false;
 }
 
+function drawFloodFootRipples(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  simTimeSec: number,
+  seedOffset: number,
+): void {
+  const cy = py + 12.2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(220, 244, 255, 0.24)';
+  ctx.strokeStyle = 'rgba(240, 250, 255, 0.72)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.ellipse(px, cy, 7.2, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  for (let i = 0; i < 2; i += 1) {
+    const phase = (simTimeSec * 1.15 + seedOffset * 0.37 + i * 0.5) % 1;
+    const rx = 5.2 + phase * 11.8;
+    const ry = 2.1 + phase * 4.8;
+    const alpha = (1 - phase) * 0.82;
+    ctx.strokeStyle = `rgba(244, 252, 255, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.45 - phase * 0.45;
+    ctx.beginPath();
+    ctx.ellipse(px, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export class VillagerRenderer {
   public drawVillagers(
     ctx: CanvasRenderingContext2D,
-    villagers: readonly Villager[],
-    buildings: readonly BuildingInstance[],
+    map: WorldMap,
+    settlement: SettlementState,
     selectedVillagerId: string | null,
     roofVisibleMap: ReadonlyMap<string, number>,
     elapsedSec: number,
+    simTimeSec: number,
     zoom: number,
     minTx: number,
     maxTx: number,
     minTy: number,
     maxTy: number,
   ): void {
+    const villagers = settlement.villagers;
+    const buildings = settlement.buildings;
     const visible: Villager[] = [];
     for (const v of villagers) {
       if (v.x < minTx - 2 || v.x > maxTx + 2 || v.y < minTy - 2 || v.y > maxTy + 2) {
@@ -142,6 +178,11 @@ export class VillagerRenderer {
       const px = v.x * TILE_SIZE;
       const py = v.y * TILE_SIZE;
       const isSelected = v.id === selectedVillagerId;
+      const inFlood = !v.isIndoors && isTileFlooded(map, settlement, Math.floor(v.x), Math.floor(v.y));
+
+      if (inFlood) {
+        drawFloodFootRipples(ctx, px, py, simTimeSec, v.homeSlot + 1);
+      }
 
       if (isSelected) {
         ctx.save();
@@ -168,7 +209,7 @@ export class VillagerRenderer {
       ctx.translate(px, py);
       drawBattleBrothersFigure(ctx, v, {
         scale: 0.94,
-        showShadow: !v.isIndoors,
+        showShadow: !v.isIndoors && !inFlood,
         bobOffset: bob,
         toolSwing: swing,
         walkPhase: v.walkPhase,

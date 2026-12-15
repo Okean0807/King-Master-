@@ -7,6 +7,7 @@ import {
   type SquadStanceId,
 } from '../data/armyConfig';
 import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
+import type { ReligionId } from '../data/culturesConfig';
 import {
   RESOURCE_ORDER,
   STARTING_RESOURCES,
@@ -25,6 +26,8 @@ import {
 } from '../data/villagersConfig';
 import { createMerchantEquipmentStock, normalizeEquipmentStock, normalizeVillagerEquipment } from './armory';
 import { clampFieldDimension, type BuildingOrientation } from './buildingPlacement';
+import { normalizeVillagerIdentityFields } from './characterProgression';
+import { isValidVillagerGenes } from './genetics';
 import type { BuildingInstance, DailyEconomySummary, DailyResourceFlows, SettlementEventLogEntry } from './settlement';
 import { createInitialSquads, type SquadState } from './squads';
 import type { MerchantVisitState } from './trade';
@@ -149,46 +152,38 @@ export function normalizeVillager(raw: unknown): Villager | null {
       ? (raw.activity as VillagerActivity)
       : 'idle';
 
+  const gender = raw.gender === 'female' ? 'female' : 'male';
+  const isMercenary = Boolean(raw.isMercenary);
+  const identity = normalizeVillagerIdentityFields(raw, raw.id, gender, estate, role, skills, normalizeAppearance(raw.appearance), isMercenary);
   return {
-    id: raw.id,
-    name: raw.name,
-    gender: raw.gender === 'female' ? 'female' : 'male',
-    age: clampNum(raw.age, 14, 90, 24),
-    estate,
-    role,
-    hasWarmClothes: Boolean(raw.hasWarmClothes),
-    homeId: typeof raw.homeId === 'string' ? raw.homeId : null,
-    homeSlot: isFiniteNum(raw.homeSlot) ? Math.max(0, Math.floor(raw.homeSlot)) : 0,
-    traits,
-    skills,
-    needs: {
-      hunger: clampNum(n.hunger, 0, 100, 75),
-      warmth: clampNum(n.warmth, 0, 100, 75),
-      energy: clampNum(n.energy, 0, 100, 75),
-      mood: clampNum(n.mood, 0, 100, 75),
-    },
-    appearance: normalizeAppearance(raw.appearance),
-    x: raw.x,
-    y: raw.y,
-    targetX: isFiniteNum(raw.targetX) ? raw.targetX : raw.x,
-    targetY: isFiniteNum(raw.targetY) ? raw.targetY : raw.y,
-    facing: raw.facing === -1 ? -1 : 1,
-    walkPhase: isFiniteNum(raw.walkPhase) ? raw.walkPhase : 0,
-    activity,
-    activityLabel: typeof raw.activityLabel === 'string' ? raw.activityLabel : 'Отдых',
-    targetBuildingId: typeof raw.targetBuildingId === 'string' ? raw.targetBuildingId : null,
-    isIndoors: Boolean(raw.isIndoors),
-    health: clampNum(raw.health, 0, 100, 100),
-    injuredDays: isFiniteNum(raw.injuredDays) ? Math.max(0, Math.floor(raw.injuredDays)) : 0,
-    equipment: normalizeVillagerEquipment(raw.equipment),
-    lowMoodDays: isFiniteNum(raw.lowMoodDays) ? Math.max(0, Math.floor(raw.lowMoodDays)) : 0,
-    squadId: typeof raw.squadId === 'string' ? raw.squadId : null,
-    isMercenary: Boolean(raw.isMercenary),
-    mercenaryOrigin:
-      typeof raw.mercenaryOrigin === 'string' && Object.prototype.hasOwnProperty.call(MERCENARY_TEMPLATES, raw.mercenaryOrigin)
-        ? (raw.mercenaryOrigin as MercenaryOriginId)
-        : null,
+    id: raw.id, name: raw.name, gender, age: clampNum(raw.age, 0, 90, 24), estate, role,
+    hasWarmClothes: Boolean(raw.hasWarmClothes), homeId: typeof raw.homeId === 'string' ? raw.homeId : null,
+    homeSlot: isFiniteNum(raw.homeSlot) ? Math.max(0, Math.floor(raw.homeSlot)) : 0, traits, skills,
+    needs: { hunger: clampNum(n.hunger, 0, 100, 75), warmth: clampNum(n.warmth, 0, 100, 75), energy: clampNum(n.energy, 0, 100, 75), mood: clampNum(n.mood, 0, 100, 75) },
+    ...identity,
+    x: raw.x, y: raw.y, targetX: isFiniteNum(raw.targetX) ? raw.targetX : raw.x, targetY: isFiniteNum(raw.targetY) ? raw.targetY : raw.y,
+    facing: raw.facing === -1 ? -1 : 1, walkPhase: isFiniteNum(raw.walkPhase) ? raw.walkPhase : 0,
+    activity, activityLabel: typeof raw.activityLabel === 'string' ? raw.activityLabel : 'Отдых',
+    targetBuildingId: typeof raw.targetBuildingId === 'string' ? raw.targetBuildingId : null, isIndoors: Boolean(raw.isIndoors),
+    health: clampNum(raw.health, 0, 100, 100), injuredDays: isFiniteNum(raw.injuredDays) ? Math.max(0, Math.floor(raw.injuredDays)) : 0,
+    equipment: normalizeVillagerEquipment(raw.equipment), lowMoodDays: isFiniteNum(raw.lowMoodDays) ? Math.max(0, Math.floor(raw.lowMoodDays)) : 0,
+    squadId: typeof raw.squadId === 'string' ? raw.squadId : null, isMercenary,
+    mercenaryOrigin: typeof raw.mercenaryOrigin === 'string' && Object.prototype.hasOwnProperty.call(MERCENARY_TEMPLATES, raw.mercenaryOrigin) ? (raw.mercenaryOrigin as MercenaryOriginId) : null,
     mercenaryWagePerSeason: isFiniteNum(raw.mercenaryWagePerSeason) ? Math.max(0, raw.mercenaryWagePerSeason) : 0,
+    ...(typeof raw.clanId === 'string' ? { clanId: raw.clanId } : {}),
+    ...(typeof raw.fatherId === 'string' || raw.fatherId === null ? { fatherId: raw.fatherId } : {}),
+    ...(typeof raw.motherId === 'string' || raw.motherId === null ? { motherId: raw.motherId } : {}),
+    ...(isValidVillagerGenes(raw.genes) ? { genes: raw.genes } : {}),
+    ...(typeof raw.biologicalFatherId === 'string' ? { biologicalFatherId: raw.biologicalFatherId } : {}),
+    ...(typeof raw.isBastard === 'boolean' ? { isBastard: raw.isBastard } : {}),
+    ...(typeof raw.isSecretBastard === 'boolean' ? { isSecretBastard: raw.isSecretBastard } : {}),
+    ...(isFiniteNum(raw.inbreedingCoeff) ? { inbreedingCoeff: raw.inbreedingCoeff } : {}),
+    ...(typeof raw.spouseId === 'string' || raw.spouseId === null ? { spouseId: raw.spouseId } : {}),
+    ...(typeof raw.loverId === 'string' || raw.loverId === null ? { loverId: raw.loverId } : {}),
+    ...(isFiniteNum(raw.griefDaysLeft) ? { griefDaysLeft: Math.max(0, Math.floor(raw.griefDaysLeft)) } : {}),
+    ...(raw.religion === 'christian' || raw.religion === 'norse_pagan' || raw.religion === 'slavic_pagan'
+      ? { religion: raw.religion as ReligionId }
+      : {}),
   };
 }
 

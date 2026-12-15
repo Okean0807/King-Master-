@@ -68,6 +68,9 @@ export class CameraInputController {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    this.activeTouches.clear();
+    this.heldKeys.clear();
+    this.isMouseDragging = false;
   }
 
   private readonly onMouseDown = (e: MouseEvent): void => {

@@ -8,6 +8,7 @@ import {
   DEV_EQUIPMENT_KIT,
   forceUnlockTier3State,
 } from './devToolsTier3';
+import { createAnimalRecord, livestockKeyToAnimalSpecies, nextAnimalId } from './animalBreeding';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { syncFieldPlots } from './farming';
 import { getBarnCapacitySlots, getUsedLivestockSlots } from './livestock';
@@ -302,11 +303,13 @@ export function populateBarnTestHerdState(
   }
 
   const nextLivestock = { ...settlement.livestock };
+  const nextAnimals = [...(settlement.animals ?? [])];
   let addedCount = 0;
   for (const species of DEV_TEST_HERD_SPECIES) {
     const costSlots = LIVESTOCK_CONFIG[species].slots;
     if (usedSlots + costSlots <= totalSlots) {
       nextLivestock[species] = (nextLivestock[species] ?? 0) + 1;
+      nextAnimals.push(createAnimalRecord(nextAnimalId(nextAnimals, 'an'), livestockKeyToAnimalSpecies(species), addedCount % 2 === 0 ? 'male' : 'female', 'adult', dayNumber + addedCount));
       usedSlots += costSlots;
       addedCount += 1;
     }
@@ -320,7 +323,7 @@ export function populateBarnTestHerdState(
   };
   return {
     addedCount,
-    settlement: { ...settlement, livestock: nextLivestock, eventLog: appendEventLogs(settlement.eventLog, [log]) },
+    settlement: { ...settlement, livestock: nextLivestock, animals: nextAnimals, eventLog: appendEventLogs(settlement.eventLog, [log]) },
   };
 }
 

@@ -5,6 +5,11 @@ import { countUnharvestedReadyFields } from './farming';
 import { calculateDailyDemand, type SettlementState } from './settlement';
 import { buildVillagerAlerts } from './villagerNeeds';
 
+import { DISASTERS_CONFIG } from '../data/disastersConfig';
+import { SAXONY_NODE_BY_ID } from '../data/saxonyMapConfig';
+import { getActiveDisaster, getWeather } from './disasterTypes';
+import { getVassalLoyalty, VASSAL_RULES } from './vassals';
+
 export type HudAlertKind =
   | 'hungry'
   | 'cold'
@@ -17,6 +22,8 @@ export type HudAlertKind =
   | 'raid_warning'
   | 'raid_active'
   | 'dynasty_mentor'
+  | 'vassal_disloyal'
+  | 'disaster'
   | 'death';
 
 export interface HudAlertItem {
@@ -52,6 +59,28 @@ export function buildAllSettlementAlerts(
     });
   }
 
+  const disaster = getActiveDisaster(settlement);
+  if (disaster) {
+    const meta = DISASTERS_CONFIG[disaster.id];
+    const extra =
+      disaster.id === 'wildfire'
+        ? `очагов: ${disaster.burningTiles.length}`
+        : `${disaster.daysRemaining} дн.`;
+    alerts.push({
+      id: `alert-disaster-${disaster.id}-${disaster.startedDay}`,
+      kind: 'disaster',
+      severity: disaster.id === 'wildfire' || disaster.id === 'locusts' ? 'danger' : 'warning',
+      message: `${meta.shortLabel} (${extra})`,
+    });
+  } else if (getWeather(settlement) === 'snowstorm') {
+    alerts.push({
+      id: 'alert-weather-snowstorm',
+      kind: 'disaster',
+      severity: 'warning',
+      message: 'Метель: холод и −20% к ходьбе',
+    });
+  }
+
   const unmentoredChild = settlement.dynasty?.children.find(
     (c) => c.alive && !c.inClergy && c.age >= 6 && c.age < 16 && c.mentorPath === null,
   );
@@ -61,6 +90,19 @@ export function buildAllSettlementAlerts(
       kind: 'dynasty_mentor',
       severity: 'info',
       message: `Выберите наставника для ребёнка: ${unmentoredChild.name} (${unmentoredChild.age} л.)`,
+    });
+  }
+
+  const disloyalVassal = Object.values(settlement.worldMap?.nodes ?? {}).find(
+    (n) => n.vassalized && getVassalLoyalty(n) < VASSAL_RULES.disloyalAlertThreshold,
+  );
+  if (disloyalVassal) {
+    const vName = SAXONY_NODE_BY_ID[disloyalVassal.id]?.name ?? disloyalVassal.id;
+    alerts.push({
+      id: `alert-vassal-disloyal-${disloyalVassal.id}`,
+      kind: 'vassal_disloyal',
+      severity: 'danger',
+      message: `Вассал на грани мятежа: ${vName} (${getVassalLoyalty(disloyalVassal)}%)`,
     });
   }
 

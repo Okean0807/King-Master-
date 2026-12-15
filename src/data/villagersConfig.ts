@@ -12,11 +12,21 @@ export type VillagerRoleId =
   | 'fisher'
   | 'builder'
   | 'smith'
+  | 'priest'
   | 'retainer';
 
 export type SkillId = 'farming' | 'craft' | 'hunting' | 'smithing' | 'combat';
 
-export type TraitId = 'hardworking' | 'hardy' | 'glutton' | 'thrifty' | 'grumpy';
+export type TraitId =
+  | 'hardworking'
+  | 'hardy'
+  | 'glutton'
+  | 'thrifty'
+  | 'grumpy'
+  | 'loyal'
+  | 'lustful'
+  | 'deceitful'
+  | 'inbred';
 
 export type GlobalPriorityId = 'normal' | 'build_and_fields' | 'firewood_survival';
 
@@ -77,6 +87,7 @@ export const VILLAGER_ROLE_ORDER: readonly VillagerRoleId[] = [
   'hunter',
   'fisher',
   'smith',
+  'priest',
   'retainer',
 ];
 
@@ -97,8 +108,8 @@ export const VILLAGER_ROLES: Record<VillagerRoleId, RoleConfig> = {
   },
   herder: {
     id: 'herder',
-    label: 'Скотник / Пастух',
-    shortLabel: 'Скотник',
+    label: 'Животновод / Конюх',
+    shortLabel: 'Конюх',
     primarySkill: 'farming',
     tool: 'crook',
   },
@@ -136,6 +147,13 @@ export const VILLAGER_ROLES: Record<VillagerRoleId, RoleConfig> = {
     shortLabel: 'Кузнец',
     primarySkill: 'smithing',
     tool: 'tongs',
+  },
+  priest: {
+    id: 'priest',
+    label: 'Священник / Волхв',
+    shortLabel: 'Священ.',
+    primarySkill: 'craft',
+    tool: 'stave',
   },
   retainer: {
     id: 'retainer',
@@ -207,6 +225,42 @@ export const TRAITS_CONFIG: Record<TraitId, TraitConfig> = {
     warmthLossMod: 0,
     foodUseMod: 0,
     moodBias: -10,
+  },
+  loyal: {
+    id: 'loyal',
+    label: 'Верный',
+    shortEffect: '+5 к настрою, крепок в слове',
+    workSpeedMod: 0,
+    warmthLossMod: 0,
+    foodUseMod: 0,
+    moodBias: 5,
+  },
+  lustful: {
+    id: 'lustful',
+    label: 'Похотливый',
+    shortEffect: '+2 к настрою, тяга к романам',
+    workSpeedMod: 0,
+    warmthLossMod: 0,
+    foodUseMod: 0,
+    moodBias: 2,
+  },
+  deceitful: {
+    id: 'deceitful',
+    label: 'Лживый',
+    shortEffect: '−3 к настрою, склонен к интригам',
+    workSpeedMod: 0,
+    warmthLossMod: 0,
+    foodUseMod: 0,
+    moodBias: -3,
+  },
+  inbred: {
+    id: 'inbred',
+    label: 'Кровная порча',
+    shortEffect: '−10% скорость работы, −6 к настрою',
+    workSpeedMod: -0.1,
+    warmthLossMod: 0,
+    foodUseMod: 0,
+    moodBias: -6,
   },
 };
 

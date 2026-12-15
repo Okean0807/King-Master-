@@ -1,11 +1,12 @@
 import type { BuildingConfig } from './buildingsConfig';
 
-export type Tier3BuildingTypeId = 'armory' | 'garrison_house' | 'mead_hall';
+export type Tier3BuildingTypeId = 'armory' | 'garrison_house' | 'mead_hall' | 'stable';
 
 export const TIER3_BUILDING_ORDER: readonly Tier3BuildingTypeId[] = [
   'armory',
   'garrison_house',
   'mead_hall',
+  'stable',
 ];
 
 export const TIER3_BUILDINGS_CONFIG: Record<Tier3BuildingTypeId, BuildingConfig> = {
@@ -68,5 +69,25 @@ export const TIER3_BUILDINGS_CONFIG: Record<Tier3BuildingTypeId, BuildingConfig>
     shortEffect: '+15 к настрою всего поселения; Великие пиры (+35 Настроя)',
     description:
       'Величественный дружинный зал с центральным очагом и длинными дубовыми столами. Поддерживает высокий дух общины и позволяет устраивать Великие пиры.',
+  },
+  stable: {
+    id: 'stable',
+    name: 'Конюшня',
+    historicalName: 'Pferdestall',
+    category: 'food',
+    tier: 3,
+    width: 5,
+    height: 4,
+    cost: { logs: 28, stone: 600, clay: 400 },
+    laborDays: 10,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: true,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'До 6 лошадей (рабочих и боевых коней Panzerreiter); выездка',
+    description:
+      'Тёплые дубовые денники с сеновалом и плацем для выездки. Позволяет разводить коней, ускорять обозы и выезжать боевых коней дружины.',
   },
 };

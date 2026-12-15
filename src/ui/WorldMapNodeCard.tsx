@@ -18,7 +18,10 @@ import {
   type WorldNodeRuntimeState,
   type WorldTradeBuyGood,
 } from '../sim/worldTick';
+import { formatNodeWeatherSummary } from '../sim/worldWeather';
 import { useGameStore } from '../store/gameStore';
+import { WorldMapBishopSection } from './WorldMapBishopSection';
+import { WorldMapVassalSection } from './WorldMapVassalSection';
 
 interface WorldMapNodeCardProps {
   readonly nodeId: string;
@@ -56,14 +59,15 @@ export function WorldMapNodeCard({
   const diplo = getDiplomacyStatus(node);
   const hasIntel = isCapital || node.intelUntilDay >= currentDay;
   const riverReachable = canReachByRiver(nodeId);
-  const landDays = computeOneWayDays(nodeId, false, season);
-  const riverDays = computeOneWayDays(nodeId, true, season);
+  const landDays = computeOneWayDays(nodeId, false, season, settlement.worldMap);
+  const riverDays = computeOneWayDays(nodeId, true, season, settlement.worldMap);
   const busySquads = getBusyExpeditionSquadIds(settlement);
+  const weatherInfo = formatNodeWeatherSummary(node, season);
 
   const squadFightersCount = (squadId: string) =>
     settlement.villagers.filter((v) => (v.role === 'retainer' || v.isMercenary) && v.squadId === squadId).length;
   const chosenFighters = squadFightersCount(selectedSquadId);
-  const expCost = computeExpeditionFoodCostKg(Math.max(1, chosenFighters), nodeId, season);
+  const expCost = computeExpeditionFoodCostKg(Math.max(1, chosenFighters), nodeId, season, settlement.worldMap);
 
   const runAction = (res: { ok: boolean; reason?: string }, okText: string) => {
     setFeedback({ ok: res.ok, text: res.ok ? okText : (res.reason ?? 'Действие недоступно') });
@@ -77,10 +81,7 @@ export function WorldMapNodeCard({
   const approxRange = (val: number) => `~${Math.max(1, Math.round(val * 0.75))}–${Math.round(val * 1.3)}`;
 
   return (
-    <div
-      className="panel-wood frame-iron rounded p-2.5 flex flex-col gap-2 text-xs text-[#e8d9b8] overflow-y-auto shadow-2xl"
-      data-testid="world-map-node-card"
-    >
+    <div className="panel-wood frame-iron rounded p-2.5 flex flex-col gap-2 text-xs text-[#e8d9b8] overflow-y-auto shadow-2xl" data-testid="world-map-node-card">
       <div className="flex items-start justify-between gap-2 border-b border-[#5b442b] pb-1.5">
         <div className="min-w-0">
           <div className="font-serif font-bold text-sm text-[#f5d98e] truncate">{titleName}</div>
@@ -89,27 +90,43 @@ export function WorldMapNodeCard({
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <span
-            className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-black/40"
-            style={{ backgroundColor: `${faction.color}33`, color: '#f8ebd0' }}
-          >
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-black/40" style={{ backgroundColor: `${faction.color}33`, color: '#f8ebd0' }}>
             {faction.label}
           </span>
           {onClose && (
-            <button
-              type="button"
-              data-testid="wm-card-close-btn"
-              aria-label="Скрыть карточку поселения"
-              onClick={onClose}
-              className="btn-iron min-w-[26px] min-h-[26px] flex items-center justify-center text-sm leading-none cursor-pointer"
-            >
-              ×
-            </button>
+            <button type="button" data-testid="wm-card-close-btn" aria-label="Скрыть карточку поселения" onClick={onClose} className="btn-iron min-w-[26px] min-h-[26px] flex items-center justify-center text-sm leading-none cursor-pointer">×</button>
           )}
         </div>
       </div>
 
       <p className="text-[11px] text-[#d9c8a3] leading-snug">{cfg.summary}</p>
+
+      <div
+        data-testid="wm-node-weather"
+        className={`flex items-center gap-1.5 rounded px-2 py-1 text-[11px] border ${
+          weatherInfo.tone === 'flood'
+            ? 'bg-[#142a38] border-[#4f8eb0] text-[#cdeeff]'
+            : weatherInfo.tone === 'fire'
+              ? 'bg-[#3b1c15] border-[#c45b33] text-[#ffd7be]'
+              : weatherInfo.tone === 'drought'
+                ? 'bg-[#362613] border-[#b88238] text-[#f7dca4]'
+                : weatherInfo.tone === 'snow'
+                  ? 'bg-[#1f2c3a] border-[#6d94b8] text-[#dceeff]'
+                  : weatherInfo.tone === 'rain'
+                    ? 'bg-[#192530] border-[#4b6d88] text-[#c0ddf2]'
+                    : 'bg-black/25 border-[#493622] text-[#d8c8a4]'
+        }`}
+      >
+        <span aria-hidden="true">{weatherInfo.icon}</span>
+        <span className="font-medium leading-tight">{weatherInfo.text}</span>
+      </div>
+
+      {!isCapital && (
+        <WorldMapBishopSection cfg={cfg} settlement={settlement} onFeedback={(ok, text) => setFeedback({ ok, text })} />
+      )}
+      {!isCapital && (
+        <WorldMapVassalSection nodeId={nodeId} node={node} settlement={settlement} currentDay={currentDay} onFeedback={(ok, text) => setFeedback({ ok, text })} />
+      )}
 
       {!isCapital && (
         <div className="flex items-center justify-between bg-black/25 rounded px-2 py-1 border border-[#4a3723]">
@@ -153,20 +170,23 @@ export function WorldMapNodeCard({
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-[#e8cf90]">Торговля ({landDays} дн. сушей)</span>
             <span className="text-[10px] text-[#cbb892]">
-              Соль {cfg.saltBuyPricePf} пф. · Железо {cfg.ironBuyPricePf} пф.
+              Соль {cfg.saltBuyPricePf} · Жел. {cfg.ironBuyPricePf}{cfg.kind === 'harz_mines' ? ' · Серебро 120 пф.' : ' пф.'}
             </span>
           </div>
           <div className="flex gap-1">
             {([
-              ['salt', 'Купить соль'],
-              ['iron', 'Купить железо'],
-              ['none', 'Только меха'],
+              ['salt', 'Соль'],
+              ['iron', 'Железо'],
+              ...(cfg.kind === 'harz_mines' ? ([['silver', 'Серебро']] as const) : []),
+              ['sell_grain', weatherInfo.foodPriceMult > 1 ? `Зерно ×${weatherInfo.foodPriceMult.toFixed(1)}` : 'Зерно'],
+              ['none', 'Меха'],
             ] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
+                data-testid={`wm-buy-${id}`}
                 onClick={() => setBuyGood(id)}
-                className={`flex-1 py-0.5 px-1 rounded text-[10px] border ${
+                className={`flex-1 py-0.5 px-1 rounded text-[10px] border cursor-pointer ${
                   buyGood === id
                     ? 'bg-[#6b4f26] border-[#d8b158] text-[#fff2c8]'
                     : 'bg-black/30 border-[#4b3824] text-[#cbb892]'

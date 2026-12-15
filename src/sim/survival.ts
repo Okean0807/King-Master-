@@ -7,8 +7,13 @@ import {
 } from '../data/worldConfig';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
 import { calculateDailyDemand } from './settlement';
+import { hasPerk } from './characterProgression';
 import { appendEventLogs } from './economyHelpers';
 import { returnVillagerEquipmentToStock } from './estates';
+import { hasRareGeneticTrait } from './genetics';
+import { SOCIAL_RULES } from '../data/socialConfig';
+import { recordClanBatchEvents } from './geneticsRegistry';
+import { applyDeathSocialGrief } from './relationships';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
 export interface SettlementYearStats {
@@ -16,6 +21,7 @@ export interface SettlementYearStats {
   readonly totalCarcassesHunted: number;
   readonly deathsCount: number;
   readonly buildingsBuiltCount: number;
+  readonly raidsRepelled?: number;
   readonly lastDeathCause: 'starvation' | 'freezing' | null;
 }
 
@@ -42,6 +48,7 @@ export const INITIAL_YEAR_STATS: SettlementYearStats = {
   totalCarcassesHunted: 0,
   deathsCount: 0,
   buildingsBuiltCount: 0,
+  raidsRepelled: 0,
   lastDeathCause: null,
 };
 
@@ -59,27 +66,49 @@ export function updateVillagerHealth(
   hunger: number,
   warmth: number,
   deltaDays: number,
-): { readonly health: number; readonly fatalCause: 'starvation' | 'freezing' | null } {
+  weather: 'clear' | 'rain' | 'snowstorm' = 'clear',
+  isIndoors = false,
+  inFloodWater = false,
+): {
+  readonly health: number;
+  readonly fatalCause: 'starvation' | 'freezing' | null;
+  readonly caughtCold: boolean;
+} {
   const prev = typeof v.health === 'number' ? v.health : 100;
   let delta = 0;
   let cause: 'starvation' | 'freezing' | null = null;
+  let caughtCold = false;
 
   if (hunger <= 0.5) {
     delta -= STARVATION_HEALTH_DRAIN_PER_DAY * deltaDays;
     cause = 'starvation';
   }
+  const coldResist = (hasPerk(v, 'iron_constitution') ? 0.5 : 1) * (hasRareGeneticTrait(v.genes, 'longevous') ? 0.85 : 1);
   if (warmth <= 0.5) {
-    delta -= FREEZING_HEALTH_DRAIN_PER_DAY * deltaDays;
+    const frostbiteExtra = !isIndoors && weather === 'snowstorm' ? 3 : 0;
+    const floodExtra = !isIndoors && inFloodWater ? 5 : 0;
+    delta -= (FREEZING_HEALTH_DRAIN_PER_DAY + frostbiteExtra + floodExtra) * deltaDays * coldResist;
     if (!cause || FREEZING_HEALTH_DRAIN_PER_DAY >= STARVATION_HEALTH_DRAIN_PER_DAY) {
       cause = 'freezing';
     }
+    if (!isIndoors && inFloodWater && (v.injuredDays ?? 0) === 0 && coldResist === 1) caughtCold = true;
+  } else if (!isIndoors && inFloodWater && warmth < 15) {
+    delta -= 5 * deltaDays * coldResist;
+    cause = cause ?? 'freezing';
+    if ((v.injuredDays ?? 0) === 0 && coldResist === 1) caughtCold = true;
+  } else if (!isIndoors && weather === 'rain' && warmth < 30) {
+    delta -= 1.2 * deltaDays * coldResist;
+    if ((v.injuredDays ?? 0) === 0 && coldResist === 1 && (warmth < 28 || deltaDays >= 0.08)) {
+      caughtCold = true;
+    }
   }
+  if (delta < 0 && v.age <= SOCIAL_RULES.infantMaxAge) delta *= 1.45;
   if (delta === 0 && hunger >= 25 && warmth >= 25) {
     delta = HEALTH_RECOVERY_PER_DAY * deltaDays;
   }
 
   const next = Math.max(0, Math.min(100, prev + delta));
-  return { health: next, fatalCause: next <= 0 ? cause ?? 'starvation' : null };
+  return { health: next, fatalCause: next <= 0 ? cause ?? 'starvation' : null, caughtCold };
 }
 
 export function applyMortalityAndReassign(
@@ -110,7 +139,7 @@ export function applyMortalityAndReassign(
     nextStock = returnVillagerEquipmentToStock(nextStock, d.villager);
   }
 
-  return {
+  const withDeaths = {
     ...settlement,
     population: synced.villagers.length,
     villagers: synced.villagers,
@@ -124,6 +153,15 @@ export function applyMortalityAndReassign(
     },
     eventLog: appendEventLogs(settlement.eventLog, logs),
   };
+  const withRecords = recordClanBatchEvents(
+    withDeaths,
+    deaths.map((d) => ({
+      villager: d.villager,
+      line: `День ${dayNumber}: ${d.villager.name} ${d.cause === 'freezing' ? 'погиб от мороза' : 'погиб от голода'}.`,
+      deathInfo: { dayNumber, cause: d.cause === 'freezing' ? 'Замёрз в стужу' : 'Умер от голода' },
+    })),
+  );
+  return applyDeathSocialGrief(withRecords, deaths.map((d) => d.villager), dayNumber);
 }
 
 export function evaluateGameOutcome(

@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { SEASON_PALETTES } from '../data/worldConfig';
+import { useSpriteAtlas } from '../render/useSpriteAtlas';
 import { useGameStore } from '../store/gameStore';
+import { DevBreedingSection } from './DevBreedingSection';
+import { DevEnvironmentSection } from './DevEnvironmentSection';
+import { DevSocialSection } from './DevSocialSection';
 
 export function DevPanel() {
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
@@ -14,6 +18,9 @@ export function DevPanel() {
   const forceUnlockTier2 = useGameStore((s) => s.forceUnlockTier2);
   const forceUnlockTier3 = useGameStore((s) => s.forceUnlockTier3);
   const forceUnlockTier4 = useGameStore((s) => s.forceUnlockTier4);
+  const forceUnlockTier5 = useGameStore((s) => s.forceUnlockTier5);
+  const addDevSilver = useGameStore((s) => s.addDevSilver);
+  const devVassalizeNearestVillage = useGameStore((s) => s.devVassalizeNearestVillage);
   const triggerDevHistoricalEvent = useGameStore((s) => s.triggerDevHistoricalEvent);
   const addDevEquipmentKit = useGameStore((s) => s.addDevEquipmentKit);
   const assembleDevTestRetinue = useGameStore((s) => s.assembleDevTestRetinue);
@@ -37,6 +44,7 @@ export function DevPanel() {
   const devSimulateRulerDeath = useGameStore((s) => s.devSimulateRulerDeath);
   const devFinishWorldAgents = useGameStore((s) => s.devFinishWorldAgents);
   const devRevealWorldIntel = useGameStore((s) => s.devRevealWorldIntel);
+  const { usePngSprites, loadedCount: pngLoadedCount, toggleUsePngSprites } = useSpriteAtlas();
 
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -105,12 +113,11 @@ export function DevPanel() {
             >
               Открыть Тир 3 (Бург)
             </button>
-            <button
-              type="button" tabIndex={-1} data-testid="dev-force-tier4"
-              onClick={(e) => { forceUnlockTier4(); setFeedback('Тир 4 (Торговый град) разблокирован'); e.currentTarget.blur(); }}
-              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
+            <button type="button" tabIndex={-1} data-testid="dev-force-tier4" onClick={(e) => { forceUnlockTier4(); setFeedback('Тир 4 (Торговый град) разблокирован'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">
               Открыть Тир 4 (Град)
+            </button>
+            <button type="button" tabIndex={-1} data-testid="dev-force-tier5" onClick={(e) => { forceUnlockTier5(); setFeedback('Тир 5 (Герцогская столица / Пфальц) разблокирован'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">
+              Открыть Тир 5 (Пфальц)
             </button>
             <button
               type="button" tabIndex={-1} data-testid="dev-finish-all"
@@ -143,6 +150,22 @@ export function DevPanel() {
               className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
             >
               Генератор карты / Биом
+            </button>
+            <button
+              type="button" role="switch" aria-checked={usePngSprites} tabIndex={-1} data-testid="dev-graphics-toggle"
+              onClick={(e) => {
+                toggleUsePngSprites();
+                setFeedback(!usePngSprites ? 'Графика: PNG-спрайты (+fallback)' : 'Графика: Процедурная (Canvas)');
+                e.currentTarget.blur();
+              }}
+              className={`col-span-2 btn-iron min-h-[36px] px-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold cursor-pointer ${
+                usePngSprites ? 'btn-iron-verdant' : ''
+              }`}
+            >
+              <span>Графика: {usePngSprites ? 'PNG-спрайты' : 'Процедурная'}</span>
+              <span className="font-mono-num text-[10px] font-bold" data-testid="dev-graphics-count">
+                PNG загружено: {pngLoadedCount}
+              </span>
             </button>
           </div>
         </section>
@@ -183,27 +206,10 @@ export function DevPanel() {
             >
               +Запасы и дрова
             </button>
-            <button
-              type="button" tabIndex={-1} data-testid="dev-add-hay"
-              onClick={(e) => { addHay(1000); setFeedback('Добавлено +1000 кг сена'); e.currentTarget.blur(); }}
-              className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              +1000 кг сена
-            </button>
-            <button
-              type="button" tabIndex={-1} data-testid="dev-add-equipment-kit"
-              onClick={(e) => { addDevEquipmentKit(); setFeedback('Выдан комплект снаряжения дружины'); e.currentTarget.blur(); }}
-              className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate"
-            >
-              +Снаряжение
-            </button>
-            <button
-              type="button" tabIndex={-1} data-testid="dev-assemble-retinue"
-              onClick={(e) => { assembleDevTestRetinue(); setFeedback('Собрана тест-дружина (4 бойца в броне)'); e.currentTarget.blur(); }}
-              className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              Собрать тест-дружину (4 бойца в броне)
-            </button>
+            <button type="button" tabIndex={-1} data-testid="dev-add-hay" onClick={(e) => { addHay(1000); setFeedback('Добавлено +1000 кг сена'); e.currentTarget.blur(); }} className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">+1000 кг сена</button>
+            <button type="button" tabIndex={-1} data-testid="dev-add-silver" onClick={(e) => { addDevSilver(5); setFeedback('Добавлено +5 кг серебра'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer">+5 кг серебра</button>
+            <button type="button" tabIndex={-1} data-testid="dev-add-equipment-kit" onClick={(e) => { addDevEquipmentKit(); setFeedback('Выдан комплект снаряжения дружины'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">+Снаряжение</button>
+            <button type="button" tabIndex={-1} data-testid="dev-assemble-retinue" onClick={(e) => { assembleDevTestRetinue(); setFeedback('Собрана тест-дружина (4 бойца в броне)'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">Тест-дружина (4)</button>
           </div>
         </section>
 
@@ -220,6 +226,10 @@ export function DevPanel() {
           </div>
         </section>
 
+        <div className="divider-iron" />
+        <DevEnvironmentSection onFeedback={setFeedback} />
+        <div className="divider-iron" />
+        <DevSocialSection onFeedback={setFeedback} />
         <div className="divider-iron" />
 
         {/* Section 3b: Raids (Tier 3) */}
@@ -247,10 +257,11 @@ export function DevPanel() {
 
         <div className="divider-iron" />
 
-        {/* Section 3d: Global Map (v0.5.1) */}
+        {/* Section 3d: Global Map & Vassals (v0.5.2) */}
         <section className="space-y-1.5">
-          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#7db8dc]">Глобальная карта (v0.5.1)</h3>
+          <h3 className="text-[10px] font-display font-bold uppercase tracking-wider text-[#7db8dc]">Глобальная карта и вассалы (v0.5.2)</h3>
           <div className="grid grid-cols-1 gap-1.5">
+            <button type="button" tabIndex={-1} data-testid="dev-vassalize-nearest" onClick={(e) => { const r = devVassalizeNearestVillage(); setFeedback(r.ok ? 'Ближайшая деревня присягнула в вассалы (тест)' : (r.reason ?? 'Все деревни уже вассалы')); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Сделать ближайшую деревню вассалом (тест)</button>
             <button type="button" tabIndex={-1} data-testid="dev-finish-world-agents" onClick={(e) => { devFinishWorldAgents(); setFeedback('Все мировые агенты завершили походы'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Ускорить агентов мира (завершить походы)</button>
             <button type="button" tabIndex={-1} data-testid="dev-reveal-world-intel" onClick={(e) => { devRevealWorldIntel(); setFeedback('Разведка открыта по всей Саксонии (1 сезон)'); e.currentTarget.blur(); }} className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Открыть разведку всей Саксонии</button>
           </div>
@@ -264,71 +275,17 @@ export function DevPanel() {
             Жители и купцы
           </h3>
           <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-spawn-villagers"
-              onClick={(e) => {
-                spawnVillagers(2);
-                setFeedback('Добавлено +2 новых жителя');
-                e.currentTarget.blur();
-              }}
-              className="col-span-2 btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              +2 жителя в деревню
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-spawn-road-merchant"
-              onClick={(e) => {
-                spawnMerchant('road');
-                setFeedback('Вызван сухопутный обоз (4 дн.)');
-                e.currentTarget.blur();
-              }}
-              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              Купец (тракт)
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="dev-spawn-river-merchant"
-              onClick={(e) => {
-                spawnMerchant('river');
-                setFeedback('Вызвана речная ладья (5 дн.)');
-                e.currentTarget.blur();
-              }}
-              className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              Ладья (река)
-            </button>
-            <button
-              type="button" tabIndex={-1} data-testid="dev-populate-barn"
-              onClick={(e) => {
-                const res = populateBarnTestHerd();
-                setFeedback(res.ok ? `Хлев заселён тест-стадом (+${res.added}: корова, вол, овца, свинья, куры)` : res.reason ?? 'Нет мест в хлеву');
-                e.currentTarget.blur();
-              }}
-              className="col-span-2 btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-            >
-              Заселить хлев (тест-стадо)
-            </button>
+            <button type="button" tabIndex={-1} data-testid="dev-spawn-villagers" onClick={(e) => { spawnVillagers(2); setFeedback('Добавлено +2 новых жителя'); e.currentTarget.blur(); }} className="col-span-2 btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">+2 жителя в деревню</button>
+            <button type="button" tabIndex={-1} data-testid="dev-spawn-road-merchant" onClick={(e) => { spawnMerchant('road'); setFeedback('Вызван сухопутный обоз (4 дн.)'); e.currentTarget.blur(); }} className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Купец (тракт)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-spawn-river-merchant" onClick={(e) => { spawnMerchant('river'); setFeedback('Вызвана речная ладья (5 дн.)'); e.currentTarget.blur(); }} className="btn-iron min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Ладья (река)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-populate-barn" onClick={(e) => { const res = populateBarnTestHerd(); setFeedback(res.ok ? `Хлев заселён тест-стадом (+${res.added}: корова, вол, овца, свинья, куры)` : res.reason ?? 'Нет мест в хлеву'); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">Заселить хлев (тест-стадо)</button>
             {settlement.buildings.some((b) => b.typeId === 'kennel' && b.status === 'completed') && (
-              <button
-                type="button" tabIndex={-1} data-testid="dev-add-dogs"
-                onClick={(e) => {
-                  const res = addDevKennelDogs();
-                  setFeedback(res.ok ? `Добавлено +${res.added} собак (охотн. и боев.)` : res.reason ?? 'Нет мест в псарне');
-                  e.currentTarget.blur();
-                }}
-                className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer"
-              >
-                +4 собаки (2 охотн. + 2 боев.)
-              </button>
+              <button type="button" tabIndex={-1} data-testid="dev-add-dogs" onClick={(e) => { const res = addDevKennelDogs(); setFeedback(res.ok ? `Добавлено +${res.added} собак (охотн. и боев.)` : res.reason ?? 'Нет мест в псарне'); e.currentTarget.blur(); }} className="col-span-2 btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer">+4 собаки (2 охотн. + 2 боев.)</button>
             )}
           </div>
         </section>
+        <div className="divider-iron" />
+        <DevBreedingSection onFeedback={setFeedback} />
       </div>
       </aside>
     </div>

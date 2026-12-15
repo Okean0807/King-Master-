@@ -1,5 +1,9 @@
+import { playSound } from '../audio/soundEngine';
 import type { RaidTypeId } from '../data/raidsConfig';
+import type { PerkId } from '../data/traitsPerksConfig';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { chooseVillagerPerk } from '../sim/characterProgression';
+import { triggerSquadCombatAbility } from '../sim/combatAbilities';
 import { writeSaveToStorage } from './saveStorage';
 import type { ActionResult, GameStoreState } from './storeHelpers';
 
@@ -17,6 +21,8 @@ export type RaidStoreActions = Pick<
   | 'resolveRaidPrisoners'
   | 'dismissBattleReport'
   | 'focusActiveRaid'
+  | 'chooseVillagerPerk'
+  | 'triggerSquadCombatAbility'
 >;
 
 export function createRaidActions(set: StoreSet, get: StoreGet): RaidStoreActions {
@@ -45,6 +51,7 @@ export function createRaidActions(set: StoreSet, get: StoreGet): RaidStoreAction
       const res = get().engine.spawnRaid(type);
       if (!res.ok) return { ok: false, reason: res.reason };
       const sp = res.settlement.activeRaid?.spawnPoint;
+      playSound('raidHorn');
       syncAfterRaid(false);
       set((s) => ({
         devPanelOpen: false,
@@ -79,7 +86,10 @@ export function createRaidActions(set: StoreSet, get: StoreGet): RaidStoreAction
 
     resolveRaidPrisoners: (action): ActionResult => {
       const res = get().engine.resolveRaidPrisoners(action);
-      if (res.ok) syncAfterRaid(true);
+      if (res.ok) {
+        if (action === 'ransom') playSound('coinTrade');
+        syncAfterRaid(true);
+      }
       return { ok: res.ok, reason: res.reason };
     },
 
@@ -95,6 +105,34 @@ export function createRaidActions(set: StoreSet, get: StoreGet): RaidStoreAction
         pendingCenterTarget: { x: Math.floor(sp.x), y: Math.floor(sp.y) },
         cameraActionSeq: s.cameraActionSeq + 1,
       }));
+    },
+
+    chooseVillagerPerk: (villagerId: string, perkId: PerkId): ActionResult => {
+      let result: ActionResult = { ok: false, reason: 'Не удалось изучить перк' };
+      get().engine.applySettlementTransform((s, cal) => {
+        const res = chooseVillagerPerk(s, villagerId, perkId, cal.totalDaysElapsed + 1);
+        result = { ok: res.ok, reason: res.reason };
+        return res.settlement;
+      });
+      if (result.ok) {
+        playSound('buildComplete');
+        syncAfterRaid(true);
+      }
+      return result;
+    },
+
+    triggerSquadCombatAbility: (squadId: string): ActionResult => {
+      let result: ActionResult = { ok: false, reason: 'Способность недоступна' };
+      get().engine.applySettlementTransform((s, cal) => {
+        const res = triggerSquadCombatAbility(s, squadId, cal.totalDaysElapsed + 1);
+        result = { ok: res.ok, reason: res.reason };
+        return res.settlement;
+      });
+      if (result.ok) {
+        playSound('raidHorn');
+        syncAfterRaid(false);
+      }
+      return result;
     },
   };
 }

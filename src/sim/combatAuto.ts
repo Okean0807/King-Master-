@@ -1,11 +1,21 @@
+import type { CultureId } from '../data/culturesConfig';
 import type { SquadStanceId } from '../data/armyConfig';
 import type { EquipmentItemId } from '../data/equipmentConfig';
 import { COMBAT_RULES, RAIDS_CONFIG } from '../data/raidsConfig';
+import { SOCIAL_RULES } from '../data/socialConfig';
 import { TIER4_RULES } from '../data/tier4BuildingsConfig';
+import { getPerkCombatModifiers, getVillagerInjuryMultipliers } from './combatAbilities';
+import { getCultureRaidLootMult, getCultureShieldwallBlockBonus, getCultureWarhorseMult, getCultureWeaponAttackMult } from './cultureModifiers';
+import { recordDeserterBattleVictories, shouldDeserterFleeCombat } from './deserters';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { returnVillagerEquipmentToStock } from './estates';
+import { hasRareGeneticTrait } from './genetics';
+import { recordClanBatchEvents } from './geneticsRegistry';
+import { getAnimalTraitBonuses } from './animalBreeding';
 import { getSquadWarDogs } from './kennel';
 import type { ActiveRaidState, BattleReport } from './raids';
+import { getSacrificeMoraleBonus } from './religion';
+import { applyDeathSocialGrief, hasCombatBrotherhood } from './relationships';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 import { isOnMilitaryDuty, syncSquadBannerBearers } from './squads';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
@@ -19,6 +29,12 @@ export interface FighterCombatProfile {
   readonly blockChance: number;
   readonly critReduction: number;
   readonly incomingDamageMult: number;
+  readonly armorPenBonus: number;
+  readonly shieldBreakerBonus: number;
+  readonly steadfast: boolean;
+  readonly enemyIntimidate: number;
+  readonly moralePenalty: number;
+  readonly moraleBonus: number;
 }
 
 export function getFortificationMaxHp(typeId: BuildingInstance['typeId']): number {
@@ -35,6 +51,9 @@ export function computeFighterCombatProfile(
   inWatchtower: boolean | 'watchtower' | 'bergfried',
   warDogCount: number,
   againstWolves: boolean,
+  brotherhoodActive = false,
+  culture: CultureId = 'saxon',
+  extraMoraleBonus = 0,
 ): FighterCombatProfile {
   const eq = v.equipment;
   const weaponAtkMap: Readonly<Record<string, number>> = COMBAT_RULES.weaponAttack;
@@ -53,18 +72,32 @@ export function computeFighterCombatProfile(
   let defense = (armorDefMap[eq.armor ?? 'none'] ?? COMBAT_RULES.armorDefense.none) + v.skills.combat * 0.45;
   if (stance === 'shieldwall') defense += 6;
   else if (stance === 'charge') defense = Math.max(1, defense - 2);
+  if (brotherhoodActive) defense *= SOCIAL_RULES.brotherhoodDefenseMult;
 
   const isInTower = Boolean(inWatchtower);
   const isBergfried = inWatchtower === 'bergfried';
   const isRanged = eq.weapon === 'bow' || isInTower;
+  const perkMod = getPerkCombatModifiers(v, stance, isRanged);
+  const injMod = getVillagerInjuryMultipliers(v);
+  const geneticAtkMult = !isRanged && hasRareGeneticTrait(v.genes, 'bogatyr') ? 1.15 : isRanged && hasRareGeneticTrait(v.genes, 'sharp_eye') ? 1.15 : 1;
+  attack = Math.max(1, attack * perkMod.attackMult * geneticAtkMult * getCultureWeaponAttackMult(culture, eq.weapon) * (isRanged ? injMod.rangedMult : injMod.meleeMult));
   const baseRange = isRanged ? COMBAT_RULES.watchtowerRangeBase : 1.35;
   const rangeBonus = isBergfried ? TIER4_RULES.bergfried.rangeBonus : COMBAT_RULES.watchtowerRangeBonus;
   const dmgRed = isBergfried ? TIER4_RULES.bergfried.incomingDamageReduction : COMBAT_RULES.watchtowerIncomingDamageReduction;
   const range = isInTower ? baseRange * (1 + rangeBonus) : baseRange;
-  const blockChance = eq.shield === 'roundShield' ? COMBAT_RULES.shieldBlockChance : 0;
+  const baseBlock = eq.shield === 'roundShield' ? COMBAT_RULES.shieldBlockChance : 0;
+  const blockChance = Math.min(0.85, baseBlock + perkMod.blockBonus + getCultureShieldwallBlockBonus(culture, stance));
   const critReduction = eq.helmet === 'helmet' ? COMBAT_RULES.helmetCritReduction : 0;
   const incomingDamageMult = isInTower ? 1 - dmgRed : 1;
-  return { attack, defense, range, isRanged, blockChance, critReduction, incomingDamageMult };
+  return {
+    attack, defense, range, isRanged, blockChance, critReduction, incomingDamageMult,
+    armorPenBonus: perkMod.armorPenBonus,
+    shieldBreakerBonus: perkMod.shieldBreakerBonus,
+    steadfast: perkMod.steadfast,
+    enemyIntimidate: injMod.enemyIntimidate,
+    moralePenalty: perkMod.moralePenalty,
+    moraleBonus: (brotherhoodActive ? SOCIAL_RULES.brotherhoodMoraleBonus : 0) + extraMoraleBonus,
+  };
 }
 
 export function finalizeRaidBattle(
@@ -78,6 +111,7 @@ export function finalizeRaidBattle(
   deadIds: ReadonlySet<string>,
   woundedIds: ReadonlySet<string>,
   phases: readonly string[],
+  fledIds: ReadonlySet<string> = new Set(),
 ): SettlementState {
   const cfg = RAIDS_CONFIG[raid.type];
   let nextStock = { ...settlement.equipmentStock };
@@ -85,10 +119,12 @@ export function finalizeRaidBattle(
   const deadNames: string[] = [...raid.playerDeadNames];
   const woundedNames: string[] = [...raid.playerWoundedNames];
 
+  const deadVillagers: Villager[] = [];
   const survivors: Villager[] = [];
   for (const v of settlement.villagers) {
     if (deadIds.has(v.id)) {
       deadNames.push(v.name);
+      deadVillagers.push(v);
       nextStock = returnVillagerEquipmentToStock(nextStock, v);
       continue;
     }
@@ -106,8 +142,9 @@ export function finalizeRaidBattle(
   let prisonersCount = 0;
 
   if (outcome === 'victory') {
-    lootPfennigs = enemiesDefeated * cfg.pfennigsPerEnemy;
-    lootHides = enemiesDefeated * cfg.hidesPerEnemy;
+    const lootMult = getCultureRaidLootMult(settlement.culture);
+    lootPfennigs = Math.round(enemiesDefeated * cfg.pfennigsPerEnemy * lootMult);
+    lootHides = Math.round(enemiesDefeated * cfg.hidesPerEnemy * lootMult);
     nextResources.pfennigs = round2(nextResources.pfennigs + lootPfennigs);
     nextResources.hides = Math.round(nextResources.hides + lootHides);
     if (cfg.lootEquipmentPool.length > 0 && enemiesDefeated >= 2) {
@@ -126,12 +163,22 @@ export function finalizeRaidBattle(
     nextResources.grain = round2(Math.max(0, nextResources.grain - raid.lootedGrainKg));
   }
 
-  const syncedHousing = reassignHomesAndSyncOccupants(survivors, settlement.buildings);
+  const garrisonIdsEnd = new Set(Object.values(settlement.watchtowerGarrisons).flat());
+  const participantIds = new Set(
+    survivors.filter((v) => isOnMilitaryDuty(settlement, v) || garrisonIdsEnd.has(v.id)).map((v) => v.id),
+  );
+  const redeemed = outcome === 'victory'
+    ? recordDeserterBattleVictories(survivors, participantIds, fledIds, dayNumber)
+    : { villagers: survivors, logs: [] };
+  const syncedHousing = reassignHomesAndSyncOccupants(redeemed.villagers, settlement.buildings);
   const cleanedSquads = settlement.squads.map((sq) => ({
     ...sq,
     droppedBannerPos: null,
     bannerPickupTimer: 0,
     bannerMoralePenalty: 0,
+    abilityCooldownSec: 0,
+    activeAbilityId: null,
+    activeAbilityTimerSec: 0,
   }));
   const report: BattleReport = {
     raidId: raid.id,
@@ -163,7 +210,7 @@ export function finalizeRaidBattle(
         : `Поражение в набеге «${cfg.title}» (потеряно ${raid.lootedPfennigs} пф., ${raid.lootedGrainKg} кг зерна).`,
   };
 
-  return syncSquadBannerBearers({
+  const afterBattle = syncSquadBannerBearers({
     ...settlement,
     population: syncedHousing.villagers.length,
     villagers: syncedHousing.villagers,
@@ -173,9 +220,23 @@ export function finalizeRaidBattle(
     squads: cleanedSquads,
     activeRaid: null,
     lastBattleReport: report,
-    stats: { ...settlement.stats, deathsCount: settlement.stats.deathsCount + deadIds.size },
-    eventLog: appendEventLogs(settlement.eventLog, [log]),
+    stats: {
+      ...settlement.stats,
+      deathsCount: settlement.stats.deathsCount + deadIds.size,
+      raidsRepelled: (settlement.stats.raidsRepelled ?? 0) + (outcome === 'victory' ? 1 : 0),
+    },
+    eventLog: appendEventLogs(settlement.eventLog, [log, ...redeemed.logs]),
   });
+  if (deadVillagers.length === 0) return afterBattle;
+  const withChronicle = recordClanBatchEvents(
+    afterBattle,
+    deadVillagers.map((dv) => ({
+      villager: dv,
+      line: `День ${dayNumber}: ${dv.name} пал в бою (${cfg.title}).`,
+      deathInfo: { dayNumber, cause: `Пал в бою (${cfg.title})` },
+    })),
+  );
+  return applyDeathSocialGrief(withChronicle, deadVillagers, dayNumber);
 }
 
 export function resolveRaidAutoBattle(
@@ -195,30 +256,52 @@ export function resolveRaidAutoBattle(
   const fortScore = palisadeCount + stoneWallCount * 4 + wt.completedBergfrieds * 6;
   const totalWarDogs = settlement.dogs.filter((d) => d.type === 'war').length;
 
+  const membersBySquad = new Map<string, Villager[]>();
+  for (const v of defenders) {
+    if (!v.squadId) continue;
+    const list = membersBySquad.get(v.squadId) ?? [];
+    list.push(v);
+    membersBySquad.set(v.squadId, list);
+  }
   let rangedPlayerPower = wt.garrisonedArchers * 15 * (1 + wt.garrisonRangeBonusPct / 100);
   for (const v of defenders) {
     const sq = v.squadId ? squadById.get(v.squadId) : null;
+    const bro = sq ? hasCombatBrotherhood(v, membersBySquad.get(sq.id) ?? [], settlement.relationships) : false;
     if (v.equipment.weapon === 'bow') {
-      rangedPlayerPower += computeFighterCombatProfile(v, sq?.stance ?? 'volley', garrisonIds.has(v.id), 0, againstWolves).attack;
+      rangedPlayerPower += computeFighterCombatProfile(v, sq?.stance ?? 'volley', garrisonIds.has(v.id), 0, againstWolves, bro, settlement.culture).attack;
     }
   }
   const enemyArchers = raid.enemies.filter((e) => e.isRanged).length;
   const phase1Kills = Math.min(Math.floor(raid.enemies.length * 0.45), Math.floor(rangedPlayerPower / 24));
   const phase1Text = `1. Обстрел: стрелки и башни (${wt.garrisonedArchers} гарн.) сняли ${phase1Kills} врагов; ответный обстрел (${enemyArchers} лучн.).`;
 
-  let playerMelee = fortScore * 4.5 + totalWarDogs * COMBAT_RULES.warDogBaseAttack * (againstWolves ? COMBAT_RULES.warDogWolfMultiplier : 1.15);
-  let playerDefense = fortScore * 3;
+  const animalBonuses = getAnimalTraitBonuses(settlement.animals);
+  const chargeBoost = settlement.squads.some((s) => s.stance === 'charge') ? 1.25 : 1;
+  const dogTraitMult = againstWolves && animalBonuses.wolfhoundCount > 0 ? 1.5 : 1;
+  let playerMelee =
+    fortScore * 4.5 +
+    totalWarDogs * COMBAT_RULES.warDogBaseAttack * (againstWolves ? COMBAT_RULES.warDogWolfMultiplier : 1.15) * dogTraitMult +
+    animalBonuses.warhorsePower * getCultureWarhorseMult(settlement.culture) * chargeBoost;
+  let playerDefense = fortScore * 3 + animalBonuses.warhorseCount * 4;
+  const fledIds = new Set<string>();
+  const sacrificeBonus = getSacrificeMoraleBonus(settlement, dayNumber);
   for (const v of defenders) {
     const sq = v.squadId ? squadById.get(v.squadId) : null;
     const dogs = sq ? getSquadWarDogs(settlement, sq.id).length : 0;
-    const prof = computeFighterCombatProfile(v, sq?.stance ?? 'shieldwall', garrisonIds.has(v.id), dogs, againstWolves);
-    playerMelee += prof.attack * (1 + prof.blockChance * 0.35);
-    playerDefense += prof.defense * (1 + prof.critReduction * 0.25);
+    const bro = sq ? hasCombatBrotherhood(v, membersBySquad.get(sq.id) ?? [], settlement.relationships) : false;
+    const prof = computeFighterCombatProfile(v, sq?.stance ?? 'shieldwall', garrisonIds.has(v.id), dogs, againstWolves, bro, settlement.culture, sacrificeBonus);
+    const deserterFled = shouldDeserterFleeCombat(v, (sq?.bannerMoralePenalty ?? 0) - prof.moraleBonus, true);
+    if (deserterFled) fledIds.add(v.id);
+    const netMorale = prof.moraleBonus - prof.moralePenalty;
+    const moraleFactor = deserterFled ? 0.55 : netMorale > 0 ? 1.05 : netMorale < 0 ? 0.88 : 1;
+    playerMelee += prof.attack * (1 + prof.blockChance * 0.35) * moraleFactor;
+    playerDefense += prof.defense * (1 + prof.critReduction * 0.25) * moraleFactor;
   }
   const remainingAfterVolley = Math.max(1, raid.enemies.length - phase1Kills);
   const avgEnemyAtk = raid.enemies.reduce((s, e) => s + e.attack, 0) / Math.max(1, raid.enemies.length);
   const avgEnemyDef = raid.enemies.reduce((s, e) => s + e.defense, 0) / Math.max(1, raid.enemies.length);
-  const enemyForce = remainingAfterVolley * (avgEnemyAtk + avgEnemyDef * 0.65);
+  const enemyMoraleFactor = (raid.type === 'deserters' ? 0.78 : 1) * Math.max(0.75, 1 - animalBonuses.fierceCount * 0.08);
+  const enemyForce = remainingAfterVolley * (avgEnemyAtk + avgEnemyDef * 0.65) * enemyMoraleFactor;
   const playerForce = playerMelee + playerDefense * 0.65 + rangedPlayerPower * 0.35;
   const ratio = playerForce / Math.max(1, enemyForce);
   const victory = defenders.length > 0 && ratio >= 0.85;
@@ -237,7 +320,7 @@ export function resolveRaidAutoBattle(
 
   const deadIds = new Set<string>();
   const woundedIds = new Set<string>();
-  const casualtyPool = defenders.filter((v) => !garrisonIds.has(v.id));
+  const casualtyPool = defenders.filter((v) => !garrisonIds.has(v.id) && !fledIds.has(v.id));
   const woundCount = Math.min(casualtyPool.length, Math.max(victory && ratio > 1.8 ? 0 : 1, Math.round(casualtyPool.length * (victory ? Math.max(0.08, 0.35 / Math.max(0.8, ratio)) : 0.45))));
   const deathCount = victory && ratio >= 1.35 ? 0 : Math.min(Math.max(0, casualtyPool.length - 1), Math.floor(woundCount * (victory ? 0.25 : 0.4)));
   for (let i = 0; i < casualtyPool.length; i += 1) {
@@ -258,6 +341,7 @@ export function resolveRaidAutoBattle(
     deadIds,
     woundedIds,
     [phase1Text, phase2Text, phase3Text],
+    fledIds,
   );
   return { ok: true, settlement: next };
 }

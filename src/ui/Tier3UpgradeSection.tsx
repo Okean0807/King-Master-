@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TIER4_RULES } from '../data/tier4BuildingsConfig';
 import { getTier3UpgradeStatus, getTier4UpgradeStatus } from '../sim/progression';
 import { getRiverTradeMultiplier } from '../sim/tier4';
+import { getMaxRiverBoats } from '../sim/tier5';
 import type { BuildingInstance } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
 
@@ -215,7 +216,7 @@ export function Tier4BuildingInspector({ building }: { readonly building: Buildi
   if (building.typeId === 'river_shipyard') {
     const boats = settlement.riverBoatsCount ?? 0;
     const bonusPct = Math.round((getRiverTradeMultiplier(settlement) - 1) * 100);
-    const maxBoats = TIER4_RULES.riverShipyard.maxBoats;
+    const maxBoats = getMaxRiverBoats(settlement);
     return (
       <div className="space-y-1.5 text-xs" data-testid="shipyard-inspector">
         <div className="inset-slot p-2 space-y-1">

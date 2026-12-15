@@ -1,33 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAudioSettings } from '../audio/useAudioSettings';
+import { WEATHER_CONFIG, getWeatherHudTooltip } from '../data/disastersConfig';
 import { getNonGrainFoodKg } from '../data/resourcesConfig';
-import {
-  APP_VERSION,
-  DAYS_PER_SEASON,
-  HUD_MENU_STUBS,
-  SEASON_PALETTES,
-  SPEED_OPTIONS,
-  type ResourcePlaceholderItem,
-  type SimSpeed,
-} from '../data/worldConfig';
-import {
-  SETTLEMENT_TIER_META,
-  getTier2UpgradeStatus,
-  getTier3UpgradeStatus,
-  getTier4UpgradeStatus,
-} from '../sim/progression';
+import { RELIGIONS_CONFIG } from '../data/religionConfig';
+import { APP_VERSION, DAYS_PER_SEASON, HUD_MENU_STUBS, SEASON_PALETTES, SPEED_OPTIONS, type ResourcePlaceholderItem, type SimSpeed } from '../data/worldConfig';
+import { getDayNightState } from '../sim/dayNight';
+import { getWeather } from '../sim/disasterTypes';
+import { SETTLEMENT_TIER_META, getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus } from '../sim/progression';
+import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
 import { AlertsColumn } from './AlertsColumn';
 import { ArmyPanel } from './ArmyPanel';
 import { BannerPlacementBar } from './BannerPlacementBar';
 import { BuildMenuPanel } from './BuildMenuPanel';
+import { ChronicleSummaryModal } from './ChronicleSummaryModal';
 import { DevPanel } from './DevPanel';
 import { DynastyModal } from './DynastyModal';
 import { EventModal } from './EventModal';
+import { FamilyTreeModal } from './FamilyTreeModal';
 import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
 import { NewSettlementModal } from './NewSettlementModal';
 import { OutcomeModal } from './OutcomeModal';
 import { PlacementConfirmBar } from './PlacementConfirmBar';
 import { RaidModals } from './RaidModals';
+import { ReligionModal } from './ReligionModal';
 import { SelectionPanel } from './SelectionPanel';
 import { SettingsModal } from './SettingsModal';
 import { TradePanel } from './TradePanel';
@@ -46,6 +42,7 @@ export function Hud() {
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
   const devPanelOpen = useGameStore((s) => s.devPanelOpen);
   const dynastyOpen = useGameStore((s) => s.dynastyOpen);
+  const religionOpen = useGameStore((s) => s.religionOpen);
   const worldMapOpen = useGameStore((s) => s.worldMapOpen);
   const lastSavedAt = useGameStore((s) => s.lastSavedAt);
   const setSpeed = useGameStore((s) => s.setSpeed);
@@ -53,10 +50,12 @@ export function Hud() {
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const toggleSettings = useGameStore((s) => s.toggleSettings);
   const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
+  const toggleReligionModal = useGameStore((s) => s.toggleReligionModal);
   const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
   const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const toggleDevPanel = useGameStore((s) => s.toggleDevPanel);
+  const { muted: audioMuted, toggleMuted: toggleAudioMuted } = useAudioSettings();
 
   const [showSavedToast, setShowSavedToast] = useState(false);
   const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
@@ -82,6 +81,13 @@ export function Hud() {
   };
 
   const seasonPalette = SEASON_PALETTES[calendar.season];
+  const dayNight = getDayNightState(calendar.season, calendar.dayProgress);
+  const weather = getWeather(settlement);
+  const weatherMeta = WEATHER_CONFIG[weather];
+  const weatherTooltip = getWeatherHudTooltip(dayNight.label, weather);
+  const relMeta = RELIGIONS_CONFIG[getSettlementReligion(settlement)];
+  const isExcomm = Boolean(settlement.dynasty?.excommunicated);
+  const piety = settlement.dynasty?.piety ?? 0;
   const activeStub = activeMenu ? HUD_MENU_STUBS.find((item) => item.id === activeMenu) ?? null : null;
   const r = settlement.resources;
   const topResources: readonly ResourcePlaceholderItem[] = [
@@ -97,21 +103,18 @@ export function Hud() {
   const handleSpeedClick = (nextSpeed: SimSpeed, target: HTMLButtonElement) => { setSpeed(nextSpeed); target.blur(); };
 
   return (
-    <div
-      className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between overflow-hidden"
-      data-testid="game-hud"
-    >
+    <div className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between overflow-hidden" data-testid="game-hud">
       {/* Top oak beam with iron lower rim and forged speed plates */}
       <header className="pointer-events-auto w-full panel-wood-beam">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2 sm:min-h-[44px]">
           <div className="order-1 sm:order-2 flex items-center justify-between sm:justify-end gap-1 sm:gap-2 px-1.5 py-1 sm:p-0 sm:border-l sm:border-[#3d3a37] sm:pl-2 shrink-0 min-w-0">
-            <div
-              className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap"
-              data-testid="calendar-readout"
-            >
-              <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#f0e2c6]">
-                <SeasonIcon season={calendar.season} className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <div className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap" data-testid="calendar-readout">
+              <div className="flex items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-semibold text-[#f0e2c6]">
+                <SeasonIcon season={calendar.season} className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
                 <span className="font-display font-bold">{seasonPalette.label}</span>
+                <span data-testid="hud-day-phase" title={weatherTooltip} className="text-[11px] sm:text-xs leading-none select-none">
+                  {dayNight.icon}{weather !== 'clear' ? weatherMeta.icon : ''}
+                </span>
                 <span className="text-[#7e7469]" aria-hidden="true">·</span>
                 <span className="font-mono-num text-[#e8dcc4]">
                   <span className="sm:hidden">Д.{calendar.dayInSeason}/{DAYS_PER_SEASON}</span>
@@ -124,95 +127,41 @@ export function Hud() {
                 </span>
               </div>
               <div className="w-full h-1.5 inset-slot mt-0.5 sm:mt-1 overflow-hidden">
-                <div
-                  className="h-full transition-transform duration-150 origin-left"
-                  style={{
-                    backgroundColor: seasonPalette.accent,
-                    transform: `scaleX(${Math.max(0.03, calendar.dayProgress)})`,
-                  }}
-                />
+                <div className="h-full transition-transform duration-150 origin-left" style={{ backgroundColor: seasonPalette.accent, transform: `scaleX(${Math.max(0.03, calendar.dayProgress)})` }} />
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              <div
-                className="flex items-center gap-0.5 sm:gap-1 shrink-0"
-                role="group"
-                aria-label="Скорость времени"
-              >
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0" role="group" aria-label="Скорость времени">
                 {SPEED_OPTIONS.map((opt) => {
                   const isActive = speed === opt;
-                  const label = opt === 0 ? 'Пауза' : `${opt}×`;
                   return (
-                    <button
-                      key={opt}
-                      type="button"
-                      tabIndex={-1}
-                      data-testid={`speed-${opt}`}
-                      aria-label={opt === 0 ? 'Пауза' : `Скорость ${opt}x`}
-                      aria-pressed={isActive}
-                      onClick={(e) => handleSpeedClick(opt, e.currentTarget)}
-                      className={`btn-iron min-w-[30px] h-[32px] sm:min-w-[36px] sm:h-[36px] px-1 sm:px-1.5 flex items-center justify-center text-[11px] sm:text-xs font-mono-num font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                        isActive ? 'btn-iron-active' : ''
-                      }`}
-                    >
-                      {opt === 0 ? <PauseGlyph className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : label}
+                    <button key={opt} type="button" tabIndex={-1} data-testid={`speed-${opt}`} aria-label={opt === 0 ? 'Пауза' : `Скорость ${opt}x`} aria-pressed={isActive} onClick={(e) => handleSpeedClick(opt, e.currentTarget)} className={`btn-iron min-w-[26px] h-[30px] sm:min-w-[36px] sm:h-[36px] px-0.5 sm:px-1.5 flex items-center justify-center text-[10px] sm:text-xs font-mono-num font-bold whitespace-nowrap shrink-0 cursor-pointer ${isActive ? 'btn-iron-active' : ''}`}>
+                      {opt === 0 ? <PauseGlyph className="w-3 h-3 sm:w-4 sm:h-4" /> : `${opt}×`}
                     </button>
                   );
                 })}
               </div>
 
-              <button
-                type="button" tabIndex={-1} aria-label="Новое поселение: выбор биома и карты" title="Новая карта / Биом"
-                data-testid="hud-new-settlement-btn"
-                onClick={(e) => { openNewSettlementModal(); e.currentTarget.blur(); }}
-                className="btn-iron h-[32px] sm:h-[36px] px-1.5 sm:px-2 flex items-center justify-center text-[11px] font-semibold shrink-0 cursor-pointer"
-              >
-                <span className="hidden md:inline">Карта</span>
-                <span className="md:hidden" aria-hidden="true">🗺</span>
+              <button type="button" tabIndex={-1} aria-label="Новое поселение: выбор биома и карты" title="Новая карта / Биом" data-testid="hud-new-settlement-btn" onClick={(e) => { openNewSettlementModal(); e.currentTarget.blur(); }} className="btn-iron min-w-[26px] h-[30px] sm:h-[36px] px-1 sm:px-2 flex items-center justify-center text-[11px] font-semibold shrink-0 cursor-pointer">
+                <span className="hidden md:inline">Карта</span><span className="md:hidden" aria-hidden="true">🗺</span>
               </button>
-              <button
-                type="button" tabIndex={-1} aria-label="Настройки и сохранение" aria-expanded={settingsOpen}
-                data-testid="settings-btn"
-                onClick={(e) => { toggleSettings(); e.currentTarget.blur(); }}
-                className={`btn-iron min-w-[32px] h-[32px] sm:min-w-[36px] sm:h-[36px] flex items-center justify-center shrink-0 cursor-pointer ${settingsOpen ? 'btn-iron-active' : ''}`}
-              >
-                <GearGlyph className="w-4 h-4" />
+              <button type="button" tabIndex={-1} data-no-click-sfx="1" aria-label={audioMuted ? 'Включить звук' : 'Выключить звук'} aria-pressed={audioMuted} title={audioMuted ? 'Звук выкл.' : 'Звук вкл.'} data-testid="hud-mute-btn" onClick={(e) => { toggleAudioMuted(); e.currentTarget.blur(); }} className={`btn-iron min-w-[26px] h-[30px] sm:min-w-[34px] sm:h-[36px] flex items-center justify-center text-[11px] sm:text-xs shrink-0 cursor-pointer ${audioMuted ? 'opacity-70' : ''}`}>
+                <span aria-hidden="true">{audioMuted ? '🔇' : '🔊'}</span>
+              </button>
+              <button type="button" tabIndex={-1} aria-label="Настройки и сохранение" aria-expanded={settingsOpen} data-testid="settings-btn" onClick={(e) => { toggleSettings(); e.currentTarget.blur(); }} className={`btn-iron min-w-[28px] h-[30px] sm:min-w-[36px] sm:h-[36px] flex items-center justify-center shrink-0 cursor-pointer ${settingsOpen ? 'btn-iron-active' : ''}`}>
+                <GearGlyph className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             </div>
           </div>
 
           {/* Resource summary strip */}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Открыть склад и баланс поселения"
-            aria-expanded={warehouseOpen}
-            data-testid="resource-strip"
-            onClick={(e) => {
-              toggleWarehouse();
-              e.currentTarget.blur();
-            }}
-            className={`order-2 sm:order-1 flex items-center gap-2.5 sm:gap-3 overflow-x-auto hud-scroll-hide min-h-[34px] sm:min-h-[38px] w-full sm:w-auto sm:flex-1 px-2 sm:px-2 border-t border-[#3d3a37] sm:border-t-0 sm:rounded-[2px] transition-colors min-w-0 cursor-pointer ${
-              warehouseOpen
-                ? 'bg-[#16100b]/85 shadow-[inset_0_1px_5px_rgba(0,0,0,0.75)]'
-                : 'bg-[#16100b]/45 sm:bg-transparent hover:bg-[#16100b]/60'
-            }`}
-          >
+          <button type="button" tabIndex={-1} aria-label="Открыть склад и баланс поселения" aria-expanded={warehouseOpen} data-testid="resource-strip" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`order-2 sm:order-1 flex items-center gap-2.5 sm:gap-3 overflow-x-auto hud-scroll-hide min-h-[34px] sm:min-h-[38px] w-full sm:w-auto sm:flex-1 px-2 sm:px-2 border-t border-[#3d3a37] sm:border-t-0 sm:rounded-[2px] transition-colors min-w-0 cursor-pointer ${warehouseOpen ? 'bg-[#16100b]/85 shadow-[inset_0_1px_5px_rgba(0,0,0,0.75)]' : 'bg-[#16100b]/45 sm:bg-transparent hover:bg-[#16100b]/60'}`}>
             {topResources.map((res) => (
-              <div
-                key={res.id}
-                className="flex items-center gap-1 whitespace-nowrap shrink-0"
-                title={`${res.label}: ${res.amount} ${res.unit} (нажмите для открытия склада)`}
-              >
+              <div key={res.id} className="flex items-center gap-1 whitespace-nowrap shrink-0" title={`${res.label}: ${res.amount} ${res.unit} (нажмите для открытия склада)`}>
                 <ResourceIcon id={res.id} className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span className="text-[11px] text-[#b9aa8d] hidden xl:inline">{res.label}</span>
-                <span
-                  className="font-mono-num text-[11px] sm:text-xs font-semibold text-[#e8dcc4]"
-                  data-testid={`hud-res-${res.id}`}
-                >
-                  {res.amount}
-                </span>
+                <span className="font-mono-num text-[11px] sm:text-xs font-semibold text-[#e8dcc4]" data-testid={`hud-res-${res.id}`}>{res.amount}</span>
                 <span className="text-[10px] sm:text-[11px] text-[#9b8d72]">{res.unit}</span>
               </div>
             ))}
@@ -224,107 +173,61 @@ export function Hud() {
       <div className="flex-1 flex flex-col justify-between p-1.5 sm:p-2 min-h-0">
         <div className="flex items-start justify-between gap-2">
           <AlertsColumn />
-
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap justify-end">
             {showSavedToast && (
               <span className="pointer-events-none text-[10px] font-semibold text-[#d7ecc6] bg-[#1e2d16]/95 border border-[#6f9e4c] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] select-none" data-testid="saved-toast">
                 Сохранено
               </span>
             )}
-            <button
-              type="button" tabIndex={-1} data-testid="hud-world-map-btn"
-              aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen}
-              onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }}
-              className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}
-            >
+            <button type="button" tabIndex={-1} data-testid="hud-world-map-btn" aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen} onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}>
               <span aria-hidden="true">🧭</span>
               <span>Карта мира</span>
-              {(settlement.worldMap?.agents.length ?? 0) > 0 && (
-                <span className="font-mono-num text-[#f5cb5c]">·{settlement.worldMap?.agents.length}</span>
-              )}
+              {(settlement.worldMap?.agents.length ?? 0) > 0 && <span className="font-mono-num text-[#f5cb5c]">·{settlement.worldMap?.agents.length}</span>}
             </button>
             {settlement.dynasty && (
-              <button
-                type="button" tabIndex={-1} data-testid="hud-dynasty-btn"
-                aria-label="Династия: правитель, брак и наследование" aria-expanded={dynastyOpen}
-                onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }}
-                className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${dynastyOpen ? 'btn-iron-active' : 'text-[#f2ddb0]'}`}
-              >
+              <button type="button" tabIndex={-1} data-testid="hud-dynasty-btn" aria-label="Династия: правитель, брак и наследование" aria-expanded={dynastyOpen} onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${dynastyOpen ? 'btn-iron-active' : 'text-[#f2ddb0]'}`}>
                 <span aria-hidden="true">⚜</span>
                 <span>Род</span>
                 <span className="font-mono-num text-[#d7ad5c]">{settlement.dynasty.ruler.age}л·★{settlement.dynasty.prestige}</span>
               </button>
             )}
-            <button
-              type="button" tabIndex={-1} data-testid="settlement-tier-badge" aria-label="Статус поселения и повышение Тира"
-              onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }}
-              className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade || getTier4UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''}`}
-            >
+            <button type="button" tabIndex={-1} data-testid="hud-religion-btn" aria-label="Вера, десятина, благочестие и епископы" aria-expanded={religionOpen} onClick={(e) => { toggleReligionModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${isExcomm ? 'btn-iron-crimson text-[#ffc7bd]' : religionOpen ? 'btn-iron-active' : 'text-[#efe1bc]'}`}>
+              <span aria-hidden="true">{relMeta.icon}</span>
+              <span>Вера</span>
+              <span className="font-mono-num text-[#d7ad5c]">{isExcomm ? 'Отлучён!' : `🕊${piety}`}</span>
+            </button>
+            <button type="button" tabIndex={-1} data-testid="settlement-tier-badge" aria-label="Статус поселения и повышение Тира" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade || getTier4UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''}`}>
               {SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel}
             </button>
             {devModeEnabled && (
-              <button
-                type="button" tabIndex={-1} data-testid="hud-dev-btn" aria-label="Открыть панель разработчика" aria-expanded={devPanelOpen}
-                onClick={(e) => { toggleDevPanel(); e.currentTarget.blur(); }}
-                className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'}`}
-              >
+              <button type="button" tabIndex={-1} data-testid="hud-dev-btn" aria-label="Открыть панель разработчика" aria-expanded={devPanelOpen} onClick={(e) => { toggleDevPanel(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'}`}>
                 DEV
               </button>
             )}
-            <button
-              type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`}
-              onClick={(e) => handleVersionBadgeTap(e.currentTarget)}
-              className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer"
-              data-testid="app-version-badge"
-            >
+            <button type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`} onClick={(e) => handleVersionBadgeTap(e.currentTarget)} className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer" data-testid="app-version-badge">
               {APP_VERSION}
             </button>
           </div>
         </div>
 
-        {/* Bottom zone */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5 sm:gap-2.5 min-h-0">
-          <div className={activeMenu ? 'hidden sm:block shrink-0' : 'w-full sm:w-auto shrink-0'}>
-            <SelectionPanel />
-          </div>
-
+          <div className={activeMenu ? 'hidden sm:block shrink-0' : 'w-full sm:w-auto shrink-0'}><SelectionPanel /></div>
           <div className="flex flex-col items-stretch sm:items-end gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
             {activeMenu === 'build' && <BuildMenuPanel />}
             {activeMenu === 'villagers' && <VillagersPanel />}
             {activeMenu === 'trade' && <TradePanel />}
             {activeMenu === 'world' && <ArmyPanel />}
-            {activeStub &&
-              activeStub.id !== 'build' &&
-              activeStub.id !== 'villagers' &&
-              activeStub.id !== 'trade' &&
-              activeStub.id !== 'world' && <WorldStubPanel stub={activeStub} />}
+            {activeStub && activeStub.id !== 'build' && activeStub.id !== 'villagers' && activeStub.id !== 'trade' && activeStub.id !== 'world' && <WorldStubPanel stub={activeStub} />}
 
             {/* Main bottom navigation: 4 forged plates separated by iron seams */}
-            <nav
-              className="pointer-events-auto panel-wood frame-iron p-[3px] w-full sm:w-auto"
-              aria-label="Основные разделы"
-            >
+            <nav className="pointer-events-auto panel-wood frame-iron p-[3px] w-full sm:w-auto" aria-label="Основные разделы">
               <div className="grid grid-cols-4 sm:flex sm:items-center gap-[3px] bg-[#14110f] p-[1px] rounded-[1px]">
                 {HUD_MENU_STUBS.map((item) => {
                   const isOpen = activeMenu === item.id;
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      tabIndex={-1}
-                      aria-expanded={isOpen}
-                      onClick={(e) => {
-                        toggleMenu(item.id);
-                        e.currentTarget.blur();
-                      }}
-                      className={`btn-iron min-h-[44px] sm:min-w-[68px] sm:min-h-[44px] px-1 sm:px-2.5 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap min-w-0 cursor-pointer ${
-                        isOpen ? 'btn-iron-active' : ''
-                      }`}
-                    >
+                    <button key={item.id} type="button" tabIndex={-1} aria-expanded={isOpen} onClick={(e) => { toggleMenu(item.id); e.currentTarget.blur(); }} className={`btn-iron min-h-[44px] sm:min-w-[68px] sm:min-h-[44px] px-1 sm:px-2.5 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap min-w-0 cursor-pointer ${isOpen ? 'btn-iron-active' : ''}`}>
                       <MenuIcon id={item.id} className="w-4 h-4 shrink-0" />
-                      <span className="text-[10px] sm:text-[11px] font-semibold leading-none truncate max-w-full">
-                        {item.label}
-                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-semibold leading-none truncate max-w-full">{item.label}</span>
                     </button>
                   );
                 })}
@@ -341,6 +244,9 @@ export function Hud() {
       <SettingsModal />
       <NewSettlementModal />
       <DynastyModal />
+      <ReligionModal />
+      <FamilyTreeModal />
+      <ChronicleSummaryModal />
       <WorldMapModal />
       <EventModal />
       <RaidModals />

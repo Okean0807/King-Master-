@@ -1,10 +1,14 @@
 import { TIER4_RULES } from '../data/tier4BuildingsConfig';
+import { TIER5_RULES } from '../data/tier5BuildingsConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
 import { createInitialDynasty } from './dynasty';
 import { appendChronicle, clampStat, type DynastyState } from './dynastyTypes';
+import { getCultureBoatCostMult, getSettlementCulture } from './cultureModifiers';
+import { isRiverPortFlooded } from './disasterTypes';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
 import type { TierUpgradeResult } from './progression';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
+import { getMaxRiverBoats, getSeigniorageMultiplier } from './tier5';
 import type { Villager } from './villagers';
 
 export interface Tier4UpgradeStatus {
@@ -159,19 +163,30 @@ export function adoptPrimogeniturLaw(
 }
 
 export function buildRiverBoat(settlement: SettlementState, dayNumber: number): Tier4ActionResult {
-  if (!hasCompletedBuilding(settlement.buildings, 'river_shipyard')) {
-    return { ok: false, reason: 'Сначала постройте Речную верфь (Тир 4)', settlement };
+  const hasShipyard =
+    hasCompletedBuilding(settlement.buildings, 'river_shipyard') ||
+    hasCompletedBuilding(settlement.buildings, 'guild_port');
+  if (!hasShipyard) {
+    return { ok: false, reason: 'Сначала постройте Речную верфь (Тир 4) или Гильдейский порт (Тир 5)', settlement };
+  }
+  if (isRiverPortFlooded(settlement)) {
+    return { ok: false, reason: 'Весенний паводок подтопил берег — верфь временно остановлена', settlement };
   }
   const rules = TIER4_RULES.riverShipyard;
+  const maxBoats = getMaxRiverBoats(settlement);
   const currentBoats = settlement.riverBoatsCount ?? 0;
-  if (currentBoats >= rules.maxBoats) {
-    return { ok: false, reason: `Достигнут предел флотилии (${rules.maxBoats} ладей)`, settlement };
+  if (currentBoats >= maxBoats) {
+    return { ok: false, reason: `Достигнут предел флотилии (${maxBoats} ладей)`, settlement };
   }
+  const costMult = getCultureBoatCostMult(getSettlementCulture(settlement));
+  const logsCost = Math.max(1, Math.round(rules.boatCostLogs * costMult));
+  const clothCost = Math.max(1, Math.round(rules.boatCostCloth * costMult));
+  const ironCost = Math.max(1, Math.round(rules.boatCostIronKg * costMult));
   const r = settlement.resources;
-  if (r.logs < rules.boatCostLogs || r.cloth < rules.boatCostCloth || r.iron < rules.boatCostIronKg) {
+  if (r.logs < logsCost || r.cloth < clothCost || r.iron < ironCost) {
     return {
       ok: false,
-      reason: `Нужно: ${rules.boatCostLogs} брёвен, ${rules.boatCostCloth} м сукна, ${rules.boatCostIronKg} кг железа`,
+      reason: `Нужно: ${logsCost} брёвен, ${clothCost} м сукна, ${ironCost} кг железа`,
       settlement,
     };
   }
@@ -180,7 +195,7 @@ export function buildRiverBoat(settlement: SettlementState, dayNumber: number): 
     id: `boat-built-${dayNumber}-${nextCount}`,
     day: dayNumber,
     kind: 'craft',
-    text: `Речная верфь: спущена на воду Речная ладья #${nextCount} (+${Math.round(nextCount * rules.tradeLimitBonusPerBoat * 100)}% к лимитам речной торговли).`,
+    text: `Спущена на воду Речная ладья #${nextCount} (+${Math.round(nextCount * rules.tradeLimitBonusPerBoat * 100)}% к лимитам речной торговли).`,
   };
   return {
     ok: true,
@@ -189,9 +204,9 @@ export function buildRiverBoat(settlement: SettlementState, dayNumber: number): 
       riverBoatsCount: nextCount,
       resources: {
         ...r,
-        logs: round2(r.logs - rules.boatCostLogs),
-        cloth: round2(r.cloth - rules.boatCostCloth),
-        iron: round2(r.iron - rules.boatCostIronKg),
+        logs: round2(r.logs - logsCost),
+        cloth: round2(r.cloth - clothCost),
+        iron: round2(r.iron - ironCost),
       },
       eventLog: appendEventLogs(settlement.eventLog, [log]),
     },
@@ -199,14 +214,17 @@ export function buildRiverBoat(settlement: SettlementState, dayNumber: number): 
 }
 
 export function getRiverTradeMultiplier(settlement: SettlementState): number {
-  return 1 + (settlement.riverBoatsCount ?? 0) * TIER4_RULES.riverShipyard.tradeLimitBonusPerBoat;
+  const portBonus = hasCompletedBuilding(settlement.buildings, 'guild_port')
+    ? TIER5_RULES.guildPort.riverTradeBonus
+    : 0;
+  return 1 + (settlement.riverBoatsCount ?? 0) * TIER4_RULES.riverShipyard.tradeLimitBonusPerBoat + portBonus;
 }
 
 export function computeCustomsTollPfennigs(settlement: SettlementState, grossPfennigs: number): number {
   if (grossPfennigs < 5 || !hasCompletedBuilding(settlement.buildings, 'customs_post')) {
     return 0;
   }
-  return Math.max(1, Math.round(grossPfennigs * TIER4_RULES.customsPost.tollRate));
+  return Math.max(1, Math.round(grossPfennigs * TIER4_RULES.customsPost.tollRate * getSeigniorageMultiplier(settlement)));
 }
 
 export function computeTavernVisitBonusPfennigs(
@@ -276,6 +294,34 @@ export function stepTier4DailyBuildings(
       kind: 'feast',
       text: `Церковь: +${TIER4_RULES.church.annualPrestigeBonus} Престижа династии за год.`,
     });
+  }
+
+  const hasMint = hasCompletedBuilding(settlement.buildings, 'mint');
+  if (hasMint && res.silver >= TIER5_RULES.mint.silverInputKg && res.charcoal >= TIER5_RULES.mint.charcoalInputKg) {
+    res.silver = round2(res.silver - TIER5_RULES.mint.silverInputKg);
+    res.charcoal = round2(res.charcoal - TIER5_RULES.mint.charcoalInputKg);
+    res.pfennigs = round2(res.pfennigs + TIER5_RULES.mint.pfennigsOutput);
+    logs.push({
+      id: `mint-auto-${dayNumber}`,
+      day: dayNumber,
+      kind: 'craft',
+      text: `Монетный двор отчеканил +${TIER5_RULES.mint.pfennigsOutput} пф. (−1 кг серебра, −20 кг угля).`,
+    });
+  }
+  if (hasCompletedBuilding(settlement.buildings, 'cathedral')) {
+    nextVillagers = nextVillagers.map((v) =>
+      (v.injuredDays ?? 0) > 1 ? { ...v, injuredDays: (v.injuredDays ?? 0) - 1, health: Math.min(100, v.health + 5) } : v,
+    );
+  }
+  if (dayNumber > 0 && dayNumber % 180 === 0) {
+    const t5Prestige =
+      (hasCompletedBuilding(settlement.buildings, 'pfalz') ? TIER5_RULES.pfalz.annualPrestigeBonus : 0) +
+      (hasCompletedBuilding(settlement.buildings, 'cathedral') ? TIER5_RULES.cathedral.annualPrestigeBonus : 0) +
+      (hasMint ? TIER5_RULES.mint.annualPrestigeBonus : 0);
+    if (t5Prestige > 0) {
+      nextDynasty = { ...nextDynasty, prestige: clampStat(nextDynasty.prestige + t5Prestige, 0, 500) };
+      logs.push({ id: `t5-yr-${dayNumber}`, day: dayNumber, kind: 'feast', text: `Столица (Тир 5): +${t5Prestige} Престижа династии за год.` });
+    }
   }
 
   return { villagers: nextVillagers, dynasty: nextDynasty, logs };

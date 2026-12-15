@@ -1,5 +1,7 @@
 import { PREY_SPECIES, PRODUCTION_RULES, type PreyCarcassConfig } from '../data/recipesConfig';
 import { ECONOMY_RULES, type ResourceInventory } from '../data/resourcesConfig';
+import { SOCIAL_RULES } from '../data/socialConfig';
+import { applyFeastSocialBonus } from './relationships';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 
 export interface FeastResult {
@@ -108,16 +110,14 @@ export function holdHearthFeast(
     kind: 'feast',
     text: `Пир у общего очага: −${rules.foodCostKg} кг еды, +${rules.moodBonus} Настроя всем жителям`,
   };
-  return {
-    ok: true,
-    settlement: {
-      ...state,
-      resources: nextRes,
-      villagers: nextVillagers,
-      lastFeastDay: currentTotalDay,
-      eventLog: appendEventLogs(state.eventLog, [entry]),
-    },
-  };
+  const nextSettlement = applyFeastSocialBonus({
+    ...state,
+    resources: nextRes,
+    villagers: nextVillagers,
+    lastFeastDay: currentTotalDay,
+    eventLog: appendEventLogs(state.eventLog, [entry]),
+  }, SOCIAL_RULES.hearthFeastRelationGain, currentTotalDay);
+  return { ok: true, settlement: nextSettlement };
 }
 
 export function holdMeadHallGreatFeast(
@@ -147,14 +147,12 @@ export function holdMeadHallGreatFeast(
     kind: 'feast',
     text: `Великий пир в Медовом зале: −${rules.foodCostKg} кг еды, +${rules.moodBonus} Настроя всей общине!`,
   };
-  return {
-    ok: true,
-    settlement: {
-      ...state,
-      resources: nextRes,
-      villagers: nextVillagers,
-      lastGreatFeastDay: currentTotalDay,
-      eventLog: appendEventLogs(state.eventLog, [entry]),
-    },
-  };
+  const nextSettlement = applyFeastSocialBonus({
+    ...state,
+    resources: nextRes,
+    villagers: nextVillagers,
+    lastGreatFeastDay: currentTotalDay,
+    eventLog: appendEventLogs(state.eventLog, [entry]),
+  }, SOCIAL_RULES.greatFeastRelationGain, currentTotalDay);
+  return { ok: true, settlement: nextSettlement };
 }

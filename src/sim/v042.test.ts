@@ -46,7 +46,7 @@ function mkBuilding(
 }
 
 test('v0.4.2: version constant is v0.4.2 and Thing/Wergeld events resolve & spawn raid on refuse', () => {
-  assert.equal(APP_VERSION, 'v0.5.1.1');
+  assert.equal(APP_VERSION, 'v0.8.2');
   const map = generateMap('river_valley', 1001);
   const engine = new SimulationEngine(1, map);
   let s = engine.getSettlement();

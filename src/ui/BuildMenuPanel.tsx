@@ -6,10 +6,13 @@ import {
   type BuildingCategory,
   type BuildingTypeId,
 } from '../data/buildingsConfig';
+import { getEffectiveBuildingCost, isBuildingAllowedInBiome } from '../sim/buildingBiomeRules';
 import { hasEnoughResources } from '../sim/buildingSystem';
-import { getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus } from '../sim/progression';
+import { getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus, getTier5UpgradeStatus } from '../sim/progression';
+import { getSettlementReligion, isBuildingAllowedForReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
 import { Tier3UpgradeCard, Tier4UpgradeCard } from './Tier3UpgradeSection';
+import { Tier5UpgradeCard } from './Tier5UpgradeCard';
 
 export function BuildMenuPanel() {
   const [filter, setFilter] = useState<BuildingCategory | 'all'>('all');
@@ -27,15 +30,20 @@ export function BuildMenuPanel() {
   const tier2Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 2);
   const tier3Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 3);
   const tier4Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 4);
+  const tier5Ids = visibleIds.filter((id) => BUILDINGS_CONFIG[id].tier === 5);
   const tierStatus = getTier2UpgradeStatus(settlement);
   const tier3Status = getTier3UpgradeStatus(settlement);
   const tier4Status = getTier4UpgradeStatus(settlement);
+  const tier5Status = getTier5UpgradeStatus(settlement);
 
   const renderCard = (id: BuildingTypeId) => {
     const cfg = BUILDINGS_CONFIG[id];
-    const resCheck = hasEnoughResources(settlement.resources, cfg.cost);
+    const effCost = getEffectiveBuildingCost(id, settlement.biomeId, settlement.culture);
+    const biomeAllowed = isBuildingAllowedInBiome(id, settlement.biomeId);
+    const religionAllowed = isBuildingAllowedForReligion(id, getSettlementReligion(settlement));
+    const resCheck = hasEnoughResources(settlement.resources, effCost);
     const tierLocked = cfg.tier > settlement.settlementTier;
-    const canBuild = resCheck.ok && !tierLocked;
+    const canBuild = biomeAllowed.ok && religionAllowed.ok && resCheck.ok && !tierLocked;
 
     return (
       <button
@@ -75,42 +83,36 @@ export function BuildMenuPanel() {
 
         <p className="text-[10px] text-[#baa98b] leading-snug">{cfg.shortEffect}</p>
 
+        {!biomeAllowed.ok && (
+          <div className="text-[10px] font-semibold text-[#e6846e]" data-testid={`biome-blocked-${cfg.id}`}>
+            {biomeAllowed.reason}
+          </div>
+        )}
+        {!religionAllowed.ok && (
+          <div className="text-[10px] font-semibold text-[#e6846e]" data-testid={`religion-blocked-${cfg.id}`}>
+            {religionAllowed.reason}
+          </div>
+        )}
         {tierLocked && (
           <div className="text-[10px] font-semibold text-[#df9c59]">
-            {cfg.tier === 4
-              ? 'Откроется в «Торговом граде»'
-              : cfg.tier === 3
-                ? 'Откроется в «Деревянном бурге»'
-                : 'Откроется в «Укреплённом дворе»'}
+            {cfg.tier === 5 ? 'Откроется в «Герцогской столице»' : cfg.tier === 4 ? 'Откроется в «Торговом граде»' : cfg.tier === 3 ? 'Откроется в «Деревянном бурге»' : 'Откроется в «Укреплённом дворе»'}
           </div>
         )}
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num pt-1 mt-auto border-t border-[#322b24] w-full">
-          {cfg.cost.logs > 0 && (
-            <span
-              className={
-                resCheck.missing.logs > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
-              }
-            >
-              Брёвна: {cfg.cost.logs} шт.
+          {effCost.logs > 0 && (
+            <span className={resCheck.missing.logs > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
+              Брёвна: {effCost.logs} шт.
             </span>
           )}
-          {cfg.cost.stone > 0 && (
-            <span
-              className={
-                resCheck.missing.stone > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
-              }
-            >
-              Камень: {cfg.cost.stone} кг
+          {effCost.stone > 0 && (
+            <span className={resCheck.missing.stone > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
+              Камень: {effCost.stone} кг
             </span>
           )}
-          {cfg.cost.clay > 0 && (
-            <span
-              className={
-                resCheck.missing.clay > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'
-              }
-            >
-              Глина: {cfg.cost.clay} кг
+          {effCost.clay > 0 && (
+            <span className={resCheck.missing.clay > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
+              Глина: {effCost.clay} кг
             </span>
           )}
         </div>
@@ -121,13 +123,13 @@ export function BuildMenuPanel() {
   return (
     <section
       className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[58vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
-      aria-label="Строительство Тира 1–4"
+      aria-label="Строительство Тира 1–5"
       data-testid="build-menu-panel"
     >
       <div className="panel-wood-header flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
         <div className="min-w-0">
           <h2 className="font-display text-xs sm:text-sm font-bold text-[#f0e2c6] leading-tight">
-            Строительство · Тир {settlement.settlementTier >= 4 ? '1–4' : settlement.settlementTier === 3 ? '1–3' : settlement.settlementTier === 2 ? '1–2' : '1'}
+            Строительство · Тир {settlement.settlementTier >= 2 ? `1–${settlement.settlementTier}` : '1'}
             {instantBuild && (
               <span className="ml-1.5 font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#6f9e4c] bg-[#1d2c15] text-[#a9d888]">
                 INSTANT
@@ -305,6 +307,22 @@ export function BuildMenuPanel() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
               {tier4Ids.map(renderCard)}
+            </div>
+          </div>
+        )}
+
+        {tier4Status.isTier4 && !tier5Status.isTier5 && <Tier5UpgradeCard testIdPrefix="build" />}
+
+        {tier5Ids.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#fae09b]">
+              <span>Постройки Тира 5 (Пфальц)</span>
+              <span className="font-mono-num text-[#9f8e71]">
+                {tier5Status.isTier5 ? 'Открыто' : 'Заблокировано'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
+              {tier5Ids.map(renderCard)}
             </div>
           </div>
         )}

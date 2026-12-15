@@ -1,3 +1,4 @@
+import { BIOMES_CONFIG, type BiomeId } from '../data/biomesConfig';
 import type { EquipmentItemId } from '../data/equipmentConfig';
 import {
   MERCHANT_CHANNELS,
@@ -10,7 +11,9 @@ import {
 import type { ResourceInventory } from '../data/resourcesConfig';
 import { DAYS_PER_YEAR, type SeasonId } from '../data/worldConfig';
 import { createMerchantEquipmentStock } from './armory';
+import { getCultureTradeDiplomacyMult, getSettlementCulture } from './cultureModifiers';
 import { appendEventLogs } from './economy';
+import { isRiverPortFlooded } from './disasterTypes';
 import { computeCustomsTollPfennigs, computeTavernVisitBonusPfennigs, getRiverTradeMultiplier } from './tier4';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 
@@ -104,10 +107,13 @@ export function syncMerchantsForDay(
       }
       return null;
     }
-    if (channel === 'river' && (!pierReady || season === 'winter')) {
+    if (channel === 'river' && (!pierReady || season === 'winter' || isRiverPortFlooded(state))) {
       return null;
     }
-    const arrivalDay = findActiveArrivalDay(cfg.scheduleDaysOfYear, dayOfYear, cfg.stayDays);
+    const biomeCfg = BIOMES_CONFIG[state.biomeId ?? 'river_valley'];
+    const riverless = !biomeCfg.hasRiver && !biomeCfg.hasCoast;
+    const schedule = channel === 'overland' && riverless ? [20, 42, 65, 88, 110, 133, 155] : cfg.scheduleDaysOfYear;
+    const arrivalDay = findActiveArrivalDay(schedule, dayOfYear, cfg.stayDays);
     if (arrivalDay === null) {
       return null;
     }
@@ -124,7 +130,8 @@ export function syncMerchantsForDay(
     }
 
     const isWinterSled = channel === 'overland' && season === 'winter';
-    const mult = channel === 'river' ? riverMult : 1;
+    const cultureTradeMult = getCultureTradeDiplomacyMult(getSettlementCulture(state));
+    const mult = channel === 'river' ? riverMult : biomeCfg.caravanCargoMult * cultureTradeMult;
     const bonusPf = computeTavernVisitBonusPfennigs(state, totalDayNumber + (channel === 'river' ? 11 : 3));
     if (bonusPf > 0) {
       tavernIncomePf += bonusPf;
@@ -190,39 +197,31 @@ export function getNextMerchantSchedule(
   buildings: readonly BuildingInstance[],
   season: SeasonId,
   dayOfYear: number,
+  biomeId: BiomeId = 'river_valley',
 ): NextMerchantScheduleInfo {
   const cfg = MERCHANT_CHANNELS[channel];
+  const biomeCfg = BIOMES_CONFIG[biomeId];
+  const riverless = !biomeCfg.hasRiver && !biomeCfg.hasCoast;
   if (channel === 'river') {
+    if (riverless) {
+      return { available: false, reason: 'В безречном крае нет судоходной реки или моря', nextDayOfYear: null, daysUntilArrival: null };
+    }
     if (!hasCompletedPier(buildings)) {
-      return {
-        available: false,
-        reason: 'Постройте Речную пристань для приёма ладей',
-        nextDayOfYear: null,
-        daysUntilArrival: null,
-      };
+      return { available: false, reason: 'Постройте Речную пристань для приёма ладей', nextDayOfYear: null, daysUntilArrival: null };
     }
     if (season === 'winter') {
       const nextSpringDay = cfg.scheduleDaysOfYear[0];
-      return {
-        available: false,
-        reason: 'Река замёрзла зимой — навигация возобновится весной',
-        nextDayOfYear: nextSpringDay,
-        daysUntilArrival: DAYS_PER_YEAR - dayOfYear + nextSpringDay,
-      };
+      return { available: false, reason: 'Река замёрзла зимой — навигация возобновится весной', nextDayOfYear: nextSpringDay, daysUntilArrival: DAYS_PER_YEAR - dayOfYear + nextSpringDay };
     }
   }
 
-  for (const d of cfg.scheduleDaysOfYear) {
+  const schedule = channel === 'overland' && riverless ? [20, 42, 65, 88, 110, 133, 155] : cfg.scheduleDaysOfYear;
+  for (const d of schedule) {
     if (d > dayOfYear) {
-      return {
-        available: true,
-        reason: null,
-        nextDayOfYear: d,
-        daysUntilArrival: d - dayOfYear,
-      };
+      return { available: true, reason: null, nextDayOfYear: d, daysUntilArrival: d - dayOfYear };
     }
   }
-  const firstNextYear = cfg.scheduleDaysOfYear[0];
+  const firstNextYear = schedule[0];
   return {
     available: true,
     reason: null,

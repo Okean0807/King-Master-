@@ -42,6 +42,10 @@ const BIOME_SEED_SALTS: Record<BiomeId, number> = {
   deep_forest: 0x2468ace1,
   rocky_foothills: 0x369cf258,
   border_marsh: 0x48be269d,
+  dry_heath: 0x59d03b17,
+  mountain_gorge: 0x6ae14c29,
+  fertile_plain: 0x7bf25d3b,
+  sea_coast: 0x8c036e4d,
 };
 
 export function normalizeMapSeed(seed: number): number {
@@ -172,22 +176,23 @@ export function generateMap(
   const stoneClusters = pickClusters(rand, cfg.stoneClusters, 22, 68, 12, 84, clearingCenter, 18);
   const clayClusters = pickClusters(rand, cfg.clayClusters, 58, 72, 18, 78, clearingCenter, 16);
 
-  let portSiteX = 74;
-  const portSiteY = 48;
-  const hasRiver = cfg.weights.river > 0;
+  let portSiteX = cfg.hasRiver || cfg.hasCoast ? 74 : clearingCenter.x;
+  const portSiteY = cfg.hasRiver || cfg.hasCoast ? 48 : clearingCenter.y;
+  const hasWater = cfg.hasRiver || cfg.hasCoast;
 
   for (let y = 0; y < height; y += 1) {
     const rCenter = riverCenterX(y, riverPhase, cfg.riverMeander);
-    const riverHalfWidth = hasRiver
+    const riverHalfWidth = hasWater
       ? cfg.riverHalfWidthBase + fbm2D(1.5, y * 0.08, mixedSeed + 11, 2) * 1.4
       : 0;
     const isPortBay = Math.abs(y - portSiteY) <= 7;
     const westShoreWidth = isPortBay ? 4.4 : 2.4;
     const eastShoreWidth = 2.0;
     const mChanX = cfg.hasMarshChannel ? marshChannelX(y, riverPhase) : -999;
+    const coastLineX = 81.5 + Math.sin(y * 0.065 + riverPhase) * cfg.riverMeander;
 
-    if (hasRiver && y === portSiteY) {
-      portSiteX = Math.floor(rCenter - riverHalfWidth - 1.5);
+    if (hasWater && y === portSiteY) {
+      portSiteX = Math.floor((cfg.hasCoast ? coastLineX : rCenter - riverHalfWidth) - 1.5);
     }
 
     for (let x = 0; x < width; x += 1) {
@@ -196,8 +201,17 @@ export function generateMap(
       const noiseDetail = fbm2D(x * 0.14, y * 0.14, mixedSeed + 307, 2);
       variants[idx] = Math.floor(hash2D(x, y, mixedSeed + 777) * 256);
 
-      // 1. River & sloping shore (guarantees port bay when river > 0)
-      if (hasRiver) {
+      // 1. River or Sea Coast shoreline (riverless biomes strictly emit 0 river and 0 shore tiles)
+      if (cfg.hasCoast) {
+        if (x >= coastLineX) {
+          tiles[idx] = TERRAIN_TO_ID.river;
+          continue;
+        }
+        if (coastLineX - x <= westShoreWidth + 0.5) {
+          tiles[idx] = TERRAIN_TO_ID.shore;
+          continue;
+        }
+      } else if (cfg.hasRiver) {
         const distFromRiver = x - rCenter;
         if (Math.abs(distFromRiver) <= riverHalfWidth) {
           tiles[idx] = TERRAIN_TO_ID.river;
@@ -210,7 +224,6 @@ export function generateMap(
           tiles[idx] = TERRAIN_TO_ID.shore;
           continue;
         }
-        // Secondary marsh backwater channel on eastern lowlands (keeps port bay clear)
         if (cfg.hasMarshChannel && Math.abs(y - portSiteY) > 10 && Math.abs(x - mChanX) <= 1.5) {
           tiles[idx] = TERRAIN_TO_ID.river;
           continue;

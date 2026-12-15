@@ -4,6 +4,7 @@ import {
   SAXONY_LOCAL_PATHS,
   SAXONY_NODE_BY_ID,
   SAXONY_RIVERS,
+  SAXONY_SEA_ROUTES,
   type SaxonyNodeConfig,
   type WorldNodeTier,
 } from '../data/saxonyMapConfig';
@@ -76,13 +77,18 @@ export function drawSaxonyRivers(ctx: CanvasRenderingContext2D, isWinter: boolea
   }
 }
 
-export function drawRoadsAndBridges(ctx: CanvasRenderingContext2D, zoom: number): void {
+export function drawRoadsAndBridges(
+  ctx: CanvasRenderingContext2D,
+  zoom: number,
+  capitalCoords?: { readonly x: number; readonly y: number },
+): void {
+  const posOf = (id: string) => (id === 'player_capital' && capitalCoords ? capitalCoords : SAXONY_NODE_BY_ID[id]);
   ctx.lineCap = 'round';
   const strokeEdges = (edges: readonly (readonly [string, string])[], color: string, width: number) => {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     for (const [aId, bId] of edges) {
-      const a = SAXONY_NODE_BY_ID[aId]; const b = SAXONY_NODE_BY_ID[bId];
+      const a = posOf(aId); const b = posOf(bId);
       if (!a || !b) continue;
       const [cx, cy] = quadCtrlPoint(a.x, a.y, b.x, b.y);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(cx, cy, b.x, b.y); ctx.stroke();
@@ -93,11 +99,16 @@ export function drawRoadsAndBridges(ctx: CanvasRenderingContext2D, zoom: number)
     ctx.save(); ctx.globalAlpha = localAlpha * 0.72; ctx.setLineDash([7, 6]);
     strokeEdges(SAXONY_LOCAL_PATHS, '#6c4d2d', 2.1); ctx.restore();
   }
+  ctx.save();
+  ctx.setLineDash([8, 7]);
+  ctx.globalAlpha = 0.75;
+  strokeEdges(SAXONY_SEA_ROUTES, '#2b6182', 2.4);
+  ctx.restore();
   strokeEdges(SAXONY_HIGHWAYS, 'rgba(68, 44, 22, 0.76)', 5.2);
   strokeEdges(SAXONY_HIGHWAYS, '#d5bc8a', 2.6);
 
   for (const [aId, bId] of SAXONY_HIGHWAYS) {
-    const a = SAXONY_NODE_BY_ID[aId]; const b = SAXONY_NODE_BY_ID[bId];
+    const a = posOf(aId); const b = posOf(bId);
     if (!a || !b) continue;
     for (const river of SAXONY_RIVERS) {
       for (let i = 0; i < river.points.length - 1; i += 1) {
@@ -120,11 +131,12 @@ export function drawSettlementTierIcon(
   hasIntel: boolean,
   vassalized: boolean,
   scaleFactor: number,
+  overridePos?: { readonly x: number; readonly y: number },
 ): void {
   const isCapital = cfg.id === 'player_capital';
   const factionColor = isCleared ? '#787166' : SAXONY_FACTIONS[cfg.faction].color;
   ctx.save();
-  ctx.translate(cfg.x, cfg.y);
+  ctx.translate(overridePos?.x ?? cfg.x, overridePos?.y ?? cfg.y);
   ctx.scale(scaleFactor, scaleFactor);
 
   if (isSelected) {
@@ -220,8 +232,9 @@ export function drawWorldAgents(
   ctx: CanvasRenderingContext2D,
   agents: readonly WorldAgentMission[],
   scaleFactor: number,
+  capitalCoords?: { readonly x: number; readonly y: number },
 ): void {
-  const from = SAXONY_NODE_BY_ID.player_capital;
+  const from = capitalCoords ?? SAXONY_NODE_BY_ID.player_capital;
   if (!from) return;
   for (const agent of agents) {
     const to = SAXONY_NODE_BY_ID[agent.targetNodeId];

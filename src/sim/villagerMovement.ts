@@ -21,27 +21,22 @@ function distSq(ax: number, ay: number, bx: number, by: number): number {
   return dx * dx + dy * dy;
 }
 
+export interface BlockedTileRect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
 export function isPointPassable(
   map: WorldMap,
   buildings: readonly BuildingInstance[],
   wx: number,
   wy: number,
+  blockedRect?: BlockedTileRect | null,
 ): boolean {
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
-  if (tx < 1 || ty < 1 || tx >= map.width - 1 || ty >= map.height - 1) {
-    return false;
-  }
-  const terrain = getTerrainAt(map, tx, ty);
-  if (terrain === 'river') {
-    return false;
-  }
+  if (tx < 1 || ty < 1 || tx >= map.width - 1 || ty >= map.height - 1) return false;
+  if (getTerrainAt(map, tx, ty) === 'river') return false;
+  if (blockedRect && wx >= blockedRect.x && wx < blockedRect.x + blockedRect.width && wy >= blockedRect.y && wy < blockedRect.y + blockedRect.height) return false;
   for (const b of buildings) {
-    if (b.typeId === 'palisade' && b.status === 'completed') {
-      if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) {
-        return false;
-      }
-    }
+    if (b.typeId === 'palisade' && b.status === 'completed' && tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) return false;
   }
   return true;
 }
@@ -54,6 +49,7 @@ export function steerTowardPoint(
   targetX: number,
   targetY: number,
   stepDist: number,
+  blockedRect?: BlockedTileRect | null,
 ): { x: number; y: number; moved: number; facing: 1 | -1 } {
   const dx = targetX - x;
   const dy = targetY - y;
@@ -70,7 +66,7 @@ export function steerTowardPoint(
     const a = baseAngle + off;
     const nx = x + Math.cos(a) * move;
     const ny = y + Math.sin(a) * move;
-    if (isPointPassable(map, buildings, nx, ny)) {
+    if (isPointPassable(map, buildings, nx, ny, blockedRect)) {
       return {
         x: nx,
         y: ny,
@@ -166,8 +162,25 @@ export function chooseWorkDestination(
   y: number,
   slotIdx: number,
   hasActiveArmoryJob = false,
+  isTileForbidden?: (tx: number, ty: number) => boolean,
 ): DestinationChoice {
-  const site = findNearestBuilding(buildings, x, y, (b) => b.status === 'under_construction');
+  const isDryBuilding = (b: BuildingInstance) =>
+    !isTileForbidden || !isTileForbidden(Math.floor(b.x + b.width * 0.5), Math.floor(b.y + b.height * 0.5));
+  const ensureDry = (choice: DestinationChoice): DestinationChoice => {
+    if (!isTileForbidden || !isTileForbidden(Math.floor(choice.target.x), Math.floor(choice.target.y))) {
+      return choice;
+    }
+    const c = map.landmarks.clearingCenter;
+    const angle = (slotIdx * 0.85) % (Math.PI * 2);
+    return {
+      target: { x: c.x + 0.5 + Math.cos(angle) * 2.4, y: c.y + 0.5 + Math.sin(angle) * 2.4 },
+      activity: 'idle',
+      targetBuildingId: null,
+      label: 'Пережидает паводок на площади',
+    };
+  };
+
+  const site = findNearestBuilding(buildings, x, y, (b) => b.status === 'under_construction' && isDryBuilding(b));
   const shouldBuild =
     site !== null &&
     (role === 'builder' ||
@@ -175,12 +188,12 @@ export function chooseWorkDestination(
       priority === 'build_and_fields');
 
   if (shouldBuild && site) {
-    return {
+    return ensureDry({
       target: buildingWorkSpot(site, slotIdx),
       activity: 'building',
       targetBuildingId: site.id,
       label: `Строит: ${BUILDINGS_CONFIG[site.typeId].name}`,
-    };
+    });
   }
 
   if (priority === 'firewood_survival' && role !== 'smith' && role !== 'fisher') {
@@ -198,12 +211,12 @@ export function chooseWorkDestination(
         label: 'Заготавливает дрова',
       };
     }
-    return {
+    return ensureDry({
       target: findNearestForestEdge(map, map.landmarks.clearingCenter, slotIdx),
       activity: 'working',
       targetBuildingId: null,
       label: 'Рубит дрова в лесу',
-    };
+    });
   }
 
   if (priority === 'build_and_fields' || role === 'farmer') {
@@ -211,10 +224,10 @@ export function chooseWorkDestination(
       buildings,
       x,
       y,
-      (b) => b.status === 'completed' && b.typeId === 'field',
+      (b) => b.status === 'completed' && b.typeId === 'field' && isDryBuilding(b),
     );
     if (field) {
-      return {
+      return ensureDry({
         target: {
           x: field.x + 0.8 + (slotIdx % 3) * 1.1,
           y: field.y + 0.8 + (Math.floor(slotIdx / 3) % 3) * 1.1,
@@ -222,7 +235,7 @@ export function chooseWorkDestination(
         activity: 'working',
         targetBuildingId: field.id,
         label: 'Работает в поле',
-      };
+      });
     }
   }
 
@@ -251,84 +264,63 @@ export function chooseWorkDestination(
       buildings,
       x,
       y,
-      (b) => b.status === 'completed' && b.typeId === 'river_pier',
+      (b) => b.status === 'completed' && b.typeId === 'river_pier' && isDryBuilding(b),
     );
     if (pier) {
-      return {
-        target: buildingWorkSpot(pier, slotIdx),
-        activity: 'working',
-        targetBuildingId: pier.id,
-        label: 'Рыбачит у пристани',
-      };
+      return ensureDry({ target: buildingWorkSpot(pier, slotIdx), activity: 'working', targetBuildingId: pier.id, label: 'Рыбачит у пристани' });
     }
-    return {
-      target: { x: map.landmarks.portSite.x - 0.3, y: map.landmarks.portSite.y + (slotIdx % 3) - 1 },
-      activity: 'working',
-      targetBuildingId: null,
-      label: 'Рыбачит на берегу',
-    };
+    const portX = map.landmarks.portSite.x - 0.3;
+    const portY = map.landmarks.portSite.y + (slotIdx % 3) - 1;
+    if (!isTileForbidden || !isTileForbidden(Math.floor(portX), Math.floor(portY))) {
+      return { target: { x: portX, y: portY }, activity: 'working', targetBuildingId: null, label: 'Рыбачит на берегу' };
+    }
   }
 
   if (role === 'woodcutter') {
-    const chop = findNearestBuilding(
-      buildings,
-      x,
-      y,
-      (b) => b.status === 'completed' && (b.typeId === 'woodchopper' || b.typeId === 'woodshed'),
-    );
-    if (chop) {
-      return {
-        target: buildingWorkSpot(chop, slotIdx),
-        activity: 'working',
-        targetBuildingId: chop.id,
-        label: 'Колет дрова',
-      };
-    }
-    return {
-      target: findNearestForestEdge(map, map.landmarks.clearingCenter, slotIdx),
-      activity: 'working',
-      targetBuildingId: null,
-      label: 'Валит лес',
-    };
+    const chop = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && (b.typeId === 'woodchopper' || b.typeId === 'woodshed') && isDryBuilding(b));
+    if (chop) return ensureDry({ target: buildingWorkSpot(chop, slotIdx), activity: 'working', targetBuildingId: chop.id, label: 'Колет дрова' });
+    return ensureDry({ target: findNearestForestEdge(map, map.landmarks.clearingCenter, slotIdx), activity: 'working', targetBuildingId: null, label: 'Валит лес' });
   }
 
   if (role === 'hunter') {
-    const camp = findNearestBuilding(
-      buildings,
-      x,
-      y,
-      (b) => b.status === 'completed' && b.typeId === 'hunter_camp',
-    );
-    if (camp) {
-      return {
-        target: buildingWorkSpot(camp, slotIdx),
-        activity: 'working',
-        targetBuildingId: camp.id,
-        label: 'Осматривает тропы у стана',
-      };
-    }
-    return {
-      target: findNearestForestEdge(map, map.landmarks.clearingCenter, slotIdx + 5),
-      activity: 'working',
-      targetBuildingId: null,
-      label: 'Выслеживает дичь в бору',
-    };
+    const camp = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'hunter_camp' && isDryBuilding(b));
+    if (camp) return ensureDry({ target: buildingWorkSpot(camp, slotIdx), activity: 'working', targetBuildingId: camp.id, label: 'Осматривает тропы у стана' });
+    return ensureDry({ target: findNearestForestEdge(map, map.landmarks.clearingCenter, slotIdx + 5), activity: 'working', targetBuildingId: null, label: 'Выслеживает дичь в бору' });
   }
 
   if (role === 'retainer') {
-    const g = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'garrison_house');
-    if (g) return { target: buildingWorkSpot(g, slotIdx), activity: 'idle', targetBuildingId: g.id, label: 'Патрулирует у Дома дружины' };
+    const g = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && b.typeId === 'garrison_house' && isDryBuilding(b));
+    if (g) return ensureDry({ target: buildingWorkSpot(g, slotIdx), activity: 'idle', targetBuildingId: g.id, label: 'Патрулирует у Дома дружины' });
     const c = map.landmarks.clearingCenter;
     const angle = (slotIdx * 1.15) % (Math.PI * 2);
-    return { target: { x: c.x + 0.5 + Math.cos(angle) * 3.1, y: c.y + 0.5 + Math.sin(angle) * 3.1 }, activity: 'idle', targetBuildingId: null, label: 'Патрулирует бург' };
+    return ensureDry({ target: { x: c.x + 0.5 + Math.cos(angle) * 3.1, y: c.y + 0.5 + Math.sin(angle) * 3.1 }, activity: 'idle', targetBuildingId: null, label: 'Патрулирует бург' });
+  }
+
+  if (role === 'priest') {
+    const temple = findNearestBuilding(
+      buildings,
+      x,
+      y,
+      (b) => b.status === 'completed' && (b.typeId === 'chapel' || b.typeId === 'church' || b.typeId === 'cathedral' || b.typeId === 'sacred_grove') && isDryBuilding(b),
+    );
+    if (temple) {
+      return ensureDry({
+        target: buildingWorkSpot(temple, slotIdx),
+        activity: 'working',
+        targetBuildingId: temple.id,
+        label: temple.typeId === 'sacred_grove' ? 'Совершает обряд в роще' : 'Служит в храме',
+      });
+    }
+    const c = map.landmarks.clearingCenter;
+    return ensureDry({ target: { x: c.x + 0.5, y: c.y + 0.5 }, activity: 'idle', targetBuildingId: null, label: 'Наставляет паству на площади' });
   }
 
   // Fallback for laborer, builder without sites, smith without smithy, farmer without field:
-  const hub = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && (b.typeId === 'speicher' || b.typeId === 'well' || b.typeId === 'hearth_shrine'));
+  const hub = findNearestBuilding(buildings, x, y, (b) => b.status === 'completed' && (b.typeId === 'speicher' || b.typeId === 'well' || b.typeId === 'hearth_shrine') && isDryBuilding(b));
   if (hub) {
-    return { target: buildingWorkSpot(hub, slotIdx), activity: 'working', targetBuildingId: hub.id, label: role === 'builder' ? 'Готовит брёвна у амбара' : 'Помогает по хозяйству' };
+    return ensureDry({ target: buildingWorkSpot(hub, slotIdx), activity: 'working', targetBuildingId: hub.id, label: role === 'builder' ? 'Готовит брёвна у амбара' : 'Помогает по хозяйству' });
   }
   const c = map.landmarks.clearingCenter;
   const angle = (slotIdx * 0.85) % (Math.PI * 2);
-  return { target: { x: c.x + 0.5 + Math.cos(angle) * 2.4, y: c.y + 0.5 + Math.sin(angle) * 2.4 }, activity: 'idle', targetBuildingId: null, label: 'На деревенской площади' };
+  return ensureDry({ target: { x: c.x + 0.5 + Math.cos(angle) * 2.4, y: c.y + 0.5 + Math.sin(angle) * 2.4 }, activity: 'idle', targetBuildingId: null, label: 'На деревенской площади' });
 }

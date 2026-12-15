@@ -1,5 +1,8 @@
 import type { MercenaryOffer } from '../data/armyConfig';
+import type { BiomeId } from '../data/biomesConfig';
 import { BUILDINGS_CONFIG, type BuildingTypeId } from '../data/buildingsConfig';
+import { CULTURES_CONFIG, DEFAULT_CULTURE_ID, type CultureId, type ReligionId } from '../data/culturesConfig';
+import type { TitheModeId } from '../data/religionConfig';
 import type { HistoricalEventId } from '../data/eventsConfig';
 import { ECONOMY_RULES, STARTING_RESOURCES, type ResourceInventory } from '../data/resourcesConfig';
 import type { GlobalPriorityId, VillagerRoleId } from '../data/villagersConfig';
@@ -11,6 +14,7 @@ import type { BuildingOrientation } from './buildingPlacement';
 import { getSettlementStats } from './buildingSystem';
 import type { ActiveHistoricalEvent } from './events';
 import type { FieldPlotState } from './farming';
+import type { AnimalRecord } from './animalBreeding';
 import type { DogInstance } from './kennel';
 import { createEmptyHerd, type LivestockHerd } from './livestock';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
@@ -21,6 +25,10 @@ import { createInitialTradeChannels, type TradeChannelsState } from './trade';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS, type GameOutcomeState, type SettlementYearStats } from './survival';
 import { getMilitaryOrBaseFoodDemandKg } from './villagerNeeds';
 import { createStartingVillagers, type Villager } from './villagers';
+import { createInitialEnvironmentState, type EnvironmentState } from './disasterTypes';
+import type { RelationshipMap } from '../data/socialConfig';
+import { initializeSettlementGenetics, type AncestorRecord, type ClanRecord } from './geneticsRegistry';
+import { initializeStartingRelationships } from './relationships';
 import { createInitialWorldMapState, type WorldMapState } from './worldTick';
 
 export type BuildingStatus = 'completed' | 'under_construction';
@@ -72,9 +80,18 @@ export interface SettlementEventLogEntry {
   readonly text: string;
 }
 
+export interface SettlementStartOptions {
+  readonly startSiteId?: string;
+  readonly customCoords?: { readonly x: number; readonly y: number };
+  readonly culture?: CultureId;
+}
+
 export interface SettlementState {
+  readonly biomeId?: BiomeId;
+  readonly culture?: CultureId;
+  readonly religion?: ReligionId;
   readonly population: number;
-  readonly settlementTier: 1 | 2 | 3 | 4;
+  readonly settlementTier: 1 | 2 | 3 | 4 | 5;
   readonly resources: Readonly<ResourceInventory>;
   readonly equipmentStock: Readonly<EquipmentStock>;
   readonly armoryActiveJob: ArmoryCraftJob | null;
@@ -96,6 +113,7 @@ export interface SettlementState {
   readonly lastImmigrantDay: number | null;
   readonly lastImmigrantVillagerId: string | null;
   readonly livestock: Readonly<LivestockHerd>;
+  readonly animals?: readonly AnimalRecord[];
   readonly livestockStarving?: boolean;
   readonly pigBreedProgress: number;
   readonly lastFeastDay: number | null;
@@ -124,6 +142,16 @@ export interface SettlementState {
   readonly eventWorkSpeedUntilDay?: number | null;
   readonly riverBoatsCount?: number;
   readonly worldMap?: WorldMapState;
+  readonly environment?: EnvironmentState;
+  readonly clans?: Readonly<Record<string, ClanRecord>>;
+  readonly genealogy?: Readonly<Record<string, AncestorRecord>>;
+  readonly relationships?: RelationshipMap;
+  readonly titheMode?: TitheModeId;
+  readonly sacrificeMoraleUntilDay?: number;
+  readonly bishopAidCooldownUntilDay?: number;
+  readonly paganApostate?: boolean;
+  readonly religionUnrestUntilDay?: number;
+  readonly bishopPunitiveRaidDay?: number;
   readonly stats: SettlementYearStats;
   readonly outcome: GameOutcomeState;
 }
@@ -182,62 +210,35 @@ export function placeStartingVillage(map: WorldMap): readonly BuildingInstance[]
   return placed;
 }
 
-export function createInitialSettlement(map: WorldMap): SettlementState {
+export function createInitialSettlement(
+  map: WorldMap,
+  startOrId?: string | SettlementStartOptions,
+): SettlementState {
+  const opts: SettlementStartOptions = typeof startOrId === 'string' ? { startSiteId: startOrId } : (startOrId ?? {});
+  const culture = opts.culture ?? DEFAULT_CULTURE_ID;
+  const religion = CULTURES_CONFIG[culture].defaultReligion;
   const buildings = placeStartingVillage(map);
-  const villagers = createStartingVillagers(buildings);
-  return {
-    population: villagers.length,
-    settlementTier: 1,
-    resources: { ...STARTING_RESOURCES },
-    equipmentStock: createEmptyEquipmentStock(),
-    armoryActiveJob: null,
-    armoryQueue: [],
-    buildings,
-    villagers,
-    globalPriority: 'normal',
-    seedReserveLocked: true,
-    seedReserveKg: ECONOMY_RULES.seedReserveKg,
-    lastDailySummary: null,
-    fieldPlots: {},
-    toolWearAccumulator: 0,
-    huntingProgress: 0,
-    huntingCatchCount: 0,
-    charcoalPitProgress: 0,
-    daysSinceLastImmigration: 0,
-    nextImmigrationInterval: 16,
-    immigrationCount: 0,
-    lastImmigrantDay: null,
-    lastImmigrantVillagerId: null,
-    livestock: createEmptyHerd(),
-    pigBreedProgress: 0,
-    lastFeastDay: null,
-    lastGreatFeastDay: null,
-    dailyFlows: {
-      grainDeltaKg: 0, foodProducedKg: 0, firewoodProducedKg: 0,
-      logsDelta: 0, ironDeltaKg: 0, hidesAndFursDelta: 0,
-    },
-    eventLog: [],
-    merchants: createInitialTradeChannels(),
-    militiaActive: false,
-    militiaPreviousRoles: {},
-    militiaIssuedGear: {},
-    squads: createInitialSquads(),
-    mercenaryOffers: buildSeasonalMercenaryOffers(buildings, 1),
-    mercenaryUnpaidDays: 0,
-    mercenaryDebtPfennigs: 0,
-    watchtowerGarrisons: {},
-    dogs: [],
-    activeRaid: null,
-    pendingRaidWarning: null,
-    lastBattleReport: null,
-    nextRaidDay: 22,
-    dynasty: createInitialDynasty(map.seed),
-    activeEvent: null,
-    lastHistoricalEventId: null,
-    nextHistoricalEventDay: 18,
+  const villagers = createStartingVillagers(buildings, culture);
+  const withGen = initializeSettlementGenetics({
+    biomeId: map.biomeId, culture, religion, titheMode: 'eigenkirche',
+    population: villagers.length, settlementTier: 1, resources: { ...STARTING_RESOURCES },
+    equipmentStock: createEmptyEquipmentStock(), armoryActiveJob: null, armoryQueue: [], buildings, villagers,
+    globalPriority: 'normal', seedReserveLocked: true, seedReserveKg: ECONOMY_RULES.seedReserveKg,
+    lastDailySummary: null, fieldPlots: {}, toolWearAccumulator: 0, huntingProgress: 0, huntingCatchCount: 0,
+    charcoalPitProgress: 0, daysSinceLastImmigration: 0, nextImmigrationInterval: 16, immigrationCount: 0,
+    lastImmigrantDay: null, lastImmigrantVillagerId: null, livestock: createEmptyHerd(), animals: [], pigBreedProgress: 0,
+    lastFeastDay: null, lastGreatFeastDay: null,
+    dailyFlows: { grainDeltaKg: 0, foodProducedKg: 0, firewoodProducedKg: 0, logsDelta: 0, ironDeltaKg: 0, hidesAndFursDelta: 0 },
+    eventLog: [], merchants: createInitialTradeChannels(), militiaActive: false, militiaPreviousRoles: {}, militiaIssuedGear: {},
+    squads: createInitialSquads(), mercenaryOffers: buildSeasonalMercenaryOffers(buildings, 1),
+    mercenaryUnpaidDays: 0, mercenaryDebtPfennigs: 0, watchtowerGarrisons: {}, dogs: [],
+    activeRaid: null, pendingRaidWarning: null, lastBattleReport: null, nextRaidDay: 22,
+    dynasty: createInitialDynasty(map.seed, culture), activeEvent: null, lastHistoricalEventId: null, nextHistoricalEventDay: 18,
     eventWorkSpeedMult: 1, eventWorkSpeedUntilDay: null, riverBoatsCount: 0,
-    worldMap: createInitialWorldMapState(map.seed), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
-  };
+    worldMap: createInitialWorldMapState(map.seed, { startSiteId: opts.startSiteId, customCoords: opts.customCoords, culture }),
+    environment: createInitialEnvironmentState(), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
+  }, map.seed);
+  return { ...withGen, relationships: initializeStartingRelationships(withGen.villagers, map.seed) };
 }
 
 export function getBuildingAtTile(buildings: readonly BuildingInstance[], tx: number, ty: number): BuildingInstance | null {
@@ -250,6 +251,7 @@ export function getBuildingAtTile(buildings: readonly BuildingInstance[], tx: nu
 export function calculateDailyDemand(
   settlement: SettlementState,
   season: SeasonId,
+  isNight = false,
 ): DailyDemand {
   let heatedHouses = 0;
   for (const b of settlement.buildings) {
@@ -257,12 +259,12 @@ export function calculateDailyDemand(
       heatedHouses += 1;
     }
   }
-  const perHouse = ECONOMY_RULES.firewoodPerHouseKgPerDay[season];
+  const perHouse = ECONOMY_RULES.firewoodPerHouseKgPerDay[season] * (season === 'winter' && isNight ? 1.25 : 1);
   const foodKgPerDay =
     settlement.villagers.length > 0
       ? round2(settlement.villagers.reduce((sum, v) => sum + getMilitaryOrBaseFoodDemandKg(v, settlement), 0))
       : settlement.population * ECONOMY_RULES.foodPerVillagerKgPerDay;
-  return { foodKgPerDay, firewoodKgPerDay: heatedHouses * perHouse, heatedHouses };
+  return { foodKgPerDay, firewoodKgPerDay: round2(heatedHouses * perHouse), heatedHouses };
 }
 
 export function processDailyEconomy(

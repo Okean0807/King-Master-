@@ -1,5 +1,7 @@
 import { EQUIPMENT_CONFIG } from '../data/equipmentConfig';
 import { RAIDS_CONFIG } from '../data/raidsConfig';
+import { COMBAT_ABILITIES_CONFIG } from '../data/traitsPerksConfig';
+import { getSquadAvailableAbility } from '../sim/combatAbilities';
 import { getSquadMembers, isOnMilitaryDuty } from '../sim/squads';
 import { getWatchtowerEffects } from '../sim/watchtower';
 import { useGameStore } from '../store/gameStore';
@@ -11,6 +13,7 @@ export function RaidModals() {
   const toggleMilitia = useGameStore((s) => s.toggleMilitia);
   const resolveRaidPrisoners = useGameStore((s) => s.resolveRaidPrisoners);
   const dismissBattleReport = useGameStore((s) => s.dismissBattleReport);
+  const triggerSquadCombatAbility = useGameStore((s) => s.triggerSquadCombatAbility);
 
   const raid = settlement.activeRaid;
   const report = settlement.lastBattleReport;
@@ -92,6 +95,55 @@ export function RaidModals() {
               </button>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 1b. Tactical Battle Active Abilities Bar
+  if (raid && raid.phase === 'battle') {
+    const usableSquads = settlement.squads
+      .map((sq) => {
+        const members = getSquadMembers(settlement, sq.id);
+        const abilityId = getSquadAvailableAbility(members, sq.bannerBearerId);
+        return { sq, membersCount: members.length, abilityId };
+      })
+      .filter((item) => item.membersCount > 0 && item.abilityId !== null);
+
+    if (usableSquads.length === 0) return null;
+    return (
+      <div
+        data-testid="combat-ability-bar"
+        className="pointer-events-auto fixed bottom-[84px] sm:bottom-[92px] left-1/2 -translate-x-1/2 z-40 panel-wood frame-iron px-2.5 py-1.5 max-w-[94vw] shadow-[0_8px_24px_rgba(0,0,0,0.75)]"
+      >
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <span className="text-[10px] font-display font-bold uppercase tracking-wider text-[#f0cf88] pr-1">
+            Бой · Способности:
+          </span>
+          {usableSquads.map(({ sq, abilityId }) => {
+            const cfg = COMBAT_ABILITIES_CONFIG[abilityId!];
+            const cd = Math.ceil(sq.abilityCooldownSec ?? 0);
+            const isActive = (sq.activeAbilityTimerSec ?? 0) > 0;
+            return (
+              <button
+                key={sq.id}
+                type="button"
+                disabled={cd > 0}
+                data-testid={`combat-ability-btn-${sq.id}`}
+                title={`${sq.name}: ${cfg.description}`}
+                onClick={() => triggerSquadCombatAbility(sq.id)}
+                className={`btn-iron min-h-[34px] px-2.5 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                  isActive ? 'btn-iron-verdant' : cd > 0 ? 'opacity-65 cursor-default' : 'btn-iron-crimson'
+                }`}
+              >
+                <span>{cfg.icon}</span>
+                <span>{sq.name}: {cfg.shortLabel}</span>
+                <span className="font-mono-num text-[10px] text-[#f0e2c6]">
+                  {isActive ? `${Math.ceil(sq.activeAbilityTimerSec ?? 0)}с!` : cd > 0 ? `${cd}с` : 'Готово'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     );

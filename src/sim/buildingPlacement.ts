@@ -38,7 +38,7 @@ export function clampFieldDimension(value: number): number {
 }
 
 export function canRotateBuilding(typeId: BuildingTypeId, fieldSize?: FieldDimensions): boolean {
-  if (typeId === 'river_pier' || typeId === 'river_shipyard') return false;
+  if (typeId === 'river_pier' || typeId === 'river_shipyard' || typeId === 'guild_port') return false;
   if (typeId === 'field') {
     const w = clampFieldDimension(fieldSize?.width ?? FIELD_SIZE_BOUNDS.defaultWidth);
     const h = clampFieldDimension(fieldSize?.height ?? FIELD_SIZE_BOUNDS.defaultHeight);
@@ -59,7 +59,7 @@ export function getEffectiveFootprint(
     return { width, height, orientation: 'horizontal' };
   }
   const cfg = BUILDINGS_CONFIG[typeId];
-  if (typeId !== 'river_pier' && typeId !== 'river_shipyard' && orientation === 'vertical' && cfg.width !== cfg.height) {
+  if (typeId !== 'river_pier' && typeId !== 'river_shipyard' && typeId !== 'guild_port' && orientation === 'vertical' && cfg.width !== cfg.height) {
     return { width: cfg.height, height: cfg.width, orientation: 'vertical' };
   }
   return { width: cfg.width, height: cfg.height, orientation: 'horizontal' };

@@ -1,32 +1,27 @@
 import { create } from 'zustand';
-import { BUILDINGS_CONFIG } from '../data/buildingsConfig';
+import { playSound } from '../audio/soundEngine';
+import { playTickAudioCues } from '../audio/useAudioSettings';
 import { CAMERA_CONFIG } from '../data/worldConfig';
 import { clearTerrainCache } from '../render/terrainBaker';
+import { clearVillagePathsCache } from '../render/villagePathsPainter';
+import { clearWorldMapBordersCache } from '../render/worldMapBorders';
 import { buildAllSettlementAlerts } from '../sim/alerts';
 import { FIELD_SIZE_BOUNDS } from '../sim/buildingPlacement';
 import { findNearestValidPierPlacement, hasEnoughResources } from '../sim/buildingSystem';
 import { SimulationEngine } from '../sim/engine';
+import { getEffectiveBuildingCost } from '../sim/buildingBiomeRules';
 import { canAssignVillagerRole } from '../sim/estates';
 import { generateMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
 import { createDynastyActions } from './dynastyActions';
 import { createRaidActions } from './raidActions';
+import { createReligionActions } from './religionActions';
 import { createWorldMapActions } from './worldMapActions';
 import { clearSaveFromStorage, readDevModeFromStorage, writeSaveToStorage } from './saveStorage';
 import {
-  EMPTY_PLACEMENT,
-  bootInitialSession,
-  centerAnchorForTile,
-  computeResizedFieldPlacement,
-  computeRotatedPlacement,
-  countCompletedBuildings,
-  shouldAutoStart,
-  type ActionResult,
-  type BuildPlacementState,
-  type GamePhase,
-  type GameStoreState,
-  type HudAlert,
+  EMPTY_PLACEMENT, bootInitialSession, centerAnchorForTile, computeResizedFieldPlacement, computeRotatedPlacement, countCompletedBuildings, shouldAutoStart,
+  type ActionResult, type BuildPlacementState, type GamePhase, type GameStoreState, type HudAlert,
 } from './storeHelpers';
 
 export type { BuildPlacementState, GamePhase, HudAlert };
@@ -62,15 +57,11 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     speed: booted.engine.getSpeed(),
     zoom: CAMERA_CONFIG.defaultZoom,
     activeMenu: null, warehouseOpen: false, settingsOpen: false, newSettlementOpen: false,
-    dynastyOpen: false, worldMapOpen: false, genieOpen: false, stMartinsSlaughterOpen: false,
+    dynastyOpen: false, religionOpen: false, familyTreeTargetId: null, chronicleOpen: false, worldMapOpen: false, genieOpen: false, stMartinsSlaughterOpen: false,
     devModeEnabled: readDevModeFromStorage(), devPanelOpen: false, instantBuild: false,
     lastSavedAt: null, restoredFromSave: booted.restoredFromSave,
-    selectedTile: null,
-    selectedBuildingId: null,
-    selectedVillagerId: null,
-    buildPlacement: EMPTY_PLACEMENT,
-    bannerPlacementSquadId: null,
-    bannerPlacementError: null,
+    selectedTile: null, selectedBuildingId: null, selectedVillagerId: null,
+    buildPlacement: EMPTY_PLACEMENT, bannerPlacementSquadId: null, bannerPlacementError: null,
     alerts: booted.alerts,
     cameraActionSeq: 0,
     pendingZoomFactor: null,
@@ -88,7 +79,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const nextSettlement = engine.getSettlement();
       const nextSpeed = engine.getSpeed();
       const progressStepChanged = Math.floor(nextCal.dayProgress * 60) !== Math.floor(calendar.dayProgress * 60);
-      const completionChanged = countCompletedBuildings(nextSettlement) !== countCompletedBuildings(settlement);
+      const prevCompleted = countCompletedBuildings(settlement);
+      const nextCompleted = countCompletedBuildings(nextSettlement);
+      const completionChanged = nextCompleted !== prevCompleted;
       const resourcesChanged = nextSettlement.resources !== settlement.resources;
       const outcomeChanged = nextSettlement.outcome !== settlement.outcome;
       const raidChanged =
@@ -99,6 +92,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const isAutumnDay35 = nextCal.season === 'autumn' && nextCal.dayInSeason === 35 && (calendar.season !== 'autumn' || calendar.dayInSeason !== 35);
       const autoOpenSlaughter = isAutumnDay35 && Object.values(nextSettlement.livestock).reduce((a, b) => a + b, 0) > 0;
       if (autoOpenSlaughter) engine.setSpeed(0);
+      playTickAudioCues(calendar, nextCal, settlement, nextSettlement, nextCompleted > prevCompleted, autoOpenSlaughter);
       const shouldAutosave = nextCal.season !== calendar.season || Math.floor(nextCal.totalDaysElapsed / 3) !== Math.floor(calendar.totalDaysElapsed / 3) || outcomeChanged;
       if (
         completionChanged || resourcesChanged || outcomeChanged || raidChanged || nextSpeed !== speed ||
@@ -108,12 +102,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         let savedAt = get().lastSavedAt;
         if (shouldAutosave && writeSaveToStorage(engine.exportSaveState())) savedAt = Date.now();
         set({
-          calendar: nextCal,
-          settlement: nextSettlement,
-          speed: autoOpenSlaughter ? 0 : nextSpeed,
+          calendar: nextCal, settlement: nextSettlement, speed: autoOpenSlaughter ? 0 : nextSpeed,
           stMartinsSlaughterOpen: autoOpenSlaughter ? true : get().stMartinsSlaughterOpen,
-          lastSavedAt: savedAt,
-          alerts: buildAllSettlementAlerts(nextSettlement, nextCal.season, nextCal.dayOfYear),
+          lastSavedAt: savedAt, alerts: buildAllSettlementAlerts(nextSettlement, nextCal.season, nextCal.dayOfYear),
         });
       }
     },
@@ -147,8 +138,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       settingsOpen: !s.settingsOpen, newSettlementOpen: false, warehouseOpen: false, devPanelOpen: false, activeMenu: !s.settingsOpen ? null : s.activeMenu, genieOpen: false,
     })),
     closeSettings: () => set({ settingsOpen: false }),
-    openNewSettlementModal: () => set({ newSettlementOpen: true, settingsOpen: false, warehouseOpen: false, devPanelOpen: false, activeMenu: null, genieOpen: false, buildPlacement: EMPTY_PLACEMENT }),
+    openNewSettlementModal: () => set({ newSettlementOpen: true, settingsOpen: false, warehouseOpen: false, devPanelOpen: false, chronicleOpen: false, activeMenu: null, genieOpen: false, buildPlacement: EMPTY_PLACEMENT }),
     closeNewSettlementModal: () => set({ newSettlementOpen: false }),
+    openChronicleModal: () => set({ chronicleOpen: true, settingsOpen: false, dynastyOpen: false, warehouseOpen: false, devPanelOpen: false, activeMenu: null }),
+    closeChronicleModal: () => set({ chronicleOpen: false }),
     setGenieOpen: (open) => set((s) => ({
       genieOpen: open, activeMenu: open ? null : s.activeMenu, warehouseOpen: open ? false : s.warehouseOpen,
       settingsOpen: open ? false : s.settingsOpen, devPanelOpen: open ? false : s.devPanelOpen, buildPlacement: open ? EMPTY_PLACEMENT : s.buildPlacement,
@@ -159,18 +152,20 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       return ok;
     },
     startNewGame: () => get().foundNewSettlement(get().biomeId, get().mapSeed),
-    foundNewSettlement: (biomeId, seed) => {
+    foundNewSettlement: (biomeId, seed, startOrId) => {
       clearSaveFromStorage();
       clearTerrainCache();
+      clearVillagePathsCache();
+      clearWorldMapBordersCache();
       const map = generateMap(biomeId, seed);
-      const engine = new SimulationEngine(1, map);
+      const engine = new SimulationEngine(1, map, startOrId);
       const cal = engine.getCalendar();
       const nextSettlement = engine.getSettlement();
       set((s) => ({
         phase: 'playing', map, mapSeed: map.seed, biomeId: map.biomeId, engine, calendar: cal, settlement: nextSettlement, speed: engine.getSpeed(),
-        activeMenu: null, warehouseOpen: false, settingsOpen: false, newSettlementOpen: false, dynastyOpen: false, worldMapOpen: false, genieOpen: false, devPanelOpen: false,
+        activeMenu: null, warehouseOpen: false, settingsOpen: false, newSettlementOpen: false, dynastyOpen: false, religionOpen: false, familyTreeTargetId: null, chronicleOpen: false, worldMapOpen: false, genieOpen: false, devPanelOpen: false, stMartinsSlaughterOpen: false,
         lastSavedAt: null, restoredFromSave: false, selectedTile: null, selectedBuildingId: null, selectedVillagerId: null,
-        buildPlacement: EMPTY_PLACEMENT, bannerPlacementSquadId: null, bannerPlacementError: null,
+        buildPlacement: EMPTY_PLACEMENT, bannerPlacementSquadId: null, bannerPlacementError: null, pendingZoomFactor: null,
         alerts: buildAllSettlementAlerts(nextSettlement, cal.season, cal.dayOfYear),
         pendingCenterTarget: map.landmarks.clearingCenter, cameraActionSeq: s.cameraActionSeq + 1,
       }));
@@ -246,7 +241,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     jumpToValidPierSpot: () => {
       const { map, engine, cameraActionSeq, buildPlacement } = get();
-      const targetType = buildPlacement.typeId === 'river_shipyard' ? 'river_shipyard' : 'river_pier';
+      const targetType = buildPlacement.typeId === 'guild_port' ? 'guild_port' : buildPlacement.typeId === 'river_shipyard' ? 'river_shipyard' : 'river_pier';
       const anchor = findNearestValidPierPlacement(map, engine.getSettlement().buildings, map.landmarks.portSite, targetType);
       const target = anchor ? { x: anchor.x + 2, y: anchor.y + 1 } : map.landmarks.portSite;
       set({
@@ -263,9 +258,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         fieldSize: bp.typeId === 'field' ? { width: bp.fieldWidth, height: bp.fieldHeight } : undefined,
       });
       if (!result.ok) return false;
-      const keepWall =
-        (bp.typeId === 'palisade' || bp.typeId === 'stone_wall') &&
-        hasEnoughResources(result.settlement.resources, BUILDINGS_CONFIG[bp.typeId].cost).ok;
+      playSound(instantBuild ? 'buildComplete' : 'buildPlace');
+      const keepWall = (bp.typeId === 'palisade' || bp.typeId === 'stone_wall') &&
+        hasEnoughResources(result.settlement.resources, getEffectiveBuildingCost(bp.typeId, result.settlement.biomeId, result.settlement.culture)).ok;
       const cal = engine.getCalendar();
       set({
         settlement: result.settlement, selectedBuildingId: keepWall ? null : result.building.id, selectedTile: null,
@@ -282,9 +277,14 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     buyDog: (type) => applyEngineResult(get().engine.buyDog(type), true),
     releaseDog: (dogId) => applyEngineResult(get().engine.releaseDog(dogId), true),
     assignWarDogToSquad: (dogId, squadId) => applyEngineResult(get().engine.assignWarDogToSquad(dogId, squadId), true),
+    buyStableHorse: (sp) => { const r = applyEngineResult(get().engine.buyStableHorse(sp), true); if (r.ok) playSound('coinTrade'); return r; },
+    startWarhorseTraining: (id) => applyEngineResult(get().engine.startWarhorseTraining(id), true),
+    setPuppyTrainingTarget: (id, target) => applyEngineResult(get().engine.setPuppyTrainingTarget(id, target), true),
+    sellBreedingAnimal: (id, ch) => { const r = applyEngineResult(get().engine.sellBreedingAnimal(id, ch), true); if (r.ok) playSound('coinTrade'); return r; },
+    slaughterAnimalById: (id) => applyEngineResult(get().engine.slaughterAnimalById(id), true),
 
-    executeTrade: (channel, goodId, side) => applyEngineResult(get().engine.executeTrade(channel, goodId, side)),
-    tradeEquipment: (channel, itemId, side) => applyEngineResult(get().engine.tradeEquipment(channel, itemId, side)),
+    executeTrade: (channel, goodId, side) => { const r = applyEngineResult(get().engine.executeTrade(channel, goodId, side)); if (r.ok) playSound('coinTrade'); return r; },
+    tradeEquipment: (channel, itemId, side) => { const r = applyEngineResult(get().engine.tradeEquipment(channel, itemId, side)); if (r.ok) playSound('coinTrade'); return r; },
     holdFeast: () => applyEngineResult(get().engine.holdFeast()),
     holdGreatFeast: () => applyEngineResult(get().engine.holdGreatFeast()),
     upgradeToTier2: () => applyEngineResult(get().engine.upgradeToTier2(), true),
@@ -295,7 +295,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     equipVillager: (villagerId, itemId) => applyEngineResult(get().engine.equipVillager(villagerId, itemId)),
     unequipVillager: (villagerId, slot) => applyEngineResult(get().engine.unequipVillager(villagerId, slot)),
     slaughterLivestock: (species) => applyEngineResult(get().engine.slaughterLivestock(species)),
-    tradeLivestock: (channel, species, side) => applyEngineResult(get().engine.tradeLivestock(channel, species, side)),
+    tradeLivestock: (channel, species, side) => { const r = applyEngineResult(get().engine.tradeLivestock(channel, species, side)); if (r.ok) playSound('coinTrade'); return r; },
     toggleMilitia: () => applyEngineResult(get().engine.toggleMilitia(), true),
     promoteToRetainer: (villagerId, squadId) => applyEngineResult(get().engine.promoteToRetainer(villagerId, squadId), true),
     demoteFromRetainer: (villagerId, nextRole) => applyEngineResult(get().engine.demoteFromRetainer(villagerId, nextRole), true),
@@ -340,5 +340,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     ...createRaidActions(set, get),
     ...createDynastyActions(set, get),
     ...createWorldMapActions(set, get),
+    ...createReligionActions(set, get, applyEngineResult),
   };
 });

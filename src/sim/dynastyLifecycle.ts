@@ -1,4 +1,5 @@
 import { DYNASTY_RULES, type DynastyTraitId } from '../data/dynastyConfig';
+import { RELIGION_RULES } from '../data/religionConfig';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, type SeasonId } from '../data/worldConfig';
 import { appendEventLogs } from './economyHelpers';
 import { buildMarriageCandidates, createChildMember } from './dynastyMarriage';
@@ -10,6 +11,7 @@ import {
 } from './dynastyTypes';
 import type { SettlementState } from './settlement';
 import { createInitialDynasty, triggerRulerSuccession } from './dynasty';
+import type { AncestorRecord } from './geneticsRegistry';
 
 function graduateChildAt16(
   child: DynastyMember,
@@ -122,8 +124,25 @@ export function ageDynastyByOneYear(
   }
 
   const nextRelatives = d.relatives.map((r) => (r.alive ? { ...r, age: r.age + 1 } : r));
+  const nextGenealogy: Record<string, AncestorRecord> = settlement.genealogy ? { ...settlement.genealogy } : {};
+  for (const ch of nextChildren) {
+    if (ch.genes && !nextGenealogy[ch.id]) {
+      nextGenealogy[ch.id] = {
+        id: ch.id,
+        name: ch.name,
+        gender: ch.gender,
+        clanId: ch.clanId ?? d.ruler.clanId ?? 'clan-dyn',
+        birthYear: year,
+        deathYear: null,
+        deathCause: null,
+        parentIds: [ch.fatherId, ch.motherId].filter((x): x is string => Boolean(x)),
+        genes: ch.genes,
+      };
+    }
+  }
   let updated: SettlementState = {
     ...settlement,
+    genealogy: settlement.genealogy ? nextGenealogy : settlement.genealogy,
     dynasty: {
       ...d,
       ruler: agedRuler,
@@ -231,6 +250,8 @@ export function normalizeDynastyState(raw: unknown, seed: number): DynastyState 
     yearsRuled: typeof r.yearsRuled === 'number' && Number.isFinite(r.yearsRuled) ? Math.max(0, Math.floor(r.yearsRuled)) : 0,
     rngCounter: typeof r.rngCounter === 'number' && Number.isFinite(r.rngCounter) ? Math.max(1, Math.floor(r.rngCounter)) : 10,
     chronicle: Array.isArray(r.chronicle) ? r.chronicle : fallback.chronicle,
+    piety: typeof r.piety === 'number' && Number.isFinite(r.piety) ? Math.max(RELIGION_RULES.minPiety, Math.min(RELIGION_RULES.maxPiety, Math.round(r.piety))) : RELIGION_RULES.initialPiety,
+    excommunicated: Boolean(r.excommunicated),
     extinct: Boolean(r.extinct),
     extinctCause: typeof r.extinctCause === 'string' ? r.extinctCause : null,
   };

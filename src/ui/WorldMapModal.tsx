@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SAXONY_NODE_BY_ID, type WorldNodeTier } from '../data/saxonyMapConfig';
-import { SEASON_PALETTES } from '../data/worldConfig';
+import { getCapitalNodeCoords } from '../data/saxonyStartSites';
+import { DAY_DURATION_SECONDS_1X, SEASON_PALETTES } from '../data/worldConfig';
 import {
   clampWorldCamera,
   drawSaxonyWorldMap,
@@ -23,12 +24,6 @@ const QUICK_NODES: readonly (readonly [string, string])[] = [
   ['heide_bandits', 'Разбойники'],
 ];
 
-const INITIAL_CAM: WorldMapCamera = {
-  x: SAXONY_NODE_BY_ID.player_capital?.x ?? 760,
-  y: SAXONY_NODE_BY_ID.player_capital?.y ?? 740,
-  zoom: WORLD_MAP_ZOOM.default,
-};
-
 export function WorldMapModal() {
   const open = useGameStore((s) => s.worldMapOpen);
   const closeWorldMap = useGameStore((s) => s.closeWorldMap);
@@ -36,8 +31,11 @@ export function WorldMapModal() {
   const calendar = useGameStore((s) => s.calendar);
   const mapSeed = useGameStore((s) => s.mapSeed);
 
+  const worldMap = settlement.worldMap ?? createInitialWorldMapState(mapSeed);
+  const capCoords = getCapitalNodeCoords(worldMap);
+
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [camera, setCamera] = useState<WorldMapCamera>(INITIAL_CAM);
+  const [camera, setCamera] = useState<WorldMapCamera>({ x: capCoords.x, y: capCoords.y, zoom: WORLD_MAP_ZOOM.default });
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 960, h: 600 });
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +48,6 @@ export function WorldMapModal() {
     pinchDist: null,
   });
 
-  const worldMap = settlement.worldMap ?? createInitialWorldMapState(mapSeed);
   const currentDay = calendar.totalDaysElapsed + 1;
   const capitalLabel = SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel;
   const capitalTier = Math.max(1, Math.min(5, settlement.settlementTier)) as WorldNodeTier;
@@ -59,8 +56,8 @@ export function WorldMapModal() {
   useEffect(() => {
     if (!open) return;
     setSelectedNodeId(null);
-    setCamera(INITIAL_CAM);
-  }, [open]);
+    setCamera({ x: capCoords.x, y: capCoords.y, zoom: WORLD_MAP_ZOOM.default });
+  }, [open, capCoords.x, capCoords.y]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,8 +93,9 @@ export function WorldMapModal() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawSaxonyWorldMap(ctx, size.w, size.h, camera, worldMap, calendar.season, currentDay, selectedNodeId, capitalTier, capitalLabel);
-  }, [open, size, camera, worldMap, calendar.season, currentDay, selectedNodeId, capitalTier, capitalLabel]);
+    const simTimeSec = (calendar.totalDaysElapsed + calendar.dayProgress) * DAY_DURATION_SECONDS_1X;
+    drawSaxonyWorldMap(ctx, size.w, size.h, camera, worldMap, calendar.season, currentDay, selectedNodeId, capitalTier, capitalLabel, simTimeSec);
+  }, [open, size, camera, worldMap, calendar.season, calendar.totalDaysElapsed, calendar.dayProgress, currentDay, selectedNodeId, capitalTier, capitalLabel]);
 
   const applyZoom = useCallback(
     (factor: number, focusScreenX?: number, focusScreenY?: number) => {
@@ -120,16 +118,18 @@ export function WorldMapModal() {
     (nodeId: string, openCard: boolean, minZoom?: number) => {
       const cfg = SAXONY_NODE_BY_ID[nodeId];
       if (!cfg) return;
+      const tx = nodeId === 'player_capital' ? capCoords.x : cfg.x;
+      const ty = nodeId === 'player_capital' ? capCoords.y : cfg.y;
       setCamera((prev) =>
         clampWorldCamera(
-          { x: cfg.x, y: cfg.y, zoom: minZoom ? Math.max(prev.zoom, minZoom) : prev.zoom },
+          { x: tx, y: ty, zoom: minZoom ? Math.max(prev.zoom, minZoom) : prev.zoom },
           size.w,
           size.h,
         ),
       );
       if (openCard) setSelectedNodeId(nodeId);
     },
-    [size.w, size.h],
+    [size.w, size.h, capCoords.x, capCoords.y],
   );
 
   if (!open) return null;
@@ -181,7 +181,7 @@ export function WorldMapModal() {
     if (pointersRef.current.size < 2) dragRef.current.pinchDist = null;
     if (wasSingleTap) {
       const rect = e.currentTarget.getBoundingClientRect();
-      const hit = hitTestWorldNode(e.clientX - rect.left, e.clientY - rect.top, camera, size.w, size.h);
+      const hit = hitTestWorldNode(e.clientX - rect.left, e.clientY - rect.top, camera, size.w, size.h, worldMap);
       setSelectedNodeId(hit);
     }
   };

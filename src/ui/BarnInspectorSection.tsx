@@ -14,6 +14,7 @@ import {
   hasActiveHerder,
 } from '../sim/livestock';
 import { useGameStore } from '../store/gameStore';
+import { BreedingPanel } from './BreedingPanel';
 
 function fmt1(v: number): string {
   const r = Math.round(v * 10) / 10;
@@ -183,6 +184,7 @@ export function BarnInspectorSection() {
           })}
         </div>
       )}
+      <BreedingPanel facility="barn" />
     </div>
   );
 }

@@ -1,10 +1,10 @@
+import { CULTURES_CONFIG, type CultureId } from '../data/culturesConfig';
 import {
   DYNASTY_RULES,
   MENTOR_PATHS,
-  SAXON_CLAN_NAMES,
-  SAXON_NOBLE_MALE_NAMES,
   type MentorPathId,
 } from '../data/dynastyConfig';
+import { RELIGION_RULES } from '../data/religionConfig';
 import { appendEventLogs, hasCompletedBuilding } from './economyHelpers';
 import { buildMarriageCandidates } from './dynastyMarriage';
 import {
@@ -22,14 +22,14 @@ export * from './dynastyTypes';
 export { executeDynastyMarriage, marryVillageCommoner, refreshDynastyCandidates } from './dynastyMarriage';
 export { ageDynastyByOneYear, normalizeDynastyState, spawnDevHeirState, stepDynastyDaily } from './dynastyLifecycle';
 
-export function createInitialDynasty(seed = 842): DynastyState {
+export function createInitialDynasty(seed = 842, culture: CultureId = 'saxon'): DynastyState {
   let c = 1;
   const rName = nextDynastyRand(seed + 5, c); c = rName.nextCounter;
   const rClan = nextDynastyRand(seed + 19, c); c = rClan.nextCounter;
   const rAge = nextDynastyRand(seed + 37, c); c = rAge.nextCounter;
-
-  const houseName = SAXON_CLAN_NAMES[Math.floor(rClan.value * SAXON_CLAN_NAMES.length)] ?? 'фон Билунг';
-  const founderName = SAXON_NOBLE_MALE_NAMES[Math.floor(rName.value * SAXON_NOBLE_MALE_NAMES.length)] ?? 'Видукинд';
+  const cCfg = CULTURES_CONFIG[culture];
+  const houseName = cCfg.clanNames[Math.floor(rClan.value * cCfg.clanNames.length)] ?? cCfg.clanNames[0];
+  const founderName = cCfg.nobleMaleNames[Math.floor(rName.value * cCfg.nobleMaleNames.length)] ?? cCfg.nobleMaleNames[0];
   const age =
     DYNASTY_RULES.founderMinAge +
     Math.floor(rAge.value * (DYNASTY_RULES.founderMaxAge - DYNASTY_RULES.founderMinAge + 1));
@@ -80,9 +80,11 @@ export function createInitialDynasty(seed = 842): DynastyState {
         year: 1,
         day: 1,
         kind: 'founding',
-        text: `${founderName} ${houseName} (${age} л.) основал саксонский двор со званием Старосты.`,
+        text: `${founderName} ${houseName} (${age} л., ${cCfg.shortName}) основал двор со званием «${cCfg.titles.bauermeister}».`,
       },
     ],
+    piety: RELIGION_RULES.initialPiety,
+    excommunicated: false,
     extinct: false,
     extinctCause: null,
   };
@@ -106,7 +108,10 @@ export function assignChildMentor(
   if (child.inClergy) return { ok: false, reason: 'Уже направлен в клир', settlement };
 
   const meta = MENTOR_PATHS[path];
-  const hasChurch = hasCompletedBuilding(settlement.buildings, 'church');
+  const hasChurch =
+    hasCompletedBuilding(settlement.buildings, 'church') ||
+    hasCompletedBuilding(settlement.buildings, 'chapel') ||
+    hasCompletedBuilding(settlement.buildings, 'sacred_grove');
   const needsFee =
     path === 'cleric' &&
     !hasChurch &&
@@ -114,7 +119,7 @@ export function assignChildMentor(
     child.mentorPath !== 'cleric';
   const fee = needsFee ? meta.costPfennigsIfLowTier : 0;
   if (fee > 0 && settlement.resources.pfennigs < fee) {
-    return { ok: false, reason: `Нужно ${fee} пф. (или Церковь / Тир 3) для обучения грамоте`, settlement };
+    return { ok: false, reason: `Нужно ${fee} пф. (или Часовня/Роща/Церковь) для обучения грамоте`, settlement };
   }
 
   const nextChildren = d.children.map((c) => (c.id === childId ? { ...c, mentorPath: path } : c));
@@ -278,8 +283,13 @@ export function triggerRulerSuccession(
   const regentNote = regent ? ` Регент до 16-летия: ${regent.name}.` : '';
   const text = `${d.ruler.name} ${deathReason}. Наследник ${nextRuler.name} (${nextRuler.age} л.) принял власть.${regentNote}${splitNote}`;
 
+  const genealogy = settlement.genealogy ? { ...settlement.genealogy } : undefined;
+  if (genealogy && genealogy[d.ruler.id]) {
+    genealogy[d.ruler.id] = { ...genealogy[d.ruler.id], deathYear: year, deathCause: deathReason };
+  }
   return {
     ...settlement,
+    ...(genealogy ? { genealogy } : {}),
     resources: { ...settlement.resources, pfennigs: treasury },
     dynasty: {
       ...d,
@@ -292,6 +302,8 @@ export function triggerRulerSuccession(
       peakPrestige: Math.max(d.peakPrestige, nextPrestige),
       generation: d.generation + 1,
       rulersCount: d.rulersCount + 1,
+      piety: RELIGION_RULES.initialPiety,
+      excommunicated: false,
       chronicle: appendDynastyChronicle(d.chronicle, {
         id: `chr-succ-${dayNumber}-${d.rulersCount}`,
         year,

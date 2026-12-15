@@ -37,6 +37,7 @@ export function TradePanel() {
     settlement.buildings,
     calendar.season,
     calendar.dayOfYear,
+    settlement.biomeId,
   );
   const markupPct = Math.round(getChannelMarkup(selectedChannel, calendar.season) * 100);
 
@@ -88,6 +89,7 @@ export function TradePanel() {
             settlement.buildings,
             calendar.season,
             calendar.dayOfYear,
+            settlement.biomeId,
           );
           const title =
             ch === 'overland'

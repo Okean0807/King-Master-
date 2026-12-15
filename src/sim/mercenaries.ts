@@ -9,7 +9,10 @@ import {
   SAXON_MALE_NAMES,
 } from '../data/villagersConfig';
 import type { ArmyActionResult } from './army';
+import { createVillagerIdentityBundle } from './characterProgression';
+import { getVillagerUpkeepMultiplier, stepDeserterFlightDaily } from './deserters';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
+import { syncSettlementNewcomerGenetics } from './geneticsRegistry';
 import type { WorldMap } from './mapGen';
 import { nextVillagerOrdinal } from './progression';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
@@ -100,38 +103,30 @@ export function hireMercenaryOffer(
     const ord = startOrd + i;
     const x = Math.max(2, Math.min(map.width - 3, anchor.x + (i % 2) * 0.9));
     const y = Math.max(2, Math.min(map.height - 3, anchor.y + Math.floor(i / 2) * 0.9));
+    const id = `villager-${ord}`;
+    const baseSkills = { farming: 1, craft: 2, hunting: 4, smithing: 1, combat: tpl.baseCombatSkill };
+    const baseAppearance = {
+      skinTone: APPEARANCE_PALETTES.skinTones[ord % APPEARANCE_PALETTES.skinTones.length],
+      hairColor: APPEARANCE_PALETTES.hairColors[ord % APPEARANCE_PALETTES.hairColors.length],
+      tunicColor: offer.origin === 'dane_vikings' ? '#7b302b' : offer.origin === 'slav_spears' ? '#3f5a75' : '#4a6242',
+      cloakColor: APPEARANCE_PALETTES.cloakColors[ord % APPEARANCE_PALETTES.cloakColors.length],
+      headgear: 'none' as const,
+      headgearColor: '#5c4b3b',
+      hasBeard: true,
+      beardStyle: (ord % 3) as 0 | 1 | 2,
+    };
+    const identity = createVillagerIdentityBundle(id, 'male', 'friling', 'retainer', baseSkills, baseAppearance, true);
     created.push({
-      id: `villager-${ord}`,
-      name: `${namesPool[i % namesPool.length]} (наёмн.)`,
-      gender: 'male',
-      age: 26 + ((ord * 3) % 10),
-      estate: 'friling',
-      role: 'retainer',
-      hasWarmClothes: tpl.armor === 'gambeson',
-      homeId: null,
-      homeSlot: 0,
-      traits: ['hardy'],
-      skills: { farming: 1, craft: 2, hunting: 4, smithing: 1, combat: tpl.baseCombatSkill },
+      id, name: `${namesPool[i % namesPool.length]} (наёмн.)`, gender: 'male', age: 26 + ((ord * 3) % 10),
+      estate: 'friling', role: 'retainer', hasWarmClothes: tpl.armor === 'gambeson',
+      homeId: null, homeSlot: 0, traits: ['hardy'],
       needs: { hunger: 85, warmth: 85, energy: 90, mood: 80 },
-      appearance: {
-        skinTone: APPEARANCE_PALETTES.skinTones[ord % APPEARANCE_PALETTES.skinTones.length],
-        hairColor: APPEARANCE_PALETTES.hairColors[ord % APPEARANCE_PALETTES.hairColors.length],
-        tunicColor: offer.origin === 'dane_vikings' ? '#7b302b' : offer.origin === 'slav_spears' ? '#3f5a75' : '#4a6242',
-        cloakColor: APPEARANCE_PALETTES.cloakColors[ord % APPEARANCE_PALETTES.cloakColors.length],
-        headgear: 'none',
-        headgearColor: '#5c4b3b',
-        hasBeard: true,
-        beardStyle: (ord % 3) as 0 | 1 | 2,
-      },
+      ...identity,
       x, y, targetX: x, targetY: y, facing: 1, walkPhase: ord * 0.5,
       activity: 'idle', activityLabel: 'В наёмной дружине', targetBuildingId: null, isIndoors: false,
-      health: 100,
-      equipment: { weapon: tpl.weapon, shield: tpl.shield, armor: tpl.armor, helmet: tpl.helmet },
-      lowMoodDays: 0,
-      squadId: settlement.squads.some((s) => s.id === targetSquadId) ? targetSquadId : 'squad-2',
-      isMercenary: true,
-      mercenaryOrigin: offer.origin,
-      mercenaryWagePerSeason: tpl.wagePerSeasonPerFighterPf,
+      health: 100, equipment: { weapon: tpl.weapon, shield: tpl.shield, armor: tpl.armor, helmet: tpl.helmet },
+      lowMoodDays: 0, squadId: settlement.squads.some((s) => s.id === targetSquadId) ? targetSquadId : 'squad-2',
+      isMercenary: true, mercenaryOrigin: offer.origin, mercenaryWagePerSeason: tpl.wagePerSeasonPerFighterPf,
     });
   }
 
@@ -144,7 +139,7 @@ export function hireMercenaryOffer(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSettlementNewcomerGenetics({
       ...settlement,
       population: synced.villagers.length,
       villagers: synced.villagers,
@@ -155,7 +150,7 @@ export function hireMercenaryOffer(
       },
       mercenaryOffers: settlement.mercenaryOffers.map((o) => (o.id === offerId ? { ...o, hired: true } : o)),
       eventLog: appendEventLogs(settlement.eventLog, [log]),
-    },
+    }, map.seed, dayNumber),
   };
 }
 
@@ -208,14 +203,18 @@ export function stepArmyWagesDaily(
   let debt = next.mercenaryDebtPfennigs;
   let villagers = next.villagers;
 
+  let retainerWagesUnpaid = false;
   if (dayNumber % ARMY_RULES.paydayIntervalDays === 0) {
-    const retPay = round2(retainers.length * (ARMY_RULES.retainerWagePerSeasonPf / 3));
+    const retPay = round2(
+      retainers.reduce((s, r) => s + (ARMY_RULES.retainerWagePerSeasonPf / 3) * getVillagerUpkeepMultiplier(r), 0),
+    );
     if (retPay > 0) {
       if (pf >= retPay) {
         pf = round2(pf - retPay);
         logs.push({ id: `pay-ret-${dayNumber}`, day: dayNumber, kind: 'trade', text: `Жалованье дружине (${retainers.length} чел.): −${retPay} пф.` });
       } else {
         pf = 0;
+        retainerWagesUnpaid = true;
         villagers = villagers.map((v) =>
           !v.isMercenary && v.role === 'retainer' ? { ...v, needs: { ...v.needs, mood: Math.max(5, v.needs.mood - 8) } } : v,
         );
@@ -224,7 +223,7 @@ export function stepArmyWagesDaily(
     }
 
     const mercPay = round2(
-      mercenaries.reduce((s, m) => s + (m.mercenaryWagePerSeason || ARMY_RULES.mercenaryWagePerSeasonPf) / 3, 0),
+      mercenaries.reduce((s, m) => s + ((m.mercenaryWagePerSeason || ARMY_RULES.mercenaryWagePerSeasonPf) / 3) * getVillagerUpkeepMultiplier(m), 0),
     );
     if (mercPay > 0) {
       const totalDue = round2(mercPay + debt);
@@ -282,23 +281,21 @@ export function stepArmyWagesDaily(
     debt = 0;
   }
 
-  if (
+  const afterWages: SettlementState =
     pf === next.resources.pfennigs &&
     unpaidDays === next.mercenaryUnpaidDays &&
     debt === next.mercenaryDebtPfennigs &&
     villagers === next.villagers &&
     logs.length === 0 &&
     next === settlement
-  ) {
-    return settlement;
-  }
-
-  return {
-    ...next,
-    villagers,
-    resources: { ...next.resources, pfennigs: pf },
-    mercenaryUnpaidDays: unpaidDays,
-    mercenaryDebtPfennigs: debt,
-    eventLog: logs.length > 0 ? appendEventLogs(next.eventLog, logs) : next.eventLog,
-  };
+      ? settlement
+      : {
+          ...next,
+          villagers,
+          resources: { ...next.resources, pfennigs: pf },
+          mercenaryUnpaidDays: unpaidDays,
+          mercenaryDebtPfennigs: debt,
+          eventLog: logs.length > 0 ? appendEventLogs(next.eventLog, logs) : next.eventLog,
+        };
+  return stepDeserterFlightDaily(afterWages, dayNumber, retainerWagesUnpaid);
 }

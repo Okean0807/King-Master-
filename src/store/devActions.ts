@@ -1,4 +1,11 @@
+import { playSound } from '../audio/soundEngine';
+import type { DisasterId, WeatherId } from '../data/disastersConfig';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { devGrantXpAndPerkPointAll, devInflictTestScarAndInjury } from '../sim/characterProgression';
+import { getDisasterFocusTile, setWeatherForDev, stepEnvironmentDaily, triggerDisasterState } from '../sim/disasters';
+import { devMarryAndBirthCommoners, devTriggerInfidelityEvent } from '../sim/familyRomance';
+import { devAddBreedingPairsState, devBreedAndTrainOneSeasonState } from '../sim/breedingActions';
+import { shiftWeatherFrontToCapitalState } from '../sim/worldWeather';
 import {
   addBuildingResourcesState,
   addDevEquipmentKitState,
@@ -19,6 +26,7 @@ import {
   type DevMerchantTarget,
 } from '../sim/devTools';
 import { triggerHistoricalEvent } from '../sim/events';
+import { addDevSilverState, forceUnlockTier5State } from '../sim/tier5';
 import type { SettlementState } from '../sim/settlement';
 import type { CalendarState } from '../sim/engine';
 import type { WorldMap } from '../sim/mapGen';
@@ -40,6 +48,8 @@ export type DevStoreActions = Pick<
   | 'forceUnlockTier2'
   | 'forceUnlockTier3'
   | 'forceUnlockTier4'
+  | 'forceUnlockTier5'
+  | 'addDevSilver'
   | 'triggerDevHistoricalEvent'
   | 'addDevEquipmentKit'
   | 'assembleDevTestRetinue'
@@ -56,6 +66,18 @@ export type DevStoreActions = Pick<
   | 'addDevKennelDogs'
   | 'addHay'
   | 'jumpToStMartinsSlaughter'
+  | 'devSetDayPhase'
+  | 'devSetWeather'
+  | 'devTriggerDisaster'
+  | 'devShiftWeatherFrontToCapital'
+  | 'devGrantPerkPointsAll'
+  | 'devInflictFighterInjury'
+  | 'devTriggerDesertersArrival'
+  | 'devSocialMarriageAndBirth'
+  | 'devSocialInfidelityTest'
+  | 'devAddBreedingPairs'
+  | 'devBreedAndTrainSeason'
+  | 'devSwitchToDryHeath'
 >;
 
 export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions {
@@ -121,11 +143,18 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
     forceUnlockTier4: () =>
       runTransform((s, cal) => forceUnlockTier4State(s, cal.totalDaysElapsed + 1)),
 
+    forceUnlockTier5: () =>
+      runTransform((s, cal) => forceUnlockTier5State(s, cal.totalDaysElapsed + 1)),
+
+    addDevSilver: (amountKg = 5) =>
+      runTransform((s, cal) => addDevSilverState(s, amountKg, cal.totalDaysElapsed + 1)),
+
     triggerDevHistoricalEvent: (eventId) => {
       get().engine.applySettlementTransform((s, cal) =>
         triggerHistoricalEvent(s, cal.season, cal.totalDaysElapsed + 1, eventId),
       );
       get().engine.setSpeed(0);
+      playSound('eventBell');
       set({ devPanelOpen: false });
       syncFromEngine();
     },
@@ -211,6 +240,98 @@ export function createDevActions(set: StoreSet, get: StoreGet): DevStoreActions 
       get().engine.setSpeed(0);
       set({ stMartinsSlaughterOpen: true });
       syncFromEngine();
+    },
+
+    devSetDayPhase: (target: 'day' | 'night') => {
+      get().engine.setDayPhaseForDev(target);
+      syncFromEngine();
+    },
+
+    devSetWeather: (weather: WeatherId) => {
+      runTransform((s) => setWeatherForDev(s, weather));
+    },
+
+    devTriggerDisaster: (disasterId: DisasterId) => {
+      runTransform((s, cal, map) => triggerDisasterState(map, s, disasterId, cal.totalDaysElapsed + 1, 3));
+      const { map, settlement } = get();
+      const spot = getDisasterFocusTile(map, settlement);
+      if (spot) {
+        set((st) => ({
+          pendingCenterTarget: spot,
+          cameraActionSeq: st.cameraActionSeq + 1,
+        }));
+      }
+      playSound('eventBell');
+    },
+
+    devShiftWeatherFrontToCapital: () => {
+      runTransform((s, cal, map) => {
+        const day = cal.totalDaysElapsed + 1;
+        const shifted = shiftWeatherFrontToCapitalState(s, cal.season, day, map.seed);
+        return stepEnvironmentDaily(map, shifted, cal.season, day);
+      });
+      playSound('eventBell');
+    },
+
+    devGrantPerkPointsAll: () => {
+      runTransform((s, cal) => devGrantXpAndPerkPointAll(s, cal.totalDaysElapsed + 1));
+      playSound('buildComplete');
+    },
+
+    devInflictFighterInjury: () => {
+      let info: { ok: boolean; label: string; villagerId: string | null } = { ok: false, label: 'Нет жителей', villagerId: null };
+      runTransform((s, cal) => {
+        const res = devInflictTestScarAndInjury(s, cal.totalDaysElapsed + 1);
+        info = { ok: Boolean(res.villagerId), label: res.label, villagerId: res.villagerId };
+        return res.settlement;
+      });
+      if (info.villagerId) {
+        set({ selectedVillagerId: info.villagerId, selectedBuildingId: null, selectedTile: null });
+      }
+      playSound('eventBell');
+      return { ok: info.ok, label: info.label };
+    },
+
+    devTriggerDesertersArrival: () => {
+      get().engine.applySettlementTransform((s, cal) =>
+        triggerHistoricalEvent(s, cal.season, cal.totalDaysElapsed + 1, 'deserter_band'),
+      );
+      get().engine.setSpeed(0);
+      playSound('eventBell');
+      set({ devPanelOpen: false });
+      syncFromEngine();
+    },
+
+    devSocialMarriageAndBirth: () => {
+      runTransform((s, cal, map) => devMarryAndBirthCommoners(s, cal.year, cal.totalDaysElapsed + 1, map.seed));
+      playSound('buildComplete');
+    },
+
+    devSocialInfidelityTest: () => {
+      runTransform((s, cal, map) => devTriggerInfidelityEvent(s, cal.year, cal.totalDaysElapsed + 1, map.seed));
+      playSound('eventBell');
+    },
+
+    devAddBreedingPairs: () => {
+      let added = 0;
+      let reason: string | undefined;
+      runTransform((s, cal) => {
+        const res = devAddBreedingPairsState(s, cal.totalDaysElapsed + 1);
+        added = res.added;
+        reason = res.reason;
+        return res.settlement;
+      });
+      return { ok: added > 0, added, reason };
+    },
+
+    devBreedAndTrainSeason: () => {
+      runTransform((s, cal, map) => devBreedAndTrainOneSeasonState(s, cal.totalDaysElapsed + 1, map.seed));
+      playSound('buildComplete');
+    },
+
+    devSwitchToDryHeath: () => {
+      get().foundNewSettlement('dry_heath', 1842, { startSiteId: 'luneburg_heath', culture: 'saxon' });
+      playSound('buildComplete');
     },
   };
 }

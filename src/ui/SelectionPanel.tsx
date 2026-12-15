@@ -9,10 +9,12 @@ import { countBuildersAtSite } from '../sim/villagers';
 import { useGameStore } from '../store/gameStore';
 import { ArmoryInspectorSection } from './ArmoryInspectorSection';
 import { BarnInspectorSection } from './BarnInspectorSection';
+import { BreedingPanel } from './BreedingPanel';
 import { GarrisonInspectorSection, MeadHallInspectorSection } from './CivicTier3InspectorSection';
 import { FieldInspectorSection } from './FieldInspectorSection';
 import { KennelInspectorSection } from './KennelInspectorSection';
 import { Tier4BuildingInspector } from './Tier3UpgradeSection';
+import { Tier5BuildingInspector } from './Tier5UpgradeCard';
 import { VillagerInspectorCard } from './VillagerInspectorCard';
 import { WatchtowerInspectorSection } from './WatchtowerInspectorSection';
 
@@ -282,20 +284,16 @@ export function SelectionPanel() {
           <WatchtowerInspectorSection buildingId={selectedBuilding.id} />
         )}
         {selectedBuilding.typeId === 'kennel' && <KennelInspectorSection />}
+        {selectedBuilding.typeId === 'stable' && <BreedingPanel facility="stable" />}
         {selectedBuilding.typeId === 'armory' && <ArmoryInspectorSection />}
         {selectedBuilding.typeId === 'garrison_house' && <GarrisonInspectorSection building={selectedBuilding} />}
         {selectedBuilding.typeId === 'mead_hall' && <MeadHallInspectorSection />}
-        {(selectedBuilding.typeId === 'brewery_tavern' ||
-          selectedBuilding.typeId === 'church' ||
-          selectedBuilding.typeId === 'customs_post' ||
-          selectedBuilding.typeId === 'river_shipyard') && (
-          <Tier4BuildingInspector building={selectedBuilding} />
-        )}
-
+        {['brewery_tavern', 'church', 'customs_post', 'river_shipyard'].includes(selectedBuilding.typeId) && <Tier4BuildingInspector building={selectedBuilding} />}
+        {['pfalz', 'cathedral', 'mint', 'guild_port'].includes(selectedBuilding.typeId) && <Tier5BuildingInspector building={selectedBuilding} />}
         {![
-          'langhaus', 'speicher', 'cellar_smokehouse', 'field', 'barn', 'charcoal_pit', 'hearth_shrine',
-          'watchtower', 'bergfried', 'kennel', 'armory', 'garrison_house', 'mead_hall',
-          'brewery_tavern', 'church', 'customs_post', 'river_shipyard',
+          'langhaus', 'speicher', 'cellar_smokehouse', 'field', 'barn', 'charcoal_pit', 'hearth_shrine', 'watchtower', 'bergfried',
+          'kennel', 'stable', 'armory', 'garrison_house', 'mead_hall', 'brewery_tavern', 'church', 'customs_post', 'river_shipyard',
+          'pfalz', 'cathedral', 'mint', 'guild_port',
         ].includes(selectedBuilding.typeId) && (
           <div className="inset-slot p-2 text-[11px] text-[#e8dcc4]">{cfg.shortEffect}</div>
         )}

@@ -1,5 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-
 export type GenieMoveKey =
   | 'key_w'
   | 'key_a'
@@ -50,6 +48,7 @@ export async function connectGenieWorld(
   onError: (message: string) => void,
   onEnded: () => void,
 ): Promise<GenieWorldHandle> {
+  const { GoogleGenAI } = await import('@google/genai');
   const clientAi = new GoogleGenAI({
     apiKey: authToken,
     apiVersion: 'v1beta',

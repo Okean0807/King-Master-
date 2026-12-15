@@ -1,6 +1,8 @@
 import { SQUAD_STANCES, type SquadStanceId } from '../data/armyConfig';
 import { EQUIPMENT_CONFIG } from '../data/equipmentConfig';
+import { getAnimalTraitBonuses } from './animalBreeding';
 import { getWarDogSquadBonus } from './kennel';
+import { getSacrificeMoraleBonus } from './religion';
 import type { SettlementState } from './settlement';
 import { getSquadMembers, type SquadState } from './squads';
 import type { Villager } from './villagers';
@@ -51,6 +53,7 @@ export function computeFighterCombatPower(v: Villager, stance: SquadStanceId): n
 export function computeSquadMetrics(
   settlement: SettlementState,
   squad: SquadState,
+  dayNumber?: number,
 ): SquadMetrics {
   const members = getSquadMembers(settlement, squad.id);
   const dogBonus = getWarDogSquadBonus(settlement, squad.id, squad.stance);
@@ -97,14 +100,16 @@ export function computeSquadMetrics(
   if (hasGarrison) avgMorale += 5;
   if (hasMeadHall) avgMorale += 5;
   if (squad.bannerMoralePenalty) avgMorale -= squad.bannerMoralePenalty;
+  avgMorale += getSacrificeMoraleBonus(settlement, dayNumber ?? Math.max(1, settlement.lastDailySummary?.dayProcessed ?? 1));
 
+  const warhorseBonus = squad.id === 'squad-1' ? getAnimalTraitBonuses(settlement.animals).warhorsePower : 0;
   return {
     memberCount: members.length,
     retainerCount,
     mercenaryCount,
     militiaCount,
     warDogCount: dogBonus.warDogCount,
-    combatPower: Math.round(powerSum + dogBonus.combatPowerBonus),
+    combatPower: Math.round(powerSum + dogBonus.combatPowerBonus + warhorseBonus),
     moralePct: Math.max(0, Math.min(100, Math.round(avgMorale))),
     shieldRatePct: Math.round((shieldUsers / members.length) * 100),
     rangedCount,

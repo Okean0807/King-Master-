@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useAudioSettings } from '../audio/useAudioSettings';
 import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { APP_VERSION } from '../data/worldConfig';
+import { useSpriteAtlas } from '../render/useSpriteAtlas';
 import { useGameStore } from '../store/gameStore';
 
 const SURVIVAL_TIPS: ReadonlyArray<{ readonly title: string; readonly detail: string }> = [
@@ -37,11 +39,14 @@ export function SettingsModal() {
   const saveNow = useGameStore((s) => s.saveNow);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
+  const openChronicleModal = useGameStore((s) => s.openChronicleModal);
   const biomeId = useGameStore((s) => s.biomeId);
   const mapSeed = useGameStore((s) => s.mapSeed);
   const calendar = useGameStore((s) => s.calendar);
   const devModeEnabled = useGameStore((s) => s.devModeEnabled);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
+  const { muted: audioMuted, volume: audioVolume, toggleMuted: toggleAudioMuted, setVolume: setAudioVolume } = useAudioSettings();
+  const { usePngSprites, loadedCount: pngLoadedCount, toggleUsePngSprites } = useSpriteAtlas();
 
   const [confirmReset, setConfirmReset] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
@@ -126,6 +131,16 @@ export function SettingsModal() {
             <button
               type="button"
               tabIndex={-1}
+              data-testid="settings-chronicle-btn"
+              onClick={openChronicleModal}
+              className="btn-iron w-full min-h-[40px] px-3 text-xs font-semibold text-[#f0d89e] cursor-pointer"
+            >
+              📜 Летопись и Итоги поселения
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
               data-testid="settings-open-mapgen-btn"
               onClick={openNewSettlementModal}
               className="btn-iron btn-iron-active w-full min-h-[40px] px-3 text-xs font-semibold cursor-pointer"
@@ -175,6 +190,74 @@ export function SettingsModal() {
                 </div>
               </div>
             )}
+          </div>
+
+          <div className="divider-iron my-1" />
+
+          {/* Procedural Web Audio controls */}
+          <div className="inset-slot p-2.5 space-y-2" data-testid="settings-audio-panel">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-display font-bold text-[#f0e2c6] leading-tight">
+                  Звук (Web Audio)
+                </div>
+                <div className="text-[10px] text-[#baa98a] font-mono-num">
+                  {audioMuted ? 'Отключён (Mute)' : `Громкость: ${Math.round(audioVolume * 100)}%`}
+                </div>
+              </div>
+              <button
+                type="button"
+                tabIndex={-1}
+                data-no-click-sfx="1"
+                data-testid="settings-mute-btn"
+                aria-pressed={audioMuted}
+                onClick={toggleAudioMuted}
+                className={`btn-iron min-h-[34px] px-2.5 text-xs font-semibold cursor-pointer ${
+                  audioMuted ? 'btn-iron-crimson' : 'btn-iron-verdant'
+                }`}
+              >
+                {audioMuted ? '🔇 Выкл.' : '🔊 Вкл.'}
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-[10px] text-[#cbbba0]">
+              <span className="shrink-0">Громкость</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={audioMuted ? 0 : Math.round(audioVolume * 100)}
+                data-testid="settings-volume-slider"
+                aria-label="Громкость звука"
+                onChange={(e) => setAudioVolume(Number(e.target.value) / 100)}
+                className="w-full accent-[#c89b4b] cursor-pointer"
+              />
+              <span className="font-mono-num w-8 text-right shrink-0">
+                {audioMuted ? '0%' : `${Math.round(audioVolume * 100)}%`}
+              </span>
+            </label>
+          </div>
+
+          {/* Sprite Atlas graphics toggle */}
+          <div className="inset-slot p-2.5 flex items-center justify-between gap-2" data-testid="settings-graphics-panel">
+            <div className="min-w-0">
+              <div className="text-xs font-display font-bold text-[#f0e2c6] leading-tight">
+                Графика: {usePngSprites ? 'PNG-спрайты' : 'Процедурная'}
+              </div>
+              <div className="text-[10px] text-[#baa98a] font-mono-num" data-testid="settings-graphics-count">
+                PNG загружено: {pngLoadedCount} · fallback на Canvas
+              </div>
+            </div>
+            <button
+              type="button" tabIndex={-1} role="switch" aria-checked={usePngSprites}
+              data-testid="settings-graphics-toggle"
+              onClick={(e) => { toggleUsePngSprites(); e.currentTarget.blur(); }}
+              className={`btn-iron min-h-[34px] px-2.5 text-[11px] font-semibold shrink-0 cursor-pointer ${
+                usePngSprites ? 'btn-iron-verdant' : ''
+              }`}
+            >
+              {usePngSprites ? 'PNG-спрайты' : 'Процедурная'}
+            </button>
           </div>
 
           <div className="divider-iron my-1" />

@@ -1,15 +1,7 @@
 import {
-  EQUIPMENT_CONFIG,
-  EQUIPMENT_ORDER,
-  MERCHANT_EQUIPMENT_ORDER,
-  createEmptyEquipmentStock,
-  createEmptyVillagerEquipment,
-  getEquipmentTradePrices,
-  type EquipmentCraftCost,
-  type EquipmentItemId,
-  type EquipmentSlot,
-  type EquipmentStock,
-  type VillagerEquipment,
+  EQUIPMENT_CONFIG, EQUIPMENT_ORDER, MERCHANT_EQUIPMENT_ORDER, createEmptyEquipmentStock,
+  createEmptyVillagerEquipment, getEquipmentTradePrices, type EquipmentCraftCost,
+  type EquipmentItemId, type EquipmentSlot, type EquipmentStock, type VillagerEquipment,
 } from '../data/equipmentConfig';
 import { ESTATES_CONFIG } from '../data/estatesConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
@@ -182,7 +174,7 @@ export function stepArmoryProduction(
 
   let smithWorkDays = 0;
   for (const v of villagers) {
-    if (v.role === 'smith' && !isOnMilitaryDuty(settlement, v)) smithWorkDays += computeWorkSpeedMultiplier(v);
+    if (v.role === 'smith' && !isOnMilitaryDuty(settlement, v)) smithWorkDays += computeWorkSpeedMultiplier(v, villagers, settlement.relationships);
   }
   if (smithWorkDays <= 0) {
     return { equipmentStock: stock, armoryActiveJob: activeJob, armoryQueue: queue, logs };

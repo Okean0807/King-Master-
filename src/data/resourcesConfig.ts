@@ -20,6 +20,7 @@ export type ResourceId =
   | 'clay'
   | 'bogOre'
   | 'iron'
+  | 'silver'
   | 'logs'
   | 'wool'
   | 'hides'
@@ -60,6 +61,7 @@ export const RESOURCE_ORDER: readonly ResourceId[] = [
   'wool',
   'bogOre',
   'iron',
+  'silver',
   'hides',
   'furs',
   'leather',
@@ -190,6 +192,13 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
     unit: 'кг',
     category: 'materials',
   },
+  silver: {
+    id: 'silver',
+    label: 'Серебро',
+    unit: 'кг',
+    category: 'materials',
+    note: 'Чеканится на Монетном дворе (1 кг + 20 кг угля → 180 пф.)',
+  },
   logs: {
     id: 'logs',
     label: 'Брёвна',
@@ -262,6 +271,7 @@ export const STARTING_RESOURCES: Readonly<ResourceInventory> = {
   wool: 0,
   bogOre: 0,
   iron: 0,
+  silver: 0,
   hides: 3,
   furs: 2,
   leather: 0,

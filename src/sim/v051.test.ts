@@ -23,10 +23,10 @@ import {
 } from './worldAgents';
 import { computeOneWayDays, stepWorldMapDaily } from './worldTick';
 
-test('v0.5.1.1: APP_VERSION is v0.5.1.1, Saxony has 39 tiered nodes on 1600x1600 map, and daily worldTick updates', () => {
-  assert.equal(APP_VERSION, 'v0.5.1.1');
+test('v0.5.1.1: APP_VERSION and Saxony expanded tiered nodes on 1600x1600 map with daily worldTick', () => {
+  assert.equal(APP_VERSION, 'v0.8.2');
   assert.equal(SAXONY_WORLD_SIZE, 1600);
-  assert.equal(SAXONY_NODES.length, 39);
+  assert.equal(SAXONY_NODES.length, 71);
   assert.equal(SAXONY_RIVERS.length, 4);
   assert.ok(SAXONY_RIVERS.some((r) => r.id === 'leine'), 'Expected Leine river to be defined');
   assert.ok(SAXONY_HIGHWAYS.length >= 25);
@@ -46,7 +46,7 @@ test('v0.5.1.1: APP_VERSION is v0.5.1.1, Saxony has 39 tiered nodes on 1600x1600
   const engine = new SimulationEngine(1, map);
   const before = engine.getSettlement();
   assert.ok(before.worldMap);
-  assert.equal(Object.keys(before.worldMap.nodes).length, 39);
+  assert.equal(Object.keys(before.worldMap.nodes).length, 71);
 
   const luneBefore = before.worldMap.nodes.luneburg;
   let cur = before;
@@ -155,7 +155,7 @@ test('v0.5.1: Military expedition clears bandit camp with loot and subjugation s
   assert.equal(afterSub.worldMap!.nodes.celle.vassalized, true);
 });
 
-test('v0.5.1.1: Safe migration upgrades v0.4.2 (no worldMap) and v0.5.1 (27 nodes) saves to 39 nodes', () => {
+test('v0.5.1.1: Safe migration upgrades v0.4.2 (no worldMap) and v0.5.1 (27 nodes) saves to 71 nodes', () => {
   const map = generateWorldMap(777);
   const engine = new SimulationEngine(1, map);
   const payload = engine.exportSaveState();
@@ -165,7 +165,7 @@ test('v0.5.1.1: Safe migration upgrades v0.4.2 (no worldMap) and v0.5.1 (27 node
   delete (legacyV042.settlement as Record<string, unknown>).worldMap;
   const restored042 = deserializeSavePayload(JSON.stringify(legacyV042));
   assert.ok(restored042?.settlement.worldMap);
-  assert.equal(Object.keys(restored042.settlement.worldMap.nodes).length, 39);
+  assert.equal(Object.keys(restored042.settlement.worldMap.nodes).length, 71);
 
   // 2) Legacy v0.5.1 with modified luneburg & missing the 12 new Tier 1-2 nodes
   const legacyV051 = JSON.parse(serializeSavePayload(payload)) as {
@@ -178,7 +178,7 @@ test('v0.5.1.1: Safe migration upgrades v0.4.2 (no worldMap) and v0.5.1 (27 node
   }
   const restored051 = deserializeSavePayload(JSON.stringify(legacyV051));
   assert.ok(restored051?.settlement.worldMap);
-  assert.equal(Object.keys(restored051.settlement.worldMap.nodes).length, 39);
+  assert.equal(Object.keys(restored051.settlement.worldMap.nodes).length, 71);
   assert.equal(restored051.settlement.worldMap.nodes.luneburg.relations, 42);
   assert.equal(restored051.settlement.worldMap.nodes.luneburg.hasTradePact, true);
   assert.ok(restored051.settlement.worldMap.nodes.rethen, 'New neighbor node rethen must be initialized');

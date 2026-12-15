@@ -2,6 +2,7 @@ import { createEmptyVillagerEquipment } from '../data/equipmentConfig';
 import { RAIDS_CONFIG } from '../data/raidsConfig';
 import { APPEARANCE_PALETTES } from '../data/villagersConfig';
 import { appendEventLogs, round2 } from './economyHelpers';
+import { syncSettlementNewcomerGenetics } from './geneticsRegistry';
 import type { WorldMap } from './mapGen';
 import type { RaidActionResult } from './raids';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
@@ -105,14 +106,14 @@ export function resolveRaidPrisoners(
   };
   return {
     ok: true,
-    settlement: {
+    settlement: syncSettlementNewcomerGenetics({
       ...settlement,
       population: synced.villagers.length,
       villagers: synced.villagers,
       buildings: synced.buildings,
       lastBattleReport: { ...report, prisonersResolved: true },
       eventLog: appendEventLogs(settlement.eventLog, [log]),
-    },
+    }, map.seed, dayNumber),
   };
 }
 

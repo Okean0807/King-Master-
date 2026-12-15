@@ -9,7 +9,7 @@ import { deserializeSavePayload, serializeSavePayload } from './persistence';
 import { createInitialSettlement } from './settlement';
 
 test('v0.3.4: generateMap(biomeId, seed) is strictly deterministic for identical inputs and varies by seed', () => {
-  assert.equal(APP_VERSION, 'v0.5.1.1');
+  assert.equal(APP_VERSION, 'v0.8.2');
 
   for (const biomeId of BIOME_ORDER) {
     const a = generateMap(biomeId, 123456);
@@ -94,10 +94,15 @@ test('v0.3.4: every biome guarantees a valid starting clearing, edge-to-edge roa
       }
       assert.ok(topRoad && bottomRoad, `${biomeId}#${seed}: trade road must reach both north and south edges`);
 
-      // Valid River Pier site exists whenever biome has river > 0
-      if (BIOMES_CONFIG[biomeId].weights.river > 0) {
+      // Valid River Pier site exists whenever biome has river or sea coast
+      const bCfg = BIOMES_CONFIG[biomeId];
+      if (bCfg.hasRiver || bCfg.hasCoast) {
         const pierSpot = findNearestValidPierPlacement(map, settlement.buildings, map.landmarks.portSite);
-        assert.ok(pierSpot !== null, `${biomeId}#${seed}: must guarantee a valid river pier shoreline`);
+        assert.ok(pierSpot !== null, `${biomeId}#${seed}: must guarantee a valid river/sea pier shoreline`);
+      } else {
+        const counts = countTerrainTypes(map);
+        assert.equal(counts.river, 0, `${biomeId}#${seed}: riverless biome must have 0 river tiles`);
+        assert.equal(counts.shore, 0, `${biomeId}#${seed}: riverless biome must have 0 shore tiles`);
       }
     }
   }

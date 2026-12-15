@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DOGS_CONFIG, DOG_TYPE_ORDER } from '../data/dogsConfig';
 import { getHuntingDogModifiers, getKennelCapacity } from '../sim/kennel';
 import { useGameStore } from '../store/gameStore';
+import { BreedingPanel } from './BreedingPanel';
 
 export function KennelInspectorSection() {
   const settlement = useGameStore((s) => s.settlement);
@@ -131,6 +132,7 @@ export function KennelInspectorSection() {
           </div>
         </div>
       )}
+      <BreedingPanel facility="kennel" />
     </div>
   );
 }

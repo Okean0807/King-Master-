@@ -2,15 +2,17 @@ import type { TerrainType } from './worldConfig';
 import { TIER2_BUILDINGS_CONFIG, TIER2_BUILDING_ORDER, type Tier2BuildingTypeId } from './tier2BuildingsConfig';
 import { TIER3_BUILDINGS_CONFIG, TIER3_BUILDING_ORDER, type Tier3BuildingTypeId } from './tier3BuildingsConfig';
 import { TIER4_BUILDINGS_CONFIG, TIER4_BUILDING_ORDER, type Tier4BuildingTypeId } from './tier4BuildingsConfig';
+import { TIER5_BUILDINGS_CONFIG, TIER5_BUILDING_ORDER, type Tier5BuildingTypeId } from './tier5BuildingsConfig';
 
-export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER, TIER4_BUILDING_ORDER };
+export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER, TIER4_BUILDING_ORDER, TIER5_BUILDING_ORDER };
 
 export type BuildingCategory = 'housing' | 'food' | 'craft' | 'defense';
 
 export type BuildingTypeId =
   | 'langhaus' | 'speicher' | 'cellar_smokehouse' | 'woodshed' | 'field' | 'river_pier'
   | 'hunter_camp' | 'woodchopper' | 'well' | 'smithy' | 'palisade' | 'gate' | 'hearth_shrine'
-  | Tier2BuildingTypeId | Tier3BuildingTypeId | Tier4BuildingTypeId;
+  | 'chapel' | 'sacred_grove'
+  | Tier2BuildingTypeId | Tier3BuildingTypeId | Tier4BuildingTypeId | Tier5BuildingTypeId;
 
 export interface BuildingCost {
   readonly logs: number;
@@ -23,7 +25,7 @@ export interface BuildingConfig {
   readonly name: string;
   readonly historicalName: string;
   readonly category: BuildingCategory;
-  readonly tier: 1 | 2 | 3 | 4;
+  readonly tier: 1 | 2 | 3 | 4 | 5;
   readonly width: number;
   readonly height: number;
   readonly cost: BuildingCost;
@@ -40,10 +42,7 @@ export interface BuildingConfig {
   readonly description: string;
 }
 
-export const BUILDING_CATEGORIES: ReadonlyArray<{
-  readonly id: BuildingCategory;
-  readonly label: string;
-}> = [
+export const BUILDING_CATEGORIES: ReadonlyArray<{ readonly id: BuildingCategory; readonly label: string }> = [
   { id: 'housing', label: 'Жильё и быт' },
   { id: 'food', label: 'Еда и вода' },
   { id: 'craft', label: 'Промыслы' },
@@ -51,26 +50,13 @@ export const BUILDING_CATEGORIES: ReadonlyArray<{
 ];
 
 export const TIER1_BUILDING_ORDER: readonly BuildingTypeId[] = [
-  'langhaus',
-  'speicher',
-  'cellar_smokehouse',
-  'woodshed',
-  'field',
-  'river_pier',
-  'hunter_camp',
-  'woodchopper',
-  'well',
-  'smithy',
-  'palisade',
-  'gate',
-  'hearth_shrine',
+  'langhaus', 'speicher', 'cellar_smokehouse', 'woodshed', 'field', 'river_pier',
+  'hunter_camp', 'woodchopper', 'well', 'smithy', 'palisade', 'gate',
+  'hearth_shrine', 'chapel', 'sacred_grove',
 ];
 
 export const ALL_BUILDING_ORDER: readonly BuildingTypeId[] = [
-  ...TIER1_BUILDING_ORDER,
-  ...TIER2_BUILDING_ORDER,
-  ...TIER3_BUILDING_ORDER,
-  ...TIER4_BUILDING_ORDER,
+  ...TIER1_BUILDING_ORDER, ...TIER2_BUILDING_ORDER, ...TIER3_BUILDING_ORDER, ...TIER4_BUILDING_ORDER, ...TIER5_BUILDING_ORDER,
 ];
 
 export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
@@ -322,7 +308,46 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     shortEffect: 'Сход общины, костёр и стойкость духа',
     description: 'Каменный круг с общинным костром и резными саксонскими столбами.',
   },
+  chapel: {
+    id: 'chapel',
+    name: 'Деревянная часовня',
+    historicalName: 'Eigenkirche',
+    category: 'defense',
+    tier: 1,
+    width: 3,
+    height: 3,
+    cost: { logs: 14, stone: 200, clay: 150 },
+    laborDays: 5,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: true,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'Слот Священника: обращает жителей, +8 Настроя, Благочестие',
+    description: 'Собственная деревянная часовня (Eigenkirche) приходского священника и грамоты.',
+  },
+  sacred_grove: {
+    id: 'sacred_grove',
+    name: 'Священная роща / Капище',
+    historicalName: 'Heiliger Hain',
+    category: 'defense',
+    tier: 1,
+    width: 3,
+    height: 3,
+    cost: { logs: 8, stone: 300, clay: 0 },
+    laborDays: 4,
+    housingCapacity: 0,
+    grainCapacityKg: 0,
+    workerSlots: 1,
+    hasHearth: false,
+    hasRoof: false,
+    allowedTerrains: ['meadow'],
+    shortEffect: 'Слот Волхва: обряды старой веры, +8 Настроя, жертвы',
+    description: 'Почитаемый священный дуб и каменный алтарь для жертвоприношений и волхвования.',
+  },
   ...TIER2_BUILDINGS_CONFIG,
   ...TIER3_BUILDINGS_CONFIG,
   ...TIER4_BUILDINGS_CONFIG,
+  ...TIER5_BUILDINGS_CONFIG,
 };

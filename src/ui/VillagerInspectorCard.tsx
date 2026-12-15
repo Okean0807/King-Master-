@@ -8,11 +8,19 @@ import {
   VILLAGER_ROLE_ORDER,
   type VillagerRoleId,
 } from '../data/villagersConfig';
+import { getVillagerEnvironmentStatus } from '../data/disastersConfig';
+import { RELIGIONS_CONFIG } from '../data/religionConfig';
+import { SOCIAL_RULES } from '../data/socialConfig';
 import { getRetainerVillagers, getRetinueCapacity } from '../sim/army';
+import { isTileFlooded } from '../sim/disasters';
+import { getWeather } from '../sim/disasterTypes';
 import { canAssignVillagerRole } from '../sim/estates';
+import { getLifeStageLabel } from '../sim/families';
+import { getVillagerReligion } from '../sim/religion';
 import { computeWorkSpeedMultiplier, type Villager } from '../sim/villagers';
 import { useGameStore } from '../store/gameStore';
 import { EquipmentInspectorSection } from './EquipmentInspectorSection';
+import { VillagerDossierSections } from './VillagerDossierSections';
 import { VillagerPortrait } from './VillagerPortrait';
 
 function NeedMeter({
@@ -59,59 +67,97 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
   const focusVillager = useGameStore((s) => s.focusVillager);
   const setVillagerRole = useGameStore((s) => s.setVillagerRole);
   const settlement = useGameStore((s) => s.settlement);
+  const map = useGameStore((s) => s.map);
 
   const retinueFull =
     getRetainerVillagers(settlement.villagers).length >= getRetinueCapacity(settlement.buildings);
-  const workPct = Math.round(computeWorkSpeedMultiplier(villager) * 100);
+  const workPct = Math.round(computeWorkSpeedMultiplier(villager, settlement.villagers, settlement.relationships) * 100);
+  const isInfant = villager.age <= SOCIAL_RULES.infantMaxAge;
+  const isMinor = villager.age < SOCIAL_RULES.adultMinAge;
+  const vRel = RELIGIONS_CONFIG[getVillagerReligion(settlement, villager)];
+  const inFloodWater =
+    !villager.isIndoors && isTileFlooded(map, settlement, Math.floor(villager.x), Math.floor(villager.y));
+  const weatherStatus = getVillagerEnvironmentStatus(
+    getWeather(settlement),
+    villager.isIndoors,
+    inFloodWater,
+    villager.needs.warmth,
+  );
 
   return (
     <div
-      className="pointer-events-auto w-full sm:w-[306px] max-w-md max-h-[48vh] sm:max-h-[55vh] overflow-y-auto iron-scroll panel-wood frame-iron frame-iron-rivets px-3 py-2.5"
+      className="pointer-events-auto w-full sm:w-[306px] max-w-md max-h-[48vh] sm:max-h-[55vh] flex flex-col overflow-hidden panel-wood frame-iron frame-iron-rivets"
       data-testid="villager-inspector"
     >
       {/* Header: Battle Brothers portrait in recessed iron-wood slot + identity */}
-      <div className="flex items-start gap-2.5">
-        <div className="inset-slot p-0.5 shrink-0">
-          <VillagerPortrait villager={villager} size={54} className="rounded-[1px] block" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-1">
-            <div className="min-w-0">
-              <div className="text-sm font-display font-bold text-[#f0e2c6] leading-tight truncate">
-                {villager.name}
+      <div className="shrink-0 px-3 pt-2.5">
+        <div className="flex items-start gap-2.5">
+          <div className="inset-slot p-0.5 shrink-0">
+            <VillagerPortrait villager={villager} size={54} className="rounded-[1px] block" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-1">
+              <div className="min-w-0">
+                <div className="text-sm font-display font-bold text-[#f0e2c6] leading-tight truncate">
+                  {villager.name}
+                  {villager.nickname ? (
+                    <span className="text-[#e8bd6a] font-semibold"> «{villager.nickname}»</span>
+                  ) : null}
+                </div>
+                <div className="text-[11px] text-[#c89b4b] leading-snug">
+                  {SOCIAL_ESTATE_LABELS[villager.estate]} · {villager.age} г.{isMinor ? ` (${getLifeStageLabel(villager.age)})` : ''} ·{' '}
+                  <span data-testid="villager-religion-badge" title={vRel.name}>{vRel.icon} {vRel.shortLabel}</span>
+                </div>
               </div>
-              <div className="text-[11px] text-[#c89b4b] leading-snug">
-                {SOCIAL_ESTATE_LABELS[villager.estate]} · {villager.age} г.
-              </div>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Закрыть карточку жителя"
+                onClick={() => selectVillager(null)}
+                className="btn-iron min-w-[30px] min-h-[30px] flex items-center justify-center text-sm leading-none cursor-pointer shrink-0"
+              >
+                ×
+              </button>
             </div>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Закрыть карточку жителя"
-              onClick={() => selectVillager(null)}
-              className="btn-iron min-w-[30px] min-h-[30px] flex items-center justify-center text-sm leading-none cursor-pointer shrink-0"
-            >
-              ×
-            </button>
-          </div>
 
-          <div className="text-[11px] text-[#e8dcc4] mt-0.5 leading-tight truncate">
-            {villager.activityLabel}
-          </div>
-          <div className="flex items-center gap-2 text-[10px] text-[#b4a386] mt-0.5">
-            <span>
-              {villager.hasWarmClothes || villager.equipment.armor === 'gambeson'
-                ? 'Тёплая одежда'
-                : 'Без тёплой одежды'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-num text-[#e8dcc4]">Труд {workPct}%</span>
+            <div className="text-[11px] text-[#e8dcc4] mt-0.5 leading-tight truncate">
+              {villager.activityLabel}
+            </div>
+            <div className="flex items-center gap-2 text-[10px] text-[#b4a386] mt-0.5">
+              <span>
+                {villager.hasWarmClothes || villager.equipment.armor === 'gambeson'
+                  ? 'Тёплая одежда'
+                  : 'Без тёплой одежды'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num text-[#e8dcc4]">Труд {workPct}%</span>
+            </div>
+            {weatherStatus && (
+              <div
+                data-testid="villager-weather-status"
+                className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold border rounded-[2px] ${
+                  weatherStatus.tone === 'flood_cold'
+                    ? 'bg-[#38181f] border-[#c85656] text-[#ffd4d4]'
+                    : weatherStatus.tone === 'flood'
+                      ? 'bg-[#132c3d] border-[#5aa3cc] text-[#d6f1ff]'
+                      : weatherStatus.tone === 'warm'
+                        ? 'bg-[#2a2216] border-[#8b6b3a] text-[#e6c88a]'
+                        : weatherStatus.tone === 'rain'
+                          ? 'bg-[#1a2733] border-[#4b7290] text-[#b8dcf4]'
+                          : 'bg-[#262336] border-[#6a7fa8] text-[#d5e6ff]'
+                }`}
+              >
+                <span aria-hidden="true">{weatherStatus.icon}</span>
+                <span>{weatherStatus.label}</span>
+              </div>
+            )}
           </div>
         </div>
+        <div className="divider-iron mt-2" />
       </div>
 
-      <div className="divider-iron my-2" />
-
+      {/* Scrollable dossier body */}
+      <div className="flex-1 min-h-0 overflow-y-auto iron-scroll px-3 pt-2 pb-2.5">
       {/* 4 Needs */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         <NeedMeter label="Сытость" value={villager.needs.hunger} barColor="#6f9e4c" />
@@ -146,6 +192,8 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
       </div>
 
       <div className="divider-iron my-2" />
+      <VillagerDossierSections villager={villager} />
+      <div className="divider-iron my-2" />
 
       {/* Quick role switcher + center camera */}
       <div className="flex items-center gap-1.5">
@@ -157,17 +205,20 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
           <select
             aria-label="Сменить роль жителя"
             data-testid="inspector-role-select"
+            disabled={isInfant}
+            title={isInfant ? 'Младенец не работает' : undefined}
             value={villager.role}
             onChange={(e) => setVillagerRole(villager.id, e.target.value as VillagerRoleId)}
-            className="flex-1 min-h-[36px] px-2 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-xs font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
+            className="flex-1 min-h-[36px] px-2 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-xs font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
           >
             {VILLAGER_ROLE_ORDER.map((roleId) => {
               const allowed =
+                !isInfant &&
                 canAssignVillagerRole(villager.estate, roleId).ok &&
-                !(roleId === 'retainer' && villager.role !== 'retainer' && retinueFull);
+                !(roleId === 'retainer' && (isMinor || (villager.role !== 'retainer' && retinueFull)));
               return (
                 <option key={roleId} value={roleId} disabled={!allowed}>
-                  Роль: {VILLAGER_ROLES[roleId].label}{!allowed ? ' (недоступно)' : ''}
+                  Роль: {VILLAGER_ROLES[roleId].label}{isInfant ? ' (младенец не работает)' : !allowed ? ' (недоступно)' : ''}
                 </option>
               );
             })}
@@ -189,6 +240,7 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
 
       <div className="divider-iron my-2" />
       <EquipmentInspectorSection villager={villager} />
+      </div>
     </div>
   );
 }

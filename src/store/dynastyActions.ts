@@ -26,6 +26,8 @@ export type DynastyStoreActions = Pick<
   GameStoreState,
   | 'toggleDynastyModal'
   | 'closeDynastyModal'
+  | 'openFamilyTree'
+  | 'closeFamilyTree'
   | 'searchMarriageCandidates'
   | 'marryDynastyCandidate'
   | 'marryVillageCommoner'
@@ -72,6 +74,8 @@ export function createDynastyActions(set: StoreSet, get: StoreGet): DynastyStore
       })),
 
     closeDynastyModal: () => set({ dynastyOpen: false }),
+    openFamilyTree: (personId: string) => set({ familyTreeTargetId: personId }),
+    closeFamilyTree: () => set({ familyTreeTargetId: null }),
 
     searchMarriageCandidates: (): ActionResult => {
       const { engine, map } = get();

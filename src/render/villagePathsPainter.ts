@@ -14,6 +14,10 @@ interface CachedPathsLayer {
 
 let cachedLayer: CachedPathsLayer | null = null;
 
+export function clearVillagePathsCache(): void {
+  cachedLayer = null;
+}
+
 function createTransparentSurface(width: number, height: number): {
   surface: CachedSurface;
   ctx: Render2DContext;

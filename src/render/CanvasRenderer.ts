@@ -1,9 +1,4 @@
-import {
-  CAMERA_CONFIG,
-  DAY_DURATION_SECONDS_1X,
-  SEASON_PALETTES,
-  TILE_SIZE,
-} from '../data/worldConfig';
+import { CAMERA_CONFIG, DAY_DURATION_SECONDS_1X, SEASON_PALETTES, TILE_SIZE } from '../data/worldConfig';
 import type { TileCoord } from '../sim/mapGen';
 import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
@@ -11,8 +6,10 @@ import { BuildingRenderer } from './BuildingRenderer';
 import { drawSquadBanners } from './bannerPainter';
 import { CameraInputController, type CameraInputTarget } from './cameraInput';
 import { drawRaidCombat } from './CombatRenderer';
+import { drawDayNightAndWeatherOverlay, drawFloodWaterOverlay, drawWorldDisasterEffects } from './environmentOverlayPainter';
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
+import { spriteAtlas } from './spriteLoader';
 import { getOrBakeTerrainCanvas } from './terrainBaker';
 import { drawCachedVillagePaths } from './villagePathsPainter';
 import { VillagerRenderer } from './VillagerRenderer';
@@ -23,6 +20,7 @@ export class CanvasRenderer implements CameraInputTarget {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly resizeObserver: ResizeObserver;
   private readonly input: CameraInputController;
+  private readonly unsubSprites: () => void;
   private readonly buildingRenderer = new BuildingRenderer();
   private readonly villagerRenderer = new VillagerRenderer();
 
@@ -63,11 +61,13 @@ export class CanvasRenderer implements CameraInputTarget {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.input = new CameraInputController(canvas, this);
+    this.unsubSprites = spriteAtlas.subscribe(() => { this.needsRender = true; });
     this.startLoop();
   }
 
   public destroy(): void {
     if (this.rafId !== null) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+    this.unsubSprites();
     this.resizeObserver.disconnect();
     this.input.destroy();
   }
@@ -221,7 +221,9 @@ export class CanvasRenderer implements CameraInputTarget {
       const garrisonKey = Object.values(liveSettlement.watchtowerGarrisons).reduce((n, ids) => n + ids.length, 0);
       const livestockKey = Object.values(liveSettlement.livestock).reduce((n, c) => n + c, 0);
       const raidKey = liveSettlement.activeRaid ? `${liveSettlement.activeRaid.id}:${liveSettlement.activeRaid.phase}:${liveSettlement.activeRaid.enemies.length}:${liveSettlement.activeRaid.projectiles.length}` : '';
-      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}`;
+      const ad = liveSettlement.environment?.activeDisaster;
+      const envKey = `${Math.round(store.calendar.dayProgress * 100)}:${liveSettlement.environment?.weather ?? 'clear'}:${ad?.id ?? ''}:${ad?.burningTiles.length ?? 0}:${Math.round((ad?.landslideWorkDone ?? 0) * 10)}:${ad?.floodDepthTiles ?? 0}`;
+      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}:${envKey}`;
       const bp = store.buildPlacement;
       const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}`;
 
@@ -303,7 +305,10 @@ export class CanvasRenderer implements CameraInputTarget {
     const minTy = Math.max(0, Math.floor(sy / TILE_SIZE));
     const maxTy = Math.min(map.height - 1, Math.ceil(ey / TILE_SIZE));
 
-    drawRiverRipples(ctx, map, palette, minTx, maxTx, minTy, maxTy, this.elapsedSec, this.zoom);
+    const liveCal = engine.getCalendar();
+    const simTimeSec = (liveCal.totalDaysElapsed + liveCal.dayProgress) * DAY_DURATION_SECONDS_1X;
+    drawRiverRipples(ctx, map, palette, minTx, maxTx, minTy, maxTy, simTimeSec, this.zoom);
+    drawFloodWaterOverlay(ctx, map, settlement, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawTacticalGrid(ctx, minTx, maxTx, minTy, maxTy, this.zoom, buildPlacement.typeId !== null);
     drawGroundLandmarks(ctx, map);
 
@@ -311,36 +316,28 @@ export class CanvasRenderer implements CameraInputTarget {
       drawShorelineHighlights(ctx, map, minTx, maxTx, minTy, maxTy, this.elapsedSec);
     }
 
-    const liveCal = engine.getCalendar();
-    const simTimeSec = (liveCal.totalDaysElapsed + liveCal.dayProgress) * DAY_DURATION_SECONDS_1X;
     this.buildingRenderer.drawBuildings(
       ctx, map, settlement, calendar.season, selectedBuildingId,
       this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
     this.villagerRenderer.drawVillagers(
-      ctx, settlement.villagers, settlement.buildings, selectedVillagerId,
-      this.buildingRenderer.getRoofAlphas(), this.elapsedSec, this.zoom, minTx, maxTx, minTy, maxTy,
+      ctx, map, settlement, selectedVillagerId,
+      this.buildingRenderer.getRoofAlphas(), this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
     drawRaidCombat(ctx, settlement, this.elapsedSec, simTimeSec, minTx, maxTx, minTy, maxTy);
+    drawWorldDisasterEffects(ctx, map, settlement, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawSquadBanners(ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom);
 
     if (buildPlacement.typeId) {
       this.buildingRenderer.drawPlacementGhost(ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec);
     }
-
-    const terrainHover =
-      !buildPlacement.typeId &&
-      this.hoveredTile &&
-      !getBuildingAtTile(settlement.buildings, this.hoveredTile.x, this.hoveredTile.y)
-        ? this.hoveredTile
-        : null;
+    const terrainHover = !buildPlacement.typeId && this.hoveredTile && !getBuildingAtTile(settlement.buildings, this.hoveredTile.x, this.hoveredTile.y) ? this.hoveredTile : null;
     drawTileSelection(ctx, selectedTile, terrainHover, this.zoom);
-
     ctx.strokeStyle = 'rgba(199, 148, 67, 0.35)';
     ctx.lineWidth = 2 / this.zoom;
     ctx.strokeRect(0, 0, worldW, worldH);
-
     ctx.restore();
+    drawDayNightAndWeatherOverlay(ctx, settlement, calendar.season, liveCal.dayProgress, simTimeSec, this.viewWidth, this.viewHeight, this.camX, this.camY, this.zoom);
   }
 }

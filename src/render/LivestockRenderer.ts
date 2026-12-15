@@ -9,6 +9,7 @@ import {
   drawLivestockShadow,
   drawOxSprite,
 } from './livestockLargeSprites';
+import { drawSpriteOrFallback } from './spriteLoader';
 
 function drawSheepSprite(ctx: CanvasRenderingContext2D, phase: number): void {
   const stride = Math.sin(phase * 3.8) * 1.1;
@@ -209,14 +210,16 @@ export function drawLivestockSprite(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  switch (species) {
-    case 'cow': drawCowSprite(ctx, phase, variant); break;
-    case 'ox': drawOxSprite(ctx, phase); break;
-    case 'sheep': drawSheepSprite(ctx, phase); break;
-    case 'pig': drawPigSprite(ctx, phase); break;
-    case 'chickens': drawChickenFlockSprite(ctx, phase); break;
-    case 'horse': drawHorseSprite(ctx, phase); break;
-  }
+  drawSpriteOrFallback(ctx, `animal:${species}`, -13, -13, 26, 26, () => {
+    switch (species) {
+      case 'cow': drawCowSprite(ctx, phase, variant); break;
+      case 'ox': drawOxSprite(ctx, phase); break;
+      case 'sheep': drawSheepSprite(ctx, phase); break;
+      case 'pig': drawPigSprite(ctx, phase); break;
+      case 'chickens': drawChickenFlockSprite(ctx, phase); break;
+      case 'horse': drawHorseSprite(ctx, phase); break;
+    }
+  });
   ctx.restore();
 }
 

@@ -1,12 +1,14 @@
 import type { EquipmentItemId } from './equipmentConfig';
 import type { SeasonId } from './worldConfig';
 
-export type RaidTypeId = 'wolves' | 'bandits' | 'danes';
+export type RaidTypeId = 'wolves' | 'bandits' | 'danes' | 'deserters';
 
 export type RaidEnemyArchetypeId =
   | 'wolf'
   | 'bandit_spear'
   | 'bandit_archer'
+  | 'deserter_veteran'
+  | 'deserter_archer'
   | 'dane_raider'
   | 'dane_jarl';
 
@@ -88,6 +90,36 @@ export const RAID_ENEMY_ARCHETYPES: Readonly<Record<RaidEnemyArchetypeId, RaidEn
     isWolf: false,
     isLeader: false,
     cloakColor: '#78251e',
+    shieldColor: null,
+  },
+  deserter_veteran: {
+    id: 'deserter_veteran',
+    label: 'Дезертир-латник',
+    maxHp: 82,
+    attack: 14,
+    defense: 9,
+    speed: 2.6,
+    range: 1.3,
+    attackIntervalSec: 1.3,
+    isRanged: false,
+    isWolf: false,
+    isLeader: false,
+    cloakColor: '#663128',
+    shieldColor: '#7b5334',
+  },
+  deserter_archer: {
+    id: 'deserter_archer',
+    label: 'Дезертир-стрелок',
+    maxHp: 64,
+    attack: 11,
+    defense: 6,
+    speed: 2.5,
+    range: 6.4,
+    attackIntervalSec: 1.7,
+    isRanged: true,
+    isWolf: false,
+    isLeader: false,
+    cloakColor: '#572c26',
     shieldColor: null,
   },
   dane_raider: {
@@ -174,6 +206,23 @@ export const RAIDS_CONFIG: Readonly<Record<RaidTypeId, RaidTypeConfig>> = {
     lootEquipmentPool: ['sax', 'sword', 'roundShield', 'chainmail', 'helmet'],
     summary: 'Закалённые морские воины в кольчугах со щитами. Не ходят в походы зимой из-за льда на реке.',
   },
+  deserters: {
+    id: 'deserters',
+    title: 'Мародёры-дезертиры',
+    origin: 'road',
+    originLabel: 'Граница воюющего удела',
+    minTier: 1,
+    winterAllowed: true,
+    seasonWeights: { spring: 0, summer: 0, autumn: 0, winter: 0 },
+    minCount: 2,
+    maxCount: 4,
+    pfennigsPerEnemy: 18,
+    hidesPerEnemy: 0,
+    canCapturePrisoners: true,
+    prisonerRansomPf: 34,
+    lootEquipmentPool: ['spear', 'sax', 'roundShield', 'gambeson', 'helmet'],
+    summary: 'Хорошо вооружённые беглые солдаты из воюющего удела. Низкий боевой дух — быстро бегут при потерях или атаке псов.',
+  },
 };
 
 export const RAID_TYPE_ORDER: readonly RaidTypeId[] = ['wolves', 'bandits', 'danes'];
@@ -213,12 +262,12 @@ export const COMBAT_RULES = {
   bannerPickupSeconds: 2.0,
   casualtyMoraleThreshold: 0.4,
   routMoraleThreshold: 15,
-  raidBaseIntervalDays: { 1: 30, 2: 24, 3: 20, 4: 18 } as Readonly<Record<1 | 2 | 3 | 4, number>>,
+  raidBaseIntervalDays: { 1: 30, 2: 24, 3: 20, 4: 18, 5: 16 } as Readonly<Record<1 | 2 | 3 | 4 | 5, number>>,
 } as const;
 
 export function computeScaledRaidCount(
   type: RaidTypeId,
-  tier: 1 | 2 | 3 | 4,
+  tier: 1 | 2 | 3 | 4 | 5,
   population: number,
   seed = 1,
 ): number {

@@ -7,8 +7,10 @@ import {
   ECONOMY_RULES,
   type ResourceInventory,
 } from '../data/resourcesConfig';
+import { getEffectiveBuildingCost, isBuildingAllowedInBiome } from './buildingBiomeRules';
 import { getEffectiveFootprint, type BuildingPlacementOptions } from './buildingPlacement';
 import { getTerrainAt, type WorldMap } from './mapGen';
+import { getSettlementReligion, isBuildingAllowedForReligion } from './religion';
 import type { BuildingInstance, SettlementState } from './settlement';
 
 export interface ResourceCheckResult {
@@ -96,6 +98,8 @@ export function validateBuildingPlacement(
   options?: BuildingPlacementOptions,
 ): PlacementValidation {
   const cfg = BUILDINGS_CONFIG[typeId];
+  const biomeCheck = isBuildingAllowedInBiome(typeId, map.biomeId);
+  if (!biomeCheck.ok) return { valid: false, reason: biomeCheck.reason };
   const { width, height } = getEffectiveFootprint(typeId, options?.orientation, options?.fieldSize);
 
   if (x < 1 || y < 1 || x + width >= map.width - 1 || y + height >= map.height - 1) {
@@ -157,7 +161,7 @@ export function findNearestValidPierPlacement(
   map: WorldMap,
   buildings: readonly BuildingInstance[],
   nearTile: { readonly x: number; readonly y: number },
-  typeId: 'river_pier' | 'river_shipyard' = 'river_pier',
+  typeId: 'river_pier' | 'river_shipyard' | 'guild_port' = 'river_pier',
 ): { readonly x: number; readonly y: number } | null {
   const cfg = BUILDINGS_CONFIG[typeId];
   for (let radius = 0; radius <= 18; radius += 1) {
@@ -243,22 +247,25 @@ export function placeBuildingConstruction(
 ): PlaceBuildingResult {
   const cfg = BUILDINGS_CONFIG[typeId];
   if (cfg.tier > settlement.settlementTier) {
-    return {
-      ok: false,
-      error:
-        cfg.tier === 4
+    const tierMsg =
+      cfg.tier === 5
+        ? 'Требуется статус «Герцогская столица» (Тир 5)'
+        : cfg.tier === 4
           ? 'Требуется статус «Торговый град» (Тир 4)'
           : cfg.tier === 3
             ? 'Требуется статус «Деревянный бург» (Тир 3)'
-            : 'Требуется статус «Укреплённый двор» (Тир 2)',
-    };
+            : 'Требуется статус «Укреплённый двор» (Тир 2)';
+    return { ok: false, error: tierMsg };
   }
+  const relCheck = isBuildingAllowedForReligion(typeId, getSettlementReligion(settlement));
+  if (!relCheck.ok) return { ok: false, error: relCheck.reason };
   const footprint = getEffectiveFootprint(typeId, options?.orientation, options?.fieldSize);
   const placement = validateBuildingPlacement(map, settlement.buildings, typeId, x, y, options);
   if (!placement.valid) {
     return { ok: false, error: placement.reason ?? 'Недопустимое место для стройки' };
   }
-  if (!hasEnoughResources(settlement.resources, cfg.cost).ok) {
+  const cost = getEffectiveBuildingCost(typeId, map.biomeId, settlement.culture);
+  if (!hasEnoughResources(settlement.resources, cost).ok) {
     return { ok: false, error: 'Недостаточно материалов для строительства' };
   }
   const { id, ordinal } = nextBuildingId(settlement.buildings, typeId);
@@ -270,9 +277,9 @@ export function placeBuildingConstruction(
 
   const nextResources: ResourceInventory = {
     ...settlement.resources,
-    logs: round2(settlement.resources.logs - cfg.cost.logs),
-    stone: round2(settlement.resources.stone - cfg.cost.stone),
-    clay: round2(settlement.resources.clay - cfg.cost.clay),
+    logs: round2(settlement.resources.logs - cost.logs),
+    stone: round2(settlement.resources.stone - cost.stone),
+    clay: round2(settlement.resources.clay - cost.clay),
   };
 
   return {
@@ -297,12 +304,12 @@ export function cancelBuildingConstruction(
     return settlement;
   }
 
-  const cfg = BUILDINGS_CONFIG[target.typeId];
+  const cost = getEffectiveBuildingCost(target.typeId, settlement.biomeId, settlement.culture);
   const nextResources: ResourceInventory = {
     ...settlement.resources,
-    logs: round2(settlement.resources.logs + cfg.cost.logs),
-    stone: round2(settlement.resources.stone + cfg.cost.stone),
-    clay: round2(settlement.resources.clay + cfg.cost.clay),
+    logs: round2(settlement.resources.logs + cost.logs),
+    stone: round2(settlement.resources.stone + cost.stone),
+    clay: round2(settlement.resources.clay + cost.clay),
   };
 
   return {
@@ -334,17 +341,8 @@ export function advanceConstructionSites(
         progress: 1,
       };
     }
-    return {
-      ...b,
-      progress: nextProgress,
-    };
+    return { ...b, progress: nextProgress };
   });
-
-  if (!changed) {
-    return settlement;
-  }
-  return {
-    ...settlement,
-    buildings: nextBuildings,
-  };
+  if (!changed) return settlement;
+  return { ...settlement, buildings: nextBuildings };
 }

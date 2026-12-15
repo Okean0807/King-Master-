@@ -1,4 +1,5 @@
 import type { HudAlertKind } from '../sim/alerts';
+import { getDisasterFocusTile } from '../sim/disasterTypes';
 import { useGameStore } from '../store/gameStore';
 
 function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
@@ -16,10 +17,15 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
       </svg>
     );
   }
-  if (kind === 'dynasty_mentor') {
+  if (kind === 'dynasty_mentor' || kind === 'vassal_disloyal') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
-        <path d="M2.5 11.5L3.8 5.2L6.8 8L8 4L9.2 8L12.2 5.2L13.5 11.5H2.5Z" fill="#d7ad5c" stroke="#24190e" strokeWidth="0.9" />
+        <path
+          d="M2.5 11.5L3.8 5.2L6.8 8L8 4L9.2 8L12.2 5.2L13.5 11.5H2.5Z"
+          fill={kind === 'vassal_disloyal' ? '#e46254' : '#d7ad5c'}
+          stroke="#24190e"
+          strokeWidth="0.9"
+        />
       </svg>
     );
   }
@@ -42,12 +48,12 @@ function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
       </svg>
     );
   }
-  if (kind === 'firewood_winter') {
+  if (kind === 'firewood_winter' || kind === 'disaster') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
         <path
           d="M8.5 2C11.5 5.2 12.2 7.8 11.4 10.6C10.8 12.5 9.6 13.8 8 13.8C5.4 13.8 4 11.8 4.4 9.2C4.8 7.1 6.4 5.4 7.2 4.2C7.4 5.5 8.1 6.1 8.5 6.4C8.9 5 8.8 3.6 8.5 2Z"
-          fill="#e28743"
+          fill={kind === 'disaster' ? '#f0a642' : '#e28743'}
         />
       </svg>
     );
@@ -101,7 +107,11 @@ export function AlertsColumn() {
   const openTradePanel = useGameStore((s) => s.openTradePanel);
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
+  const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
   const focusActiveRaid = useGameStore((s) => s.focusActiveRaid);
+  const requestCenterOn = useGameStore((s) => s.requestCenterOn);
+  const map = useGameStore((s) => s.map);
+  const settlement = useGameStore((s) => s.settlement);
 
   return (
     <aside
@@ -126,6 +136,12 @@ export function AlertsColumn() {
             onClick={(e) => {
               if (alert.kind === 'raid_active') {
                 focusActiveRaid();
+              } else if (alert.kind === 'disaster') {
+                const spot = getDisasterFocusTile(map, settlement);
+                if (spot) requestCenterOn({ x: spot.x, y: spot.y });
+                else toggleWarehouse();
+              } else if (alert.kind === 'vassal_disloyal') {
+                toggleWorldMap();
               } else if (alert.kind === 'dynasty_mentor') {
                 toggleDynastyModal();
               } else if (alert.kind === 'merchant') {

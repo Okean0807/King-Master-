@@ -8,6 +8,7 @@ import {
   type FeudalTitleMeta,
   type MentorPathId,
 } from '../data/dynastyConfig';
+import type { VillagerGenes } from '../data/geneticsConfig';
 import type { SocialEstateId } from '../data/villagersConfig';
 
 export interface DynastyStats {
@@ -38,6 +39,14 @@ export interface DynastyMember {
   readonly tunicColor: string;
   readonly cloakColor: string;
   readonly hasBeard: boolean;
+  readonly clanId?: string;
+  readonly fatherId?: string | null;
+  readonly motherId?: string | null;
+  readonly genes?: VillagerGenes;
+  readonly biologicalFatherId?: string;
+  readonly isBastard?: boolean;
+  readonly isSecretBastard?: boolean;
+  readonly inbreedingCoeff?: number;
 }
 
 export interface MarriageCandidate {
@@ -82,6 +91,8 @@ export interface DynastyState {
   readonly yearsRuled: number;
   readonly rngCounter: number;
   readonly chronicle: readonly DynastyChronicleEntry[];
+  readonly piety?: number;
+  readonly excommunicated?: boolean;
   readonly extinct: boolean;
   readonly extinctCause: string | null;
 }
@@ -102,7 +113,12 @@ export function getAgeStage(age: number): AgeStageId {
   return getAgeStageMeta(age).id;
 }
 
-export function getFeudalTitle(settlementTier: 1 | 2 | 3 | 4, prestige: number): FeudalTitleMeta {
+export function getFeudalTitle(
+  settlementTier: 1 | 2 | 3 | 4 | 5,
+  prestige: number,
+  hasPfalz = false,
+): FeudalTitleMeta {
+  if (hasPfalz) return FEUDAL_TITLES[FEUDAL_TITLES.length - 1];
   let best = FEUDAL_TITLES[0];
   for (const title of FEUDAL_TITLES) {
     if (settlementTier >= title.minTier && prestige >= title.minPrestige) {
@@ -112,8 +128,12 @@ export function getFeudalTitle(settlementTier: 1 | 2 | 3 | 4, prestige: number):
   return best;
 }
 
-export function getFeudalTitleId(settlementTier: 1 | 2 | 3 | 4, prestige: number): FeudalTitleId {
-  return getFeudalTitle(settlementTier, prestige).id;
+export function getFeudalTitleId(
+  settlementTier: 1 | 2 | 3 | 4 | 5,
+  prestige: number,
+  hasPfalz = false,
+): FeudalTitleId {
+  return getFeudalTitle(settlementTier, prestige, hasPfalz).id;
 }
 
 export function getRulerModifiers(dynasty: DynastyState): {

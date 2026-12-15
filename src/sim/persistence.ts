@@ -1,14 +1,20 @@
 import { DEFAULT_BIOME_ID, isValidBiomeId, type BiomeId } from '../data/biomesConfig';
+import { CULTURES_CONFIG, DEFAULT_CULTURE_ID, isValidCultureId, type CultureId, type ReligionId } from '../data/culturesConfig';
+import type { TitheModeId } from '../data/religionConfig';
 import { EQUIPMENT_CONFIG, type EquipmentItemId } from '../data/equipmentConfig';
 import { ECONOMY_RULES } from '../data/resourcesConfig';
 import type { GlobalPriorityId } from '../data/villagersConfig';
 import { DEFAULT_MAP_SEED, SPEED_OPTIONS, type SimSpeed } from '../data/worldConfig';
 import type { ArmoryCraftJob } from './armory';
 import { normalizeEquipmentStock } from './armory';
+import { normalizeEnvironmentState } from './disasterTypes';
 import { normalizeDynastyState } from './dynasty';
+import { normalizeSettlementGenetics } from './geneticsRegistry';
 import { normalizeFieldPlot, type FieldPlotState } from './farming';
+import { normalizeAnimalRecords, syncHerdAndDogsFromAnimals } from './animalBreeding';
 import { normalizeDogs } from './kennel';
 import { normalizeLivestockHerd } from './livestock';
+import { normalizeRelationships } from './relationships';
 import { normalizeWatchtowerGarrisons } from './watchtower';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
 import {
@@ -156,6 +162,9 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
           buildingsBuiltCount: isFiniteNum(s.stats.buildingsBuiltCount)
             ? s.stats.buildingsBuiltCount
             : 0,
+          raidsRepelled: isFiniteNum(s.stats.raidsRepelled)
+            ? Math.max(0, Math.floor(s.stats.raidsRepelled))
+            : 0,
           lastDeathCause:
             s.stats.lastDeathCause === 'starvation'
               ? ('starvation' as const)
@@ -183,9 +192,23 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
         )
       : [];
 
+    const normHerd = normalizeLivestockHerd(s.livestock);
+    const normSquads = normalizeSquads(s.squads);
+    const normDogs = normalizeDogs(s.dogs, normSquads);
+    const animals = normalizeAnimalRecords(s.animals, normHerd, normDogs, mapSeed);
+    const syncedAnimals = animals.length > 0 ? syncHerdAndDogsFromAnimals(animals, normDogs) : null;
+    const settlementBiomeId: BiomeId = isValidBiomeId(s.biomeId) ? s.biomeId : biomeId;
+    const culture: CultureId = isValidCultureId(s.culture) ? s.culture : DEFAULT_CULTURE_ID;
+    const religion: ReligionId = s.religion === 'norse_pagan' || s.religion === 'slavic_pagan' || s.religion === 'christian' ? s.religion : CULTURES_CONFIG[culture].defaultReligion;
+    const titheMode: TitheModeId = s.titheMode === 'diocese' ? 'diocese' : 'eigenkirche';
     const settlement: SettlementState = {
+      biomeId: settlementBiomeId,
+      culture,
+      religion,
+      titheMode,
       population: villagers.length,
-      settlementTier: s.settlementTier === 4 ? 4 : s.settlementTier === 3 ? 3 : s.settlementTier === 2 ? 2 : 1,
+      settlementTier:
+        s.settlementTier === 5 ? 5 : s.settlementTier === 4 ? 4 : s.settlementTier === 3 ? 3 : s.settlementTier === 2 ? 2 : 1,
       resources,
       equipmentStock: normalizeEquipmentStock(s.equipmentStock),
       armoryActiveJob,
@@ -213,7 +236,8 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       lastImmigrantDay: isFiniteNum(s.lastImmigrantDay) ? s.lastImmigrantDay : null,
       lastImmigrantVillagerId:
         typeof s.lastImmigrantVillagerId === 'string' ? s.lastImmigrantVillagerId : null,
-      livestock: normalizeLivestockHerd(s.livestock),
+      livestock: syncedAnimals ? syncedAnimals.livestock : normHerd,
+      animals,
       livestockStarving: Boolean(s.livestockStarving),
       pigBreedProgress: isFiniteNum(s.pigBreedProgress) ? Math.max(0, Math.floor(s.pigBreedProgress)) : 0,
       lastFeastDay: isFiniteNum(s.lastFeastDay) ? s.lastFeastDay : null,
@@ -224,16 +248,16 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       militiaActive: Boolean(s.militiaActive),
       militiaPreviousRoles: normalizeMilitiaPreviousRoles(s.militiaPreviousRoles),
       militiaIssuedGear: normalizeMilitiaIssuedGear(s.militiaIssuedGear),
-      squads: normalizeSquads(s.squads),
+      squads: normSquads,
       mercenaryOffers: normalizeMercenaryOffers(s.mercenaryOffers) ?? buildSeasonalMercenaryOffers(buildings, 1),
       mercenaryUnpaidDays: isFiniteNum(s.mercenaryUnpaidDays) ? Math.max(0, Math.floor(s.mercenaryUnpaidDays)) : 0,
       mercenaryDebtPfennigs: isFiniteNum(s.mercenaryDebtPfennigs) ? Math.max(0, s.mercenaryDebtPfennigs) : 0,
       watchtowerGarrisons: normalizeWatchtowerGarrisons(s.watchtowerGarrisons, buildings, villagers),
-      dogs: normalizeDogs(s.dogs, normalizeSquads(s.squads)),
+      dogs: syncedAnimals ? syncedAnimals.dogs : normDogs,
       activeRaid: null,
       pendingRaidWarning:
         isRecord(s.pendingRaidWarning) &&
-        (s.pendingRaidWarning.type === 'wolves' || s.pendingRaidWarning.type === 'bandits' || s.pendingRaidWarning.type === 'danes') &&
+        (s.pendingRaidWarning.type === 'wolves' || s.pendingRaidWarning.type === 'bandits' || s.pendingRaidWarning.type === 'danes' || s.pendingRaidWarning.type === 'deserters') &&
         isFiniteNum(s.pendingRaidWarning.arrivalDay)
           ? {
               type: s.pendingRaidWarning.type,
@@ -250,8 +274,15 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       nextHistoricalEventDay: isFiniteNum(s.nextHistoricalEventDay) ? Math.max(1, Math.floor(s.nextHistoricalEventDay)) : Math.max(18, Math.floor(parsed.lastProcessedDay) + 16),
       eventWorkSpeedMult: isFiniteNum(s.eventWorkSpeedMult) && s.eventWorkSpeedMult > 0 ? Math.min(2, s.eventWorkSpeedMult) : 1,
       eventWorkSpeedUntilDay: isFiniteNum(s.eventWorkSpeedUntilDay) ? Math.floor(s.eventWorkSpeedUntilDay) : null,
-      riverBoatsCount: isFiniteNum(s.riverBoatsCount) ? Math.max(0, Math.min(6, Math.floor(s.riverBoatsCount))) : 0,
+      riverBoatsCount: isFiniteNum(s.riverBoatsCount) ? Math.max(0, Math.min(10, Math.floor(s.riverBoatsCount))) : 0,
       worldMap: normalizeWorldMapState(s.worldMap, mapSeed),
+      environment: normalizeEnvironmentState(s.environment),
+      relationships: normalizeRelationships(s.relationships),
+      ...(isFiniteNum(s.sacrificeMoraleUntilDay) ? { sacrificeMoraleUntilDay: Math.max(0, Math.floor(s.sacrificeMoraleUntilDay)) } : {}),
+      ...(isFiniteNum(s.bishopAidCooldownUntilDay) ? { bishopAidCooldownUntilDay: Math.max(0, Math.floor(s.bishopAidCooldownUntilDay)) } : {}),
+      ...(typeof s.paganApostate === 'boolean' ? { paganApostate: s.paganApostate } : {}),
+      ...(isFiniteNum(s.religionUnrestUntilDay) ? { religionUnrestUntilDay: Math.max(0, Math.floor(s.religionUnrestUntilDay)) } : {}),
+      ...(isFiniteNum(s.bishopPunitiveRaidDay) ? { bishopPunitiveRaidDay: Math.max(0, Math.floor(s.bishopPunitiveRaidDay)) } : {}),
       stats,
       outcome: normalizeOutcome(s.outcome),
     };
@@ -265,7 +296,7 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       lastProcessedDay: Math.floor(parsed.lastProcessedDay),
       lastMealSlot: Math.floor(parsed.lastMealSlot),
       speed,
-      settlement,
+      settlement: normalizeSettlementGenetics(settlement, s.clans, s.genealogy, mapSeed),
     };
   } catch {
     return null;

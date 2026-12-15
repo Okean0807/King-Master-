@@ -1,6 +1,7 @@
 import type { SquadStanceId } from '../data/armyConfig';
 import { DOGS_CONFIG, DOG_NAMES, KENNEL_RULES, type DogTypeId } from '../data/dogsConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
+import { createAnimalRecord, getAnimalTraitBonuses, type AnimalRecord } from './animalBreeding';
 import { appendEventLogs, round2 } from './economyHelpers';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
 import type { SquadState } from './squads';
@@ -87,15 +88,16 @@ export function buyDog(
     kind: 'trade',
     text: `Псарня: куплена ${cfg.name.toLowerCase()} «${dog.name}» (−${cfg.pricePfennigs} пф.).`,
   };
+  const dogRec = createAnimalRecord(id, 'dog', ordinal % 2 === 0 ? 'female' : 'male', 'adult', dayNumber * 19 + ordinal, {
+    dogRole: type, name: dog.name, squadId: null, trainingTarget: type,
+  });
   return {
     ok: true,
     settlement: {
       ...settlement,
-      resources: {
-        ...settlement.resources,
-        pfennigs: round2(settlement.resources.pfennigs - cfg.pricePfennigs),
-      },
+      resources: { ...settlement.resources, pfennigs: round2(settlement.resources.pfennigs - cfg.pricePfennigs) },
       dogs: [...settlement.dogs, dog],
+      animals: [...(settlement.animals ?? []), dogRec],
       eventLog: appendEventLogs(settlement.eventLog, [log]),
     },
   };
@@ -119,6 +121,7 @@ export function releaseDog(
     settlement: {
       ...settlement,
       dogs: settlement.dogs.filter((d) => d.id !== dogId),
+      animals: (settlement.animals ?? []).filter((a) => a.id !== dogId),
       eventLog: appendEventLogs(settlement.eventLog, [log]),
     },
   };
@@ -142,15 +145,17 @@ export function assignWarDogToSquad(
     settlement: {
       ...settlement,
       dogs: settlement.dogs.map((d) => (d.id === dogId ? { ...d, squadId } : d)),
+      animals: (settlement.animals ?? []).map((a) => (a.id === dogId ? { ...a, squadId } : a)),
     },
   };
 }
 
-export function getHuntingDogModifiers(dogs: readonly DogInstance[]): HuntingDogModifiers {
+export function getHuntingDogModifiers(dogs: readonly DogInstance[], animals?: readonly AnimalRecord[]): HuntingDogModifiers {
   const huntingDogCount = dogs.filter((d) => d.type === 'hunting').length;
+  const trackerBonusPct = animals ? getAnimalTraitBonuses(animals).trackerCount * 25 : 0;
   const bonusPct = Math.min(
-    KENNEL_RULES.huntingMaxSpeedBonusPct,
-    huntingDogCount * KENNEL_RULES.huntingSpeedBonusPct,
+    KENNEL_RULES.huntingMaxSpeedBonusPct + 35,
+    huntingDogCount * KENNEL_RULES.huntingSpeedBonusPct + trackerBonusPct,
   );
   return {
     huntingDogCount,
@@ -170,14 +175,17 @@ export function getWarDogSquadBonus(
   stance: SquadStanceId,
 ): WarDogSquadBonus {
   const warDogs = getSquadWarDogs(settlement, squadId);
+  const warDogIds = new Set(warDogs.map((d) => d.id));
+  const sqAnimals = (settlement.animals ?? []).filter((a) => warDogIds.has(a.id));
+  const traits = getAnimalTraitBonuses(sqAnimals);
   const warDogCount = warDogs.length;
   const perDog =
     KENNEL_RULES.warDogBaseCombatPower + (stance === 'charge' ? KENNEL_RULES.warDogChargeBonusPower : 0);
   return {
     warDogCount,
     combatPowerBonus: warDogCount * perDog,
-    enemyMoralePenaltyPct: warDogCount * KENNEL_RULES.warDogEnemyMoralePenaltyPct,
-    wolfBonusPct: warDogCount > 0 ? KENNEL_RULES.warDogWolfBonusPct : 0,
+    enemyMoralePenaltyPct: warDogCount * KENNEL_RULES.warDogEnemyMoralePenaltyPct + traits.fierceCount * 15,
+    wolfBonusPct: warDogCount > 0 ? KENNEL_RULES.warDogWolfBonusPct + traits.wolfhoundCount * 100 : 0,
   };
 }
 
@@ -230,17 +238,15 @@ export function addDevKennelDogsState(
   }
   const template: readonly DogTypeId[] = ['hunting', 'hunting', 'war', 'war'];
   const nextDogs = [...settlement.dogs];
+  const nextAnimals = [...(settlement.animals ?? [])];
   let addedCount = 0;
   for (const type of template) {
     if (addedCount >= freeSlots) break;
     const { id, ordinal } = nextDogId(nextDogs);
-    nextDogs.push({
-      id,
-      type,
-      name: pickDogName(type, ordinal),
-      squadId: type === 'war' ? 'squad-1' : null,
-      hungryDays: 0,
-    });
+    const name = pickDogName(type, ordinal);
+    const squadId = type === 'war' ? 'squad-1' : null;
+    nextDogs.push({ id, type, name, squadId, hungryDays: 0 });
+    nextAnimals.push(createAnimalRecord(id, 'dog', ordinal % 2 === 0 ? 'female' : 'male', 'adult', dayNumber + ordinal, { dogRole: type, name, squadId, trainingTarget: type }));
     addedCount += 1;
   }
   const log: SettlementEventLogEntry = {
@@ -251,7 +257,7 @@ export function addDevKennelDogsState(
   };
   return {
     addedCount,
-    settlement: { ...settlement, dogs: nextDogs, eventLog: appendEventLogs(settlement.eventLog, [log]) },
+    settlement: { ...settlement, dogs: nextDogs, animals: nextAnimals, eventLog: appendEventLogs(settlement.eventLog, [log]) },
   };
 }
 

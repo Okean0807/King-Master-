@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { playSound, soundEngine } from './audio/soundEngine';
 import { CanvasRenderer } from './render/CanvasRenderer';
+import { spriteAtlas } from './render/spriteLoader';
 import { useGameStore } from './store/gameStore';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { GenieScoutModal } from './ui/GenieScoutModal';
@@ -12,11 +14,33 @@ function GameShell() {
   const phase = useGameStore((s) => s.phase);
 
   useEffect(() => {
+    void spriteAtlas.loadManifest();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const renderer = new CanvasRenderer(canvas);
     return () => {
       renderer.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onUnlock = () => {
+      soundEngine.unlock();
+    };
+    const onClick = (e: MouseEvent) => {
+      soundEngine.unlock();
+      const target = e.target instanceof Element ? e.target.closest('button') : null;
+      if (!target || (target as HTMLButtonElement).disabled) return;
+      if (target.getAttribute('data-no-click-sfx') === '1') return;
+      playSound('uiClick');
+    };
+    window.addEventListener('pointerdown', onUnlock, { passive: true });
+    window.addEventListener('keydown', onUnlock, { passive: true });
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('pointerdown', onUnlock);
+      window.removeEventListener('keydown', onUnlock);
+      document.removeEventListener('click', onClick, true);
     };
   }, []);
 

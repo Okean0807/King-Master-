@@ -8,6 +8,7 @@ import {
 } from '../sim/progression';
 import { useGameStore } from '../store/gameStore';
 import { Tier3UpgradeCard, Tier4UpgradeCard } from './Tier3UpgradeSection';
+import { Tier5UpgradeCard } from './Tier5UpgradeCard';
 
 export function TierStatusCard() {
   const settlement = useGameStore((s) => s.settlement);
@@ -125,9 +126,16 @@ export function TierStatusCard() {
           </div>
           <Tier4UpgradeCard testIdPrefix="status" />
         </div>
+      ) : settlement.settlementTier === 4 ? (
+        <div className="space-y-2">
+          <div className="text-[11px] text-[#f0cf88]">
+            Открыты постройки Тира 4 (Каменная стена, Бергфрид, Таможенная застава, Речная верфь) и Primogenitur.
+          </div>
+          <Tier5UpgradeCard testIdPrefix="status" />
+        </div>
       ) : (
-        <div className="text-[11px] text-[#f0cf88]">
-          Поселение возведено в Торговый град (Тир 4). Открыты Каменная стена, Бергфрид, Таможенная застава, Речная верфь и закон первородства (Primogenitur).
+        <div className="text-[11px] text-[#fae09b]">
+          Поселение возведено в Герцогскую столицу (Pfalz, Тир 5). Открыты Каменный Пфальц, Собор, Монетный двор (Münzrecht) и Гильдейский порт.
         </div>
       )}
     </section>

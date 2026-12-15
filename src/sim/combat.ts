@@ -1,9 +1,15 @@
 import { COMBAT_RULES } from '../data/raidsConfig';
+import { getSquadAvailableAbility, resolveZeroHpSurvival, triggerSquadCombatAbility } from './combatAbilities';
+import { getCultureWarhorseMult } from './cultureModifiers';
+import { shouldDeserterFleeCombat } from './deserters';
+import { getAnimalTraitBonuses } from './animalBreeding';
 import { getSquadWarDogs } from './kennel';
 import type { WorldMap } from './mapGen';
 import type { ActiveRaidState, RaidEnemy, RaidProjectile } from './raids';
 import type { BuildingInstance, SettlementState } from './settlement';
-import { isOnMilitaryDuty, selectBestBannerBearer, type SquadState } from './squads';
+import { getSacrificeMoraleBonus } from './religion';
+import { hasCombatBrotherhood } from './relationships';
+import { getSquadMembers, isOnMilitaryDuty, selectBestBannerBearer, type SquadState } from './squads';
 import { isPointPassable } from './villagerMovement';
 import type { Villager } from './villagers';
 import {
@@ -48,11 +54,11 @@ export function stepActiveRaidCombat(
     ? { x: speicher.x + speicher.width * 0.5, y: speicher.y + speicher.height * 0.5 }
     : { x: map.landmarks.clearingCenter.x + 0.5, y: map.landmarks.clearingCenter.y + 0.5 };
 
-  const nextVillagers: Mut<Villager>[] = settlement.villagers.map((v) => ({ ...v }));
+  let nextVillagers: Mut<Villager>[] = settlement.villagers.map((v) => ({ ...v }));
   const villagerById = new Map(nextVillagers.map((v) => [v.id, v]));
   let nextBuildings: Mut<BuildingInstance>[] = settlement.buildings.map((b) => ({ ...b }));
   let nextSquads: SquadState[] = settlement.squads.map((sq) => ({ ...sq }));
-  const nextEnemies: Mut<RaidEnemy>[] = raid.enemies.map((e) => ({ ...e }));
+  let nextEnemies: Mut<RaidEnemy>[] = raid.enemies.map((e) => ({ ...e }));
   const nextProjectiles: RaidProjectile[] = raid.projectiles
     .map((p) => ({ ...p, progress: p.progress + dtSimSec * 3.4 }))
     .filter((p) => p.progress < 1);
@@ -61,6 +67,7 @@ export function stepActiveRaidCombat(
   let lootedGrainKg = raid.lootedGrainKg;
   const deadIds = new Set<string>();
   const woundedIds = new Set<string>();
+  const fledIds = new Set<string>();
   const seedBase = Math.floor((raid.elapsedSec + dtSimSec) * 100) + dayNumber * 37;
 
   // 1. Update fallen banners pickup timers (2s pickup by nearest living member)
@@ -80,11 +87,38 @@ export function stepActiveRaidCombat(
     return sq;
   });
 
-  // 2. Defenders & Watchtower archers attack enemies
-  const totalWarDogs = settlement.dogs.filter((d) => d.type === 'war').length;
-  if (totalWarDogs > 0 && nextEnemies.length > 0) {
-    enemyMorale = Math.max(0, enemyMorale - totalWarDogs * COMBAT_RULES.warDogMoraleDrainPerSec * dtSimSec * 0.45);
+  // 1b. Tick squad ability cooldowns & AI auto-cast in critical combat moments
+  nextSquads = nextSquads.map((sq) => {
+    const cd = Math.max(0, (sq.abilityCooldownSec ?? 0) - dtSimSec);
+    const activeTimer = Math.max(0, (sq.activeAbilityTimerSec ?? 0) - dtSimSec);
+    return { ...sq, abilityCooldownSec: cd, activeAbilityTimerSec: activeTimer, activeAbilityId: activeTimer > 0 ? sq.activeAbilityId : null };
+  });
+  for (const sq of nextSquads) {
+    if ((sq.abilityCooldownSec ?? 0) > 0 || nextEnemies.length === 0) continue;
+    const members = getSquadMembers({ ...settlement, villagers: nextVillagers, squads: nextSquads }, sq.id);
+    const ab = getSquadAvailableAbility(members, sq.bannerBearerId);
+    if (!ab) continue;
+    const avgMood = members.reduce((s, m) => s + m.needs.mood, 0) / Math.max(1, members.length);
+    const closeEnemy = nextEnemies.some((e) => e.hp > 0 && members.some((m) => Math.hypot(e.x - m.x, e.y - m.y) <= (ab === 'arrow_volley' ? 9 : 4.2)));
+    if ((ab === 'war_cry' && (avgMood < 68 || closeEnemy)) || ((ab === 'shield_bash' || ab === 'arrow_volley') && closeEnemy)) {
+      const triggered = triggerSquadCombatAbility({ ...settlement, villagers: nextVillagers, squads: nextSquads, activeRaid: { ...raid, enemies: nextEnemies, enemyMorale } }, sq.id, dayNumber);
+      if (triggered.ok && triggered.settlement.activeRaid) {
+        nextSquads = [...triggered.settlement.squads];
+        nextEnemies = triggered.settlement.activeRaid.enemies.map((e) => ({ ...e }));
+        nextVillagers = triggered.settlement.villagers.map((v) => ({ ...v }));
+        enemyMorale = triggered.settlement.activeRaid.enemyMorale;
+      }
+    }
   }
+
+  // 2. Defenders & Watchtower archers attack enemies
+  const animalBonuses = getAnimalTraitBonuses(settlement.animals);
+  const totalWarDogs = settlement.dogs.filter((d) => d.type === 'war').length;
+  const isDeserterRaid = raid.type === 'deserters';
+  if ((totalWarDogs > 0 || animalBonuses.fierceCount > 0) && nextEnemies.length > 0) {
+    enemyMorale = Math.max(0, enemyMorale - (totalWarDogs + animalBonuses.fierceCount * 0.75) * COMBAT_RULES.warDogMoraleDrainPerSec * dtSimSec * (isDeserterRaid ? 0.85 : 0.45));
+  }
+  const hasPlayerLosses = raid.playerDeadNames.length > 0 || raid.playerWoundedNames.length > 0;
 
   for (let i = 0; i < nextVillagers.length; i += 1) {
     const v = nextVillagers[i];
@@ -92,8 +126,18 @@ export function stepActiveRaidCombat(
     const towerType = garrisonTowerType.get(v.id);
     if (!towerType && !isOnMilitaryDuty(settlement, v)) continue;
     const sq = v.squadId ? squadById.get(v.squadId) : null;
+    if (!towerType && shouldDeserterFleeCombat(v, sq?.bannerMoralePenalty ?? 0, hasPlayerLosses)) {
+      fledIds.add(v.id);
+      const dx = villageGoal.x - v.x;
+      const dy = villageGoal.y - v.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.5) { v.x += (dx / dist) * Math.min(dist, 2.8 * dtSimSec); v.y += (dy / dist) * Math.min(dist, 2.8 * dtSimSec); }
+      continue;
+    }
     const dogs = sq ? getSquadWarDogs(settlement, sq.id).length : 0;
-    const prof = computeFighterCombatProfile(v, sq?.stance ?? 'shieldwall', towerType ?? false, dogs, againstWolves);
+    const sqMembers = sq ? nextVillagers.filter((m) => m.squadId === sq.id && m.health > 0) : [];
+    const bro = sq ? hasCombatBrotherhood(v, sqMembers, settlement.relationships) : false;
+    const prof = computeFighterCombatProfile(v, sq?.stance ?? 'shieldwall', towerType ?? false, dogs, againstWolves, bro, settlement.culture, getSacrificeMoraleBonus(settlement, dayNumber));
     let nearest: Mut<RaidEnemy> | null = null;
     let nearestDist = Infinity;
     for (const e of nextEnemies) {
@@ -103,24 +147,32 @@ export function stepActiveRaidCombat(
     }
     if (!nearest || nearestDist > prof.range) continue;
 
-    const dps = (prof.attack * 1.15) / Math.max(1, nearest.defense * 0.25 + 1);
+    const volleyBoost = prof.isRanged && sq?.activeAbilityId === 'arrow_volley' && (sq.activeAbilityTimerSec ?? 0) > 0 ? 1.85 : 1;
+    const mountBoost = !prof.isRanged && (v.role === 'retainer' || v.estate === 'edeling') ? 1 + Math.min(0.45, animalBonuses.warhorsePower * getCultureWarhorseMult(settlement.culture) * 0.015) : 1;
+    const effectiveDef = Math.max(0, nearest.defense * (1 - prof.armorPenBonus));
+    const shieldBreakMult = !prof.isRanged && nearest.defense >= 4 ? 1 + prof.shieldBreakerBonus : 1;
+    const dps = (prof.attack * 1.15 * volleyBoost * shieldBreakMult * mountBoost) / Math.max(1, effectiveDef * 0.25 + 1);
+    const prevHp = nearest.hp;
     nearest.hp = Math.max(0, nearest.hp - dps * dtSimSec);
-    if (prof.isRanged && detRoll(seedBase + i * 13) < dtSimSec * 1.1) {
+    if (prof.enemyIntimidate > 0) enemyMorale = Math.max(0, enemyMorale - prof.enemyIntimidate * dtSimSec * 0.35);
+    if (prof.isRanged && detRoll(seedBase + i * 13) < dtSimSec * 1.1 * volleyBoost) {
       nextProjectiles.push({
         id: `p-f-${seedBase}-${i}`,
         fromX: v.x, fromY: v.y, toX: nearest.x, toY: nearest.y, progress: 0,
-        color: '#f2d38a', isEnemy: false,
+        color: volleyBoost > 1 ? '#ffe394' : '#f2d38a', isEnemy: false,
       });
     }
-    if (nearest.hp <= 0 && nearest.isLeader) {
-      enemyMorale = Math.max(0, enemyMorale - 22);
+    if (prevHp > 0 && nearest.hp <= 0) {
+      nextVillagers[i].killsCount = (nextVillagers[i].killsCount ?? 0) + 1;
+      if (nearest.isLeader) enemyMorale = Math.max(0, enemyMorale - 22);
     }
   }
 
   // 3. Enemies move, attack fortifications or defenders, or rout
   const casualtiesRatio = 1 - nextEnemies.filter((e) => e.hp > 0).length / Math.max(1, raid.initialEnemyCount);
-  if (casualtiesRatio >= COMBAT_RULES.casualtyMoraleThreshold) {
-    enemyMorale = Math.max(0, enemyMorale - dtSimSec * 7.5);
+  const casualtyThreshold = isDeserterRaid ? 0.2 : COMBAT_RULES.casualtyMoraleThreshold;
+  if (casualtiesRatio >= casualtyThreshold) {
+    enemyMorale = Math.max(0, enemyMorale - dtSimSec * (isDeserterRaid ? 12.5 : 7.5));
   }
   const shouldRout = enemyMorale < COMBAT_RULES.routMoraleThreshold;
 
@@ -172,7 +224,9 @@ export function stepActiveRaidCombat(
     if (targetV && targetDist <= e.range) {
       if (e.attackCooldown <= 0) {
         const sq = targetV.squadId ? squadById.get(targetV.squadId) : null;
-        const prof = computeFighterCombatProfile(targetV, sq?.stance ?? 'shieldwall', garrisonTowerType.get(targetV.id) ?? false, 0, againstWolves);
+        const sqMembers = sq ? nextVillagers.filter((m) => m.squadId === sq.id && m.health > 0) : [];
+        const bro = sq ? hasCombatBrotherhood(targetV, sqMembers, settlement.relationships) : false;
+        const prof = computeFighterCombatProfile(targetV, sq?.stance ?? 'shieldwall', garrisonTowerType.get(targetV.id) ?? false, 0, againstWolves, bro);
         const blocked = detRoll(seedBase + i * 29) < prof.blockChance;
         if (!blocked) {
           const isCrit = detRoll(seedBase + i * 47) < 0.18;
@@ -181,11 +235,17 @@ export function stepActiveRaidCombat(
           targetV.health = Math.max(0, targetV.health - dmg);
           woundedIds.add(targetV.id);
           if (targetV.health <= 0) {
-            deadIds.add(targetV.id);
-            if (sq && sq.bannerBearerId === targetV.id) {
+            const surv = resolveZeroHpSurvival(targetV, dayNumber, seedBase + i * 17);
+            if (surv.survived) {
+              Object.assign(targetV, surv.villager);
+            } else {
+              deadIds.add(targetV.id);
+            }
+            if (!surv.survived && sq && sq.bannerBearerId === targetV.id) {
+              const penalty = prof.steadfast ? 0 : COMBAT_RULES.bannerFallMoralePenalty;
               nextSquads = nextSquads.map((s) =>
                 s.id === sq.id
-                  ? { ...s, bannerBearerId: null, droppedBannerPos: { x: targetV.x, y: targetV.y }, bannerPickupTimer: COMBAT_RULES.bannerPickupSeconds, bannerMoralePenalty: COMBAT_RULES.bannerFallMoralePenalty }
+                  ? { ...s, bannerBearerId: null, droppedBannerPos: { x: targetV.x, y: targetV.y }, bannerPickupTimer: COMBAT_RULES.bannerPickupSeconds, bannerMoralePenalty: penalty }
                   : s,
               );
             }
@@ -257,6 +317,7 @@ export function stepActiveRaidCombat(
         `Бой на локальной карте длился ${Math.max(1, Math.round(nextRaid.elapsedSec))} сек.`,
         `Повержено врагов: ${defeated}, обратилось в бегство: ${routedEscaped}.`,
       ],
+      fledIds,
     );
     return { settlement: finalized, battleEnded: true };
   }

@@ -6,6 +6,7 @@ import {
   type SaxonyFactionId,
   type SaxonyRegionId,
 } from '../data/saxonyMapConfig';
+import { getCapitalNodeCoords } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
 import type { WorldMapState } from '../sim/worldTick';
 
@@ -21,6 +22,10 @@ export interface BakedWorldMapLayers {
 }
 
 let cachedLayers: BakedWorldMapLayers | null = null;
+
+export function clearWorldMapBordersCache(): void {
+  cachedLayers = null;
+}
 
 function createOffscreen(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -140,7 +145,8 @@ export function getBakedWorldMapLayers(
     .map((n) => n.id)
     .sort()
     .join(',');
-  const key = `${season === 'winter' ? 'W' : 'S'}|${vassalIds}`;
+  const cap = getCapitalNodeCoords(worldMap);
+  const key = `${season === 'winter' ? 'W' : 'S'}|${cap.x},${cap.y}|${vassalIds}`;
   if (cachedLayers && cachedLayers.key === key) return cachedLayers;
 
   const isWinter = season === 'winter';
@@ -173,7 +179,9 @@ export function getBakedWorldMapLayers(
   const owners = SAXONY_NODES.filter((n) => n.kind !== 'bandit_camp').map((n) => {
     const rt = worldMap.nodes[n.id];
     const effectiveFaction: SaxonyFactionId = n.id === 'player_capital' || rt?.vassalized ? 'player' : n.faction;
-    return { id: n.id, x: n.x, y: n.y, faction: effectiveFaction, region: n.region as SaxonyRegionId };
+    const ox = n.id === 'player_capital' ? cap.x : n.x;
+    const oy = n.id === 'player_capital' ? cap.y : n.y;
+    return { id: n.id, x: ox, y: oy, faction: effectiveFaction, region: n.region as SaxonyRegionId };
   });
 
   const grid = new Int16Array(VORONOI_GRID * VORONOI_GRID);

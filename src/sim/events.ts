@@ -1,12 +1,16 @@
 import { EVENT_SCHEDULER_RULES, HISTORICAL_EVENTS_CONFIG, HISTORICAL_EVENT_ORDER, type HistoricalEventId } from '../data/eventsConfig';
 import { ECONOMY_RULES, type ResourceInventory } from '../data/resourcesConfig';
 import type { SeasonId } from '../data/worldConfig';
+import { resolveDeserterBandChoice } from './deserters';
 import { createInitialDynasty } from './dynasty';
 import { appendChronicle, clampStat } from './dynastyTypes';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
+import { syncSettlementNewcomerGenetics } from './geneticsRegistry';
 import type { WorldMap } from './mapGen';
 import { createImmigrantVillager, nextVillagerOrdinal } from './progression';
 import { spawnRaidState } from './raids';
+import { getSettlementReligion } from './religion';
+import { resolveReligiousEventChoice } from './religionEvents';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
@@ -81,7 +85,9 @@ function removeOneFighter(settlement: SettlementState): {
 }
 
 export function pickHistoricalEvent(settlement: SettlementState, season: SeasonId, seed: number): HistoricalEventId {
+  const isChristian = getSettlementReligion(settlement) === 'christian';
   const eligible = HISTORICAL_EVENT_ORDER.filter((id) => {
+    if ((id === 'bishop_tithe_demand' || id === 'secret_pagan_shrine') && !isChristian) return false;
     const def = HISTORICAL_EVENTS_CONFIG[id];
     return (!def.minTier || settlement.settlementTier >= def.minTier) && (!def.seasons || def.seasons.includes(season));
   });
@@ -134,23 +140,22 @@ export function resolveHistoricalEventChoice(
   year: number,
 ): EventActionResult {
   const active = settlement.activeEvent;
-  if (!active) {
-    return { ok: false, reason: 'Нет активного события', settlement };
-  }
+  if (!active) return { ok: false, reason: 'Нет активного события', settlement };
   const def = HISTORICAL_EVENTS_CONFIG[active.eventId];
   const choice = def.choices.find((c) => c.id === choiceId);
-  if (!choice) {
-    return { ok: false, reason: 'Неизвестный вариант решения', settlement };
-  }
+  if (!choice) return { ok: false, reason: 'Неизвестный вариант решения', settlement };
 
+  let nextBase: SettlementState = settlement;
   let res: ResourceInventory = { ...settlement.resources };
+  let equipmentStock = settlement.equipmentStock;
+  let worldMap = settlement.worldMap;
   let villagers: readonly Villager[] = settlement.villagers;
   let buildings = settlement.buildings;
   let dynasty = settlement.dynasty ?? createInitialDynasty();
   let eventWorkSpeedMult = settlement.eventWorkSpeedMult ?? 1;
   let eventWorkSpeedUntilDay = settlement.eventWorkSpeedUntilDay ?? null;
   let summary = '';
-  let spawnBandits = false;
+  let spawnRaidType: 'bandits' | 'deserters' | null = null;
 
   const setPrestige = (dp: number, dn = 0) => {
     dynasty = {
@@ -175,7 +180,7 @@ export function resolveHistoricalEventChoice(
       break;
     }
     case 'refuse_wergeld':
-      spawnBandits = true;
+      spawnRaidType = 'bandits';
       summary = 'Вы отказали в вире! Мстители из соседнего владения пошли набегом!';
       break;
     case 'concede_thing':
@@ -238,12 +243,18 @@ export function resolveHistoricalEventChoice(
       }
       break;
     case 'pray_only': {
+      const hasCathedral = hasCompletedBuilding(buildings, 'cathedral');
       const hasAle = hasCompletedBuilding(buildings, 'brewery_tavern') || res.ale >= 10;
-      const sickCount = hasAle ? 1 : Math.min(2, villagers.length);
+      const baseSick = hasAle ? 1 : Math.min(2, villagers.length);
+      const sickCount = hasCathedral ? Math.max(1, Math.floor(baseSick * 0.5)) : baseSick;
+      const dmg = Math.round((hasAle ? 12 : 22) * (hasCathedral ? 0.5 : 1));
+      const days = Math.max(1, Math.round((hasAle ? 3 : 5) * (hasCathedral ? 0.5 : 1)));
       villagers = villagers.map((v, i) =>
-        i < sickCount ? { ...v, health: Math.max(25, v.health - (hasAle ? 12 : 22)), injuredDays: hasAle ? 3 : 5 } : v,
+        i < sickCount ? { ...v, health: Math.max(25, v.health - dmg), injuredDays: days } : v,
       );
-      summary = hasAle ? 'Лихорадка задела 1 жителя (эль ослабил мор).' : `Лихорадка поразила ${sickCount} жит. (болезнь на 5 дн.).`;
+      summary = hasCathedral
+        ? `Собор ослабил мор вдвое: задело ${sickCount} жит. (болезнь ${days} дн.).`
+        : hasAle ? 'Лихорадка задела 1 жителя (эль ослабил мор).' : `Лихорадка поразила ${sickCount} жит. (болезнь на 5 дн.).`;
       break;
     }
     case 'free_to_lat': {
@@ -288,42 +299,48 @@ export function resolveHistoricalEventChoice(
       setPrestige(-10, -20);
       summary = 'Вы отказали посланнику герцога (−20 отношений, −10 Престижа).';
       break;
-    default:
-      return { ok: false, reason: 'Неизвестное решение', settlement };
+    case 'accept_deserters':
+    case 'disarm_deserters':
+    case 'handover_deserters': {
+      const dRes = resolveDeserterBandChoice(map, settlement, choiceId, dayNumber);
+      villagers = dRes.villagers;
+      equipmentStock = dRes.equipmentStock;
+      worldMap = dRes.worldMap;
+      setPrestige(dRes.prestigeDelta, dRes.nobilityDelta);
+      if (dRes.spawnDeserterRaid) spawnRaidType = 'deserters';
+      summary = dRes.summary;
+      break;
+    }
+    default: {
+      const relRes = resolveReligiousEventChoice(settlement, choiceId, dayNumber, year);
+      if (!relRes.handled) return { ok: false, reason: 'Неизвестное решение', settlement };
+      if (!relRes.ok) return { ok: false, reason: relRes.reason, settlement };
+      nextBase = relRes.settlement;
+      res = nextBase.resources;
+      worldMap = nextBase.worldMap;
+      villagers = nextBase.villagers;
+      dynasty = nextBase.dynasty ?? dynasty;
+      summary = relRes.summary;
+      break;
+    }
   }
 
   const synced = reassignHomesAndSyncOccupants(villagers, buildings);
   dynasty = {
     ...dynasty,
-    chronicle: appendChronicle(dynasty.chronicle, {
-      id: `evt-${active.id}-${choiceId}`,
-      year,
-      day: dayNumber,
-      kind: 'event',
-      text: `${def.title}: ${summary}`,
-    }),
+    chronicle: appendChronicle(dynasty.chronicle, { id: `evt-${active.id}-${choiceId}`, year, day: dayNumber, kind: 'event', text: `${def.title}: ${summary}` }),
   };
   const log: SettlementEventLogEntry = {
-    id: `evt-log-${active.id}-${choiceId}`,
-    day: dayNumber,
-    kind: spawnBandits ? 'warning' : 'feast',
-    text: `${def.title}: ${summary}`,
+    id: `evt-log-${active.id}-${choiceId}`, day: dayNumber, kind: spawnRaidType ? 'warning' : 'feast', text: `${def.title}: ${summary}`,
   };
-  let nextSettlement: SettlementState = {
-    ...settlement,
-    resources: res,
-    villagers: synced.villagers,
-    buildings: synced.buildings,
-    population: synced.villagers.length,
-    dynasty,
-    activeEvent: null,
-    eventWorkSpeedMult,
-    eventWorkSpeedUntilDay,
-    eventLog: appendEventLogs(settlement.eventLog, [log]),
-  };
+  let nextSettlement: SettlementState = syncSettlementNewcomerGenetics({
+    ...nextBase, resources: res, equipmentStock, worldMap, villagers: synced.villagers, buildings: synced.buildings,
+    population: synced.villagers.length, dynasty, activeEvent: null, eventWorkSpeedMult, eventWorkSpeedUntilDay,
+    eventLog: appendEventLogs(nextBase.eventLog, [log]),
+  }, map.seed, dayNumber);
   let spawnedRaid = false;
-  if (spawnBandits && !nextSettlement.activeRaid) {
-    const raidRes = spawnRaidState(map, nextSettlement, 'bandits', dayNumber);
+  if (spawnRaidType && !nextSettlement.activeRaid) {
+    const raidRes = spawnRaidState(map, nextSettlement, spawnRaidType, dayNumber);
     nextSettlement = raidRes.settlement;
     spawnedRaid = raidRes.ok;
   }

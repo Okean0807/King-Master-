@@ -7,8 +7,10 @@ import {
   type RaidEnemyArchetypeId,
   type RaidTypeId,
 } from '../data/raidsConfig';
+import { BIOMES_CONFIG, type BiomeId } from '../data/biomesConfig';
 import type { EquipmentItemId } from '../data/equipmentConfig';
 import type { SeasonId } from '../data/worldConfig';
+import { evaluateDeserterWaveArrival } from './deserters';
 import { appendEventLogs } from './economyHelpers';
 import { getTerrainAt, type WorldMap } from './mapGen';
 import { beginManualRaidBattle, dismissBattleReport, resolveRaidPrisoners } from './raidPrisoners';
@@ -174,7 +176,7 @@ export function resolveRaidSpawnPoint(
 
 export function createRaidEnemies(
   type: RaidTypeId,
-  tier: 1 | 2 | 3 | 4,
+  tier: 1 | 2 | 3 | 4 | 5,
   population: number,
   spawnPoint: WorldPoint,
   seed: number,
@@ -183,11 +185,9 @@ export function createRaidEnemies(
   const enemies: RaidEnemy[] = [];
   for (let i = 0; i < count; i += 1) {
     let archId: RaidEnemyArchetypeId = 'wolf';
-    if (type === 'bandits') {
-      archId = i % 3 === 2 ? 'bandit_archer' : 'bandit_spear';
-    } else if (type === 'danes') {
-      archId = i === 0 ? 'dane_jarl' : 'dane_raider';
-    }
+    if (type === 'bandits') archId = i % 3 === 2 ? 'bandit_archer' : 'bandit_spear';
+    else if (type === 'deserters') archId = i % 3 === 2 ? 'deserter_archer' : 'deserter_veteran';
+    else if (type === 'danes') archId = i === 0 ? 'dane_jarl' : 'dane_raider';
     const arch = RAID_ENEMY_ARCHETYPES[archId];
     const col = i % 4;
     const row = Math.floor(i / 4);
@@ -224,62 +224,54 @@ export function spawnRaidState(
   dayNumber: number,
 ): RaidActionResult {
   const cfg = RAIDS_CONFIG[type];
+  const originLabel = type === 'danes' && map.biomeId === 'sea_coast' ? 'Морской берег / Бухта' : cfg.originLabel;
   const spawnPoint = resolveRaidSpawnPoint(map, settlement, type);
   const enemies = createRaidEnemies(type, settlement.settlementTier, settlement.villagers.length, spawnPoint, dayNumber * 31 + settlement.villagers.length);
   const raid: ActiveRaidState = {
-    id: `raid-${dayNumber}-${type}`,
-    type,
-    phase: 'alert',
-    spawnDay: dayNumber,
-    originLabel: cfg.originLabel,
-    spawnPoint,
-    enemies,
-    initialEnemyCount: enemies.length,
-    enemyMorale: type === 'danes' ? 92 : type === 'bandits' ? 76 : 68,
-    projectiles: [],
-    elapsedSec: 0,
-    lootedPfennigs: 0,
-    lootedGrainKg: 0,
-    playerDeadNames: [],
-    playerWoundedNames: [],
-    battleLog: [`${cfg.title} (${enemies.length}) вышли со стороны: ${cfg.originLabel}.`],
+    id: `raid-${dayNumber}-${type}`, type, phase: 'alert', spawnDay: dayNumber, originLabel, spawnPoint,
+    enemies, initialEnemyCount: enemies.length,
+    enemyMorale: type === 'danes' ? 92 : type === 'bandits' ? 76 : type === 'deserters' ? 46 : 68,
+    projectiles: [], elapsedSec: 0, lootedPfennigs: 0, lootedGrainKg: 0,
+    playerDeadNames: [], playerWoundedNames: [],
+    battleLog: [`${cfg.title} (${enemies.length}) вышли со стороны: ${originLabel}.`],
   };
   const log: SettlementEventLogEntry = {
-    id: `raid-arrive-${dayNumber}-${type}`,
-    day: dayNumber,
-    kind: 'warning',
-    text: `ТРЕВОГА: ${cfg.title} (${enemies.length}) у границ (${cfg.originLabel})!`,
+    id: `raid-arrive-${dayNumber}-${type}`, day: dayNumber, kind: 'warning',
+    text: `ТРЕВОГА: ${cfg.title} (${enemies.length}) у границ (${originLabel})!`,
   };
   const synced = syncSquadBannerBearers(settlement);
   const interval = COMBAT_RULES.raidBaseIntervalDays[settlement.settlementTier];
   return {
     ok: true,
     settlement: {
-      ...synced,
-      activeRaid: raid,
-      pendingRaidWarning: null,
-      lastBattleReport: null,
-      nextRaidDay: dayNumber + interval,
-      eventLog: appendEventLogs(synced.eventLog, [log]),
+      ...synced, activeRaid: raid, pendingRaidWarning: null, lastBattleReport: null,
+      nextRaidDay: dayNumber + interval, eventLog: appendEventLogs(synced.eventLog, [log]),
     },
   };
 }
 
 export function pickScheduledRaidType(
-  tier: 1 | 2 | 3 | 4,
+  tier: 1 | 2 | 3 | 4 | 5,
   season: SeasonId,
   seed: number,
+  biomeId?: BiomeId,
 ): RaidTypeId {
+  const bCfg = biomeId ? BIOMES_CONFIG[biomeId] : null;
+  const hasWater = !bCfg || bCfg.hasRiver || bCfg.hasCoast;
+  const weightOf = (id: RaidTypeId): number => {
+    const base = RAIDS_CONFIG[id].seasonWeights[season];
+    return id === 'danes' && bCfg?.hasCoast ? base * 1.5 : base;
+  };
   const eligible = RAID_TYPE_ORDER.filter((id) => {
     const cfg = RAIDS_CONFIG[id];
-    if (tier < cfg.minTier) return false;
-    if (season === 'winter' && !cfg.winterAllowed) return false;
+    if (id === 'danes' && !hasWater) return false;
+    if (tier < cfg.minTier || (season === 'winter' && !cfg.winterAllowed)) return false;
     return cfg.seasonWeights[season] > 0;
   });
-  const totalW = eligible.reduce((sum, id) => sum + RAIDS_CONFIG[id].seasonWeights[season], 0);
+  const totalW = eligible.reduce((sum, id) => sum + weightOf(id), 0);
   let roll = hash01(seed) * totalW;
   for (const id of eligible) {
-    roll -= RAIDS_CONFIG[id].seasonWeights[season];
+    roll -= weightOf(id);
     if (roll <= 0) return id;
   }
   return eligible[0] ?? 'wolves';
@@ -312,31 +304,36 @@ export function stepDailyRaidScheduler(
     return { settlement: spawned.settlement, raidArrived: spawned.ok };
   }
 
+  // 2b. Deserter wave from warring neighboring Saxony regions (every 10-15d, 25% chance)
+  const wave = evaluateDeserterWaveArrival(next, dayNumber, map.seed);
+  if (next.worldMap && wave.nextDeserterWaveDay !== next.worldMap.nextDeserterWaveDay) {
+    next = { ...next, worldMap: { ...next.worldMap, nextDeserterWaveDay: wave.nextDeserterWaveDay } };
+  }
+  if (wave.outcome === 'marauder_raid') {
+    const spawned = spawnRaidState(map, next, 'deserters', dayNumber);
+    return { settlement: spawned.settlement, raidArrived: spawned.ok };
+  }
+  if (wave.outcome === 'gate_event') {
+    const activeEvent = { id: `event-${dayNumber}-deserter_band`, eventId: 'deserter_band' as const, triggeredDay: dayNumber, season };
+    return { settlement: { ...next, activeEvent }, raidArrived: true };
+  }
+
   // 3. Scheduled next raid check
   const nextRaidDay = next.nextRaidDay ?? 22;
   if (dayNumber < nextRaidDay) return { settlement: next, raidArrived: false };
 
-  const type = pickScheduledRaidType(next.settlementTier, season, dayNumber * 17 + map.seed);
+  const type = pickScheduledRaidType(next.settlementTier, season, dayNumber * 17 + map.seed, map.biomeId);
   const wt = getWatchtowerEffects(next);
   if (wt.hasEarlyRaidWarning && !next.pendingRaidWarning) {
     const cfg = RAIDS_CONFIG[type];
     const estimatedCount = computeScaledRaidCount(type, next.settlementTier, next.villagers.length, dayNumber * 31);
-    const warning: PendingRaidWarning = {
-      type,
-      arrivalDay: dayNumber + 1,
-      estimatedCount,
-      originLabel: cfg.originLabel,
-    };
+    const originLabel = type === 'danes' && map.biomeId === 'sea_coast' ? 'Морской берег / Бухта' : cfg.originLabel;
+    const warning: PendingRaidWarning = { type, arrivalDay: dayNumber + 1, estimatedCount, originLabel };
     const log: SettlementEventLogEntry = {
-      id: `raid-warn-${dayNumber}-${type}`,
-      day: dayNumber,
-      kind: 'warning',
-      text: `Дозор на вышке заметил врага: ${cfg.title} (~${estimatedCount}) прибудут завтра (${cfg.originLabel})!`,
+      id: `raid-warn-${dayNumber}-${type}`, day: dayNumber, kind: 'warning',
+      text: `Дозор на вышке заметил врага: ${cfg.title} (~${estimatedCount}) прибудут завтра (${originLabel})!`,
     };
-    return {
-      settlement: { ...next, pendingRaidWarning: warning, eventLog: appendEventLogs(next.eventLog, [log]) },
-      raidArrived: false,
-    };
+    return { settlement: { ...next, pendingRaidWarning: warning, eventLog: appendEventLogs(next.eventLog, [log]) }, raidArrived: false };
   }
 
   const spawned = spawnRaidState(map, next, type, dayNumber);

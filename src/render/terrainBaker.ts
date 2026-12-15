@@ -1,3 +1,4 @@
+import { BIOMES_CONFIG } from '../data/biomesConfig';
 import {
   SEASON_PALETTES,
   TERRAIN_TO_ID,
@@ -11,6 +12,8 @@ import {
   paintCurvedTradeRoad,
   paintSmoothRiverAndShore,
 } from './riverAndRoadPainter';
+import type { TileSpriteKey } from '../data/spritesConfig';
+import { drawSpriteOrFallback, spriteAtlas } from './spriteLoader';
 
 export type CachedSurface = OffscreenCanvas | HTMLCanvasElement;
 export type Render2DContext =
@@ -18,6 +21,18 @@ export type Render2DContext =
   | OffscreenCanvasRenderingContext2D;
 
 const terrainCache = new Map<string, CachedSurface>();
+const TILE_ID_TO_SPRITE_KEY: Readonly<Record<number, TileSpriteKey>> = {
+  [TERRAIN_TO_ID.meadow]: 'tile:meadow',
+  [TERRAIN_TO_ID.forest]: 'tile:forest',
+  [TERRAIN_TO_ID.river]: 'tile:river',
+  [TERRAIN_TO_ID.road]: 'tile:road',
+  [TERRAIN_TO_ID.stone]: 'tile:stone',
+  [TERRAIN_TO_ID.clay]: 'tile:clay',
+  [TERRAIN_TO_ID.swamp]: 'tile:swamp',
+};
+spriteAtlas.subscribe(() => {
+  terrainCache.clear();
+});
 
 export function hashCoords(x: number, y: number, salt: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(salt, 1442695041);
@@ -82,11 +97,53 @@ export function getOrBakeTerrainCanvas(
   paintOrganicMeadow(ctx, map, palette, width, height);
   paintSoftBiomes(ctx, map, palette);
   paintSmoothRiverAndShore(ctx, map, palette);
+  if (!BIOMES_CONFIG[map.biomeId].hasRiver && !BIOMES_CONFIG[map.biomeId].hasCoast) {
+    paintVisualDryPonds(ctx, map, palette);
+  }
   paintCurvedTradeRoad(ctx, map, palette);
   paintFoliageAndRocks(ctx, map, palette);
+  if (spriteAtlas.hasLoadedCategory('tiles')) {
+    paintTileSprites(ctx, map);
+  }
 
   terrainCache.set(key, surface);
   return surface;
+}
+
+function paintVisualDryPonds(ctx: Render2DContext, map: WorldMap, palette: SeasonPalette): void {
+  const spots = [{ tx: 16, ty: 18, rx: 14, ry: 9 }, { tx: 64, ty: 78, rx: 16, ry: 10 }];
+  for (const s of spots) {
+    if (map.tiles[s.ty * map.width + s.tx] !== TERRAIN_TO_ID.meadow) continue;
+    const cx = (s.tx + 0.5) * TILE_SIZE;
+    const cy = (s.ty + 0.5) * TILE_SIZE;
+    ctx.fillStyle = palette.isRiverFrozen ? '#a8c6d8' : '#4a7a88';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, s.rx, s.ry, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 60, 40, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+}
+
+function paintTileSprites(ctx: Render2DContext, map: WorldMap): void {
+  const noop = () => {};
+  for (let ty = 0; ty < map.height; ty += 1) {
+    const row = ty * map.width;
+    for (let tx = 0; tx < map.width; tx += 1) {
+      const spriteKey = TILE_ID_TO_SPRITE_KEY[map.tiles[row + tx]];
+      if (!spriteKey) continue;
+      drawSpriteOrFallback(
+        ctx,
+        spriteKey,
+        tx * TILE_SIZE,
+        ty * TILE_SIZE,
+        TILE_SIZE,
+        TILE_SIZE,
+        noop,
+      );
+    }
+  }
 }
 
 function paintOrganicMeadow(

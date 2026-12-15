@@ -7,6 +7,13 @@ import {
 } from '../data/livestockConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
 import type { MerchantChannelId } from '../data/tradeConfig';
+import {
+  createAnimalRecord,
+  getAnimalTraitBonuses,
+  livestockKeyToAnimalSpecies,
+  nextAnimalId,
+  syncHerdAndDogsFromAnimals,
+} from './animalBreeding';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { syncFieldPlots, type FieldPlotState } from './farming';
 import type { BuildingInstance, SettlementEventLogEntry, SettlementState } from './settlement';
@@ -79,9 +86,9 @@ export function hasActiveHerder(settlement: SettlementState): boolean {
   return settlement.villagers.some((v) => v.role === 'herder' && !isOnMilitaryDuty(settlement, v));
 }
 
-export function computeDailyDairyEstimate(herd: Readonly<LivestockHerd>, hasHerder: boolean): number {
+export function computeDailyDairyEstimate(herd: Readonly<LivestockHerd>, hasHerder: boolean, dairyTraitMult = 1): number {
   const base = LIVESTOCK_ORDER.reduce((sum, id) => sum + (herd[id] ?? 0) * LIVESTOCK_CONFIG[id].dairyKgPerDay, 0);
-  return round2(base * (hasHerder ? 1 + LIVESTOCK_RULES.herderDairyBonus : 1));
+  return round2(base * (hasHerder ? 1 + LIVESTOCK_RULES.herderDairyBonus : 1) * dairyTraitMult);
 }
 
 export function estimateWinterFodder(herd: Readonly<LivestockHerd>): WinterFodderForecast {
@@ -99,6 +106,7 @@ export function computeDraftBonuses(
   herd: Readonly<LivestockHerd>,
   completedFieldsCount: number,
   woodcuttersCount: number,
+  draftTraitMult = 1,
 ): DraftPowerBonuses {
   const oxCount = herd.ox ?? 0;
   const horseCount = herd.horse ?? 0;
@@ -111,8 +119,8 @@ export function computeDraftBonuses(
   const walkBonus = Math.min(LIVESTOCK_RULES.horseWalkSpeedBonusMax, horseCount * LIVESTOCK_RULES.horseWalkSpeedBonusPerHorse);
 
   return {
-    farmLaborMultiplier: round2(1 + oxFarmBonus + horseFarmBonus),
-    logHaulMultiplier: round2(1 + oxLogBonus),
+    farmLaborMultiplier: Math.min(2.3, round2((1 + oxFarmBonus + horseFarmBonus) * draftTraitMult)),
+    logHaulMultiplier: Math.min(2.3, round2((1 + oxLogBonus) * draftTraitMult)),
     walkSpeedMultiplier: round2(1 + walkBonus),
   };
 }
@@ -158,13 +166,14 @@ export function stepDailyLivestock(
   const hasHerder = hasActiveHerder(state);
   let pigBreedProgress = state.pigBreedProgress;
 
-  // 1. Daily dairy & egg output (+25% with herder)
-  const dairyOut = computeDailyDairyEstimate(herd, hasHerder);
+  const traitBonuses = getAnimalTraitBonuses(state.animals);
+  // 1. Daily dairy & egg output (+25% with herder, +30% with high_milk trait)
+  const dairyOut = computeDailyDairyEstimate(herd, hasHerder, traitBonuses.dairyBonusMult);
   if (dairyOut > 0) res.dairy = round2(res.dairy + dairyOut);
 
-  // 2. Twice-yearly sheep shearing (Spring Day 25 and Autumn Day 105)
+  // 2. Twice-yearly sheep shearing (Spring Day 25 and Autumn Day 105, +40% with fine_wool)
   if ((LIVESTOCK_RULES.shearingDaysOfYear as readonly number[]).includes(dayOfYear) && herd.sheep > 0) {
-    const woolGain = round2(herd.sheep * LIVESTOCK_CONFIG.sheep.woolPerShearKg);
+    const woolGain = round2(herd.sheep * LIVESTOCK_CONFIG.sheep.woolPerShearKg * traitBonuses.woolBonusMult);
     res.wool = round2(res.wool + woolGain);
     logs.push({
       id: `shear-${dayNumber}`,
@@ -223,6 +232,10 @@ export function slaughterLivestockAnimal(
         }))
       : state.villagers;
 
+  const targetSp = livestockKeyToAnimalSpecies(species);
+  const animals = state.animals ?? [];
+  const dropIdx = animals.findIndex((a) => a.species === targetSp);
+  const nextAnimals = dropIdx >= 0 ? animals.filter((_, i) => i !== dropIdx) : animals;
   const moodNote = cfg.slaughterMoodPenalty > 0 ? `, −${cfg.slaughterMoodPenalty} Настроя` : '';
   const log: SettlementEventLogEntry = {
     id: `slaughter-${dayNumber}-${species}-${count}`,
@@ -239,6 +252,7 @@ export function slaughterLivestockAnimal(
       ...state,
       resources: res,
       livestock: nextHerd,
+      animals: nextAnimals,
       villagers: nextVillagers,
       eventLog: appendEventLogs(state.eventLog, [log]),
     },
@@ -272,6 +286,9 @@ export function executeLivestockTradeDeal(
     }
     res.pfennigs = round2(res.pfennigs - cfg.buyPfennigs);
     nextHerd[species] = (nextHerd[species] ?? 0) + 1;
+    const baseAnimals = state.animals ?? [];
+    const targetSp = livestockKeyToAnimalSpecies(species);
+    const nextAnimals = [...baseAnimals, createAnimalRecord(nextAnimalId(baseAnimals, 'an'), targetSp, nextHerd[species] % 2 === 0 ? 'female' : 'male', 'adult', dayNumber * 17 + baseAnimals.length)];
 
     const updatedVisit = { ...visit, pfennigs: visit.pfennigs + cfg.buyPfennigs };
     const log: SettlementEventLogEntry = {
@@ -287,6 +304,7 @@ export function executeLivestockTradeDeal(
         ...state,
         resources: res,
         livestock: nextHerd,
+        animals: nextAnimals,
         fieldPlots: nextPlots,
         merchants: { ...state.merchants, [channel]: updatedVisit },
         eventLog: appendEventLogs(state.eventLog, [log]),
@@ -303,6 +321,11 @@ export function executeLivestockTradeDeal(
   }
   nextHerd[species] -= 1;
   res.pfennigs = round2(res.pfennigs + sellPrice);
+  const targetSp = livestockKeyToAnimalSpecies(species);
+  const baseAnimals = state.animals ?? [];
+  const dropIdx = baseAnimals.findIndex((a) => a.species === targetSp);
+  const nextAnimals = dropIdx >= 0 ? baseAnimals.filter((_, i) => i !== dropIdx) : baseAnimals;
+  void syncHerdAndDogsFromAnimals;
 
   const updatedVisit = { ...visit, pfennigs: visit.pfennigs - sellPrice };
   const log: SettlementEventLogEntry = {
@@ -317,6 +340,7 @@ export function executeLivestockTradeDeal(
       ...state,
       resources: res,
       livestock: nextHerd,
+      animals: nextAnimals,
       merchants: { ...state.merchants, [channel]: updatedVisit },
       eventLog: appendEventLogs(state.eventLog, [log]),
     },

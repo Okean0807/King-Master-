@@ -29,9 +29,9 @@ function makeBuilding(id: string, typeId: BuildingInstance['typeId'], x: number,
 }
 
 test('Tier 3 version, building catalog, and Tier 2 -> Tier 3 upgrade checks work accurately', () => {
-  assert.equal(APP_VERSION, 'v0.5.1.1');
-  assert.equal(TIER3_BUILDING_ORDER.length, 3);
-  assert.equal(ALL_BUILDING_ORDER.length, 28);
+  assert.equal(APP_VERSION, 'v0.8.2');
+  assert.equal(TIER3_BUILDING_ORDER.length, 4);
+  assert.equal(ALL_BUILDING_ORDER.length, 33);
 
   const map = generateWorldMap(842);
   const base = createInitialSettlement(map);

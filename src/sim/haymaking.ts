@@ -1,9 +1,11 @@
 import { LIVESTOCK_CONFIG, LIVESTOCK_ORDER, type LivestockSpeciesId } from '../data/livestockConfig';
 import type { ResourceInventory } from '../data/resourcesConfig';
+import { getAnimalTraitBonuses, getAnimalWinterFodderNeed, type AnimalRecord } from './animalBreeding';
 import { round2 } from './economyHelpers';
 import { getBarnCapacitySlots, type LivestockHerd } from './livestock';
 import type { SeasonId } from '../data/worldConfig';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
+import { getHaymakingDisasterMult } from './disasterTypes';
 import { isOnMilitaryDuty } from './squads';
 
 export interface WinterFeedingResult {
@@ -13,24 +15,22 @@ export interface WinterFeedingResult {
   readonly logs: readonly SettlementEventLogEntry[];
 }
 
-export function computeWinterHayRequired(herd: LivestockHerd): number {
+export function computeWinterHayRequired(herd: LivestockHerd, animals?: readonly AnimalRecord[]): number {
+  if (animals && animals.length > 0) return getAnimalWinterFodderNeed(animals, herd).hayKg;
   let total = 0;
   for (const sp of LIVESTOCK_ORDER) {
     const count = herd[sp] ?? 0;
-    if (count > 0) {
-      total += count * LIVESTOCK_CONFIG[sp].winterHayKg;
-    }
+    if (count > 0) total += count * LIVESTOCK_CONFIG[sp].winterHayKg;
   }
   return round2(total);
 }
 
-export function computeWinterGrainRequired(herd: LivestockHerd): number {
+export function computeWinterGrainRequired(herd: LivestockHerd, animals?: readonly AnimalRecord[]): number {
+  if (animals && animals.length > 0) return getAnimalWinterFodderNeed(animals, herd).grainKg;
   let total = 0;
   for (const sp of LIVESTOCK_ORDER) {
     const count = herd[sp] ?? 0;
-    if (count > 0) {
-      total += count * LIVESTOCK_CONFIG[sp].winterGrainKg;
-    }
+    if (count > 0) total += count * LIVESTOCK_CONFIG[sp].winterGrainKg;
   }
   return round2(total);
 }
@@ -65,7 +65,7 @@ export function processHaymakingTick(
     );
     if (herders.length > 0) {
       const baseDailyHay = 60; // 60 kg per worker
-      const rainMult = isRaining ? 0.5 : 1.0;
+      const rainMult = (isRaining ? 0.5 : 1.0) * getHaymakingDisasterMult(state);
       let totalHayGain = 0;
       for (const _w of herders) {
         const hasTools = res.tools >= 1;
@@ -95,9 +95,10 @@ export function processWinterFeedingTick(
   const logs: SettlementEventLogEntry[] = [];
 
 
+  const hardyMult = getAnimalTraitBonuses(state.animals).winterFodderMult;
   const getRequirement = (sp: LivestockSpeciesId) => {
     const cfg = LIVESTOCK_CONFIG[sp];
-    return { hay: cfg.winterHayKg / 45, grain: cfg.winterGrainKg / 45 };
+    return { hay: (cfg.winterHayKg / 45) * hardyMult, grain: (cfg.winterGrainKg / 45) * hardyMult };
   };
 
   for (const sp of ['chickens', 'sheep', 'pig', 'cow', 'ox', 'horse'] as const) {
@@ -106,26 +107,20 @@ export function processWinterFeedingTick(
     const req = getRequirement(sp);
 
     for (let i = 0; i < count; i += 1) {
-      // Feed hay
-      const hayNeeded = req.hay;
-      if (hayNeeded > 0) {
-        if (res.hay >= hayNeeded) {
-          res.hay = round2(res.hay - hayNeeded);
-        } else {
-          res.hay = 0;
-        }
-      }
-      // Feed grain (pigs / horses)
-      const grainNeeded = req.grain;
-      if (grainNeeded > 0) {
+      if (req.hay > 0) res.hay = res.hay >= req.hay ? round2(res.hay - req.hay) : 0;
+      if (req.grain > 0) {
         const availableGrain = Math.max(0, res.grain - (state.seedReserveLocked ? state.seedReserveKg : 0));
-        if (availableGrain >= grainNeeded) {
-          res.grain = round2(res.grain - grainNeeded);
-        } else {
-          // grain deficit
-        }
+        if (availableGrain >= req.grain) res.grain = round2(res.grain - req.grain);
       }
     }
+  }
+  const warhorseCount = (state.animals ?? []).filter((a) => a.species === 'warhorse').length;
+  if (warhorseCount > 0) {
+    const whHay = warhorseCount * (7.0 * hardyMult);
+    const whGrain = warhorseCount * (2.5 * hardyMult);
+    res.hay = res.hay >= whHay ? round2(res.hay - whHay) : 0;
+    const availG = Math.max(0, res.grain - (state.seedReserveLocked ? state.seedReserveKg : 0));
+    if (availG >= whGrain) res.grain = round2(res.grain - whGrain);
   }
 
   return {

@@ -8,9 +8,13 @@ import {
   type TraitId,
   type VillagerGender,
 } from '../data/villagersConfig';
+import { CULTURES_CONFIG, type CultureId } from '../data/culturesConfig';
 import { createEmptyVillagerEquipment } from '../data/equipmentConfig';
 import { getSettlementStats } from './buildingSystem';
+import { createVillagerIdentityBundle } from './characterProgression';
+import { pickCultureVillagerName } from './cultureModifiers';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
+import { syncSettlementNewcomerGenetics } from './geneticsRegistry';
 import type { WorldMap } from './mapGen';
 import type { SettlementEventLogEntry, SettlementState } from './settlement';
 import {
@@ -23,6 +27,11 @@ import {
   upgradeSettlementToTier4,
   type Tier4UpgradeStatus,
 } from './tier4';
+import {
+  getTier5UpgradeStatus,
+  upgradeSettlementToTier5,
+  type Tier5UpgradeStatus,
+} from './tier5';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 
 export {
@@ -32,9 +41,12 @@ export {
   getTier4UpgradeStatus,
   upgradeSettlementToTier4,
   type Tier4UpgradeStatus,
+  getTier5UpgradeStatus,
+  upgradeSettlementToTier5,
+  type Tier5UpgradeStatus,
 };
 
-export type SettlementTier = 1 | 2 | 3 | 4;
+export type SettlementTier = 1 | 2 | 3 | 4 | 5;
 
 export const SETTLEMENT_TIER_META: Record<
   SettlementTier,
@@ -44,6 +56,7 @@ export const SETTLEMENT_TIER_META: Record<
   2: { title: 'Укреплённый двор', historicalName: 'Herrenhof', shortLabel: 'Тир 2 · Двор' },
   3: { title: 'Деревянный бург', historicalName: 'Wallburg', shortLabel: 'Тир 3 · Бург' },
   4: { title: 'Торговый град', historicalName: 'Burgstadt / Wik', shortLabel: 'Тир 4 · Град' },
+  5: { title: 'Герцогская столица', historicalName: 'Pfalz', shortLabel: 'Тир 5 · Пфальц' },
 };
 
 export interface Tier2UpgradeStatus {
@@ -168,19 +181,18 @@ export function createImmigrantVillager(
   ordinal: number,
   seed: number,
   offsetIdx: number,
+  culture: CultureId = 'saxon',
 ): Villager {
   const gender: VillagerGender = seed % 2 === 0 ? 'male' : 'female';
-  const namePool = gender === 'male' ? SAXON_MALE_NAMES : SAXON_FEMALE_NAMES;
   const usedNames = new Set(existing.map((v) => v.name));
-  const baseIdx = Math.abs(seed + ordinal * 3) % namePool.length;
-  let chosenName = namePool[baseIdx];
-  for (let i = 0; i < namePool.length; i += 1) {
-    const cand = namePool[(baseIdx + i) % namePool.length];
-    if (!usedNames.has(cand)) {
-      chosenName = cand;
-      break;
-    }
-  }
+  const chosenName =
+    culture === 'saxon'
+      ? (() => {
+          const pool = gender === 'male' ? SAXON_MALE_NAMES : SAXON_FEMALE_NAMES;
+          const baseIdx = Math.abs(seed + ordinal * 3) % pool.length;
+          return pool.find((_, i) => !usedNames.has(pool[(baseIdx + i) % pool.length])) ?? pool[baseIdx];
+        })()
+      : pickCultureVillagerName(culture, gender, Math.abs(seed + ordinal * 3), usedNames);
 
   const estate: SocialEstateId =
     Math.abs(seed) % 4 === 0 ? 'knecht' : Math.abs(seed) % 3 === 0 ? 'friling' : 'lat';
@@ -192,58 +204,37 @@ export function createImmigrantVillager(
   const headgearPool = gender === 'male' ? MALE_HEADGEAR : FEMALE_HEADGEAR;
   const headgear = headgearPool[Math.abs(seed + ordinal) % headgearPool.length];
 
+  const id = `villager-${ordinal}`;
+  const baseSkills = {
+    farming: 1 + (Math.abs(seed + 1) % 5),
+    craft: 1 + (Math.abs(seed + 2) % 5),
+    hunting: 1 + (Math.abs(seed + 3) % 4),
+    smithing: Math.abs(seed + 4) % 3,
+    combat: 1 + (Math.abs(seed + 5) % 4),
+  };
+  const baseAppearance = {
+    skinTone: APPEARANCE_PALETTES.skinTones[ordinal % APPEARANCE_PALETTES.skinTones.length],
+    hairColor: APPEARANCE_PALETTES.hairColors[(ordinal + seed) % APPEARANCE_PALETTES.hairColors.length],
+    tunicColor: APPEARANCE_PALETTES.tunicColors[(ordinal + 2) % APPEARANCE_PALETTES.tunicColors.length],
+    cloakColor: APPEARANCE_PALETTES.cloakColors[ordinal % APPEARANCE_PALETTES.cloakColors.length],
+    headgear,
+    headgearColor:
+      APPEARANCE_PALETTES.headgearColors[(ordinal + 1) % APPEARANCE_PALETTES.headgearColors.length],
+    hasBeard: gender === 'male' && age >= 24 && seed % 3 !== 0,
+    beardStyle: (ordinal % 3) as 0 | 1 | 2,
+  };
+  const identity = createVillagerIdentityBundle(id, gender, estate, 'laborer', baseSkills, baseAppearance, false);
+
   return {
-    id: `villager-${ordinal}`,
-    name: chosenName,
-    gender,
-    age,
-    estate,
-    role: 'laborer',
-    hasWarmClothes: false,
-    homeId: null,
-    homeSlot: 0,
-    traits: [trait],
-    skills: {
-      farming: 1 + (Math.abs(seed + 1) % 5),
-      craft: 1 + (Math.abs(seed + 2) % 5),
-      hunting: 1 + (Math.abs(seed + 3) % 4),
-      smithing: Math.abs(seed + 4) % 3,
-      combat: 1 + (Math.abs(seed + 5) % 4),
-    },
-    needs: {
-      hunger: 76,
-      warmth: 78,
-      energy: 86,
-      mood: trait === 'grumpy' ? 62 : 74,
-    },
-    appearance: {
-      skinTone: APPEARANCE_PALETTES.skinTones[ordinal % APPEARANCE_PALETTES.skinTones.length],
-      hairColor: APPEARANCE_PALETTES.hairColors[(ordinal + seed) % APPEARANCE_PALETTES.hairColors.length],
-      tunicColor: APPEARANCE_PALETTES.tunicColors[(ordinal + 2) % APPEARANCE_PALETTES.tunicColors.length],
-      cloakColor: APPEARANCE_PALETTES.cloakColors[ordinal % APPEARANCE_PALETTES.cloakColors.length],
-      headgear,
-      headgearColor:
-        APPEARANCE_PALETTES.headgearColors[(ordinal + 1) % APPEARANCE_PALETTES.headgearColors.length],
-      hasBeard: gender === 'male' && age >= 24 && seed % 3 !== 0,
-      beardStyle: (ordinal % 3) as 0 | 1 | 2,
-    },
-    x: spawnX,
-    y: spawnY,
-    targetX: spawnX,
-    targetY: spawnY,
-    facing: 1,
-    walkPhase: ordinal * 0.6,
-    activity: 'idle',
-    activityLabel: 'Прибыл по торговому тракту',
-    targetBuildingId: null,
-    isIndoors: false,
-    health: 100,
-    equipment: createEmptyVillagerEquipment(),
-    lowMoodDays: 0,
-    squadId: null,
-    isMercenary: false,
-    mercenaryOrigin: null,
-    mercenaryWagePerSeason: 0,
+    id, name: chosenName, gender, age, estate, role: 'laborer',
+    religion: CULTURES_CONFIG[culture].defaultReligion,
+    hasWarmClothes: false, homeId: null, homeSlot: 0, traits: [trait],
+    needs: { hunger: 76, warmth: 78, energy: 86, mood: trait === 'grumpy' ? 62 : 74 },
+    ...identity,
+    x: spawnX, y: spawnY, targetX: spawnX, targetY: spawnY, facing: 1, walkPhase: ordinal * 0.6,
+    activity: 'idle', activityLabel: 'Прибыл по торговому тракту', targetBuildingId: null,
+    isIndoors: false, health: 100, equipment: createEmptyVillagerEquipment(), lowMoodDays: 0,
+    squadId: null, isMercenary: false, mercenaryOrigin: null, mercenaryWagePerSeason: 0,
   };
 }
 
@@ -295,6 +286,7 @@ export function stepSettlerImmigration(
       startOrdinal + i,
       dayNumber * 13 + settlement.immigrationCount * 7 + i * 5,
       i,
+      settlement.culture ?? 'saxon',
     );
     arrivals.push(newcomer);
     combined.push(newcomer);
@@ -312,7 +304,7 @@ export function stepSettlerImmigration(
         : `По торговому тракту прибыли новые поселенцы (${arrivals.length}): ${names}`,
   };
 
-  return {
+  return syncSettlementNewcomerGenetics({
     ...settlement,
     population: synced.villagers.length,
     villagers: synced.villagers,
@@ -325,5 +317,5 @@ export function stepSettlerImmigration(
     lastImmigrantDay: dayNumber,
     lastImmigrantVillagerId: arrivals[0]?.id ?? settlement.lastImmigrantVillagerId,
     eventLog: appendEventLogs(settlement.eventLog, [log]),
-  };
+  }, map.seed, dayNumber);
 }

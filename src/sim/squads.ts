@@ -1,9 +1,7 @@
-import {
-  ARMY_RULES,
-  DEFAULT_SQUAD_TEMPLATES,
-  type SquadStanceId,
-} from '../data/armyConfig';
+import { ARMY_RULES, DEFAULT_SQUAD_TEMPLATES, type SquadStanceId } from '../data/armyConfig';
 import { ESTATES_CONFIG } from '../data/estatesConfig';
+import { SOCIAL_RULES } from '../data/socialConfig';
+import type { CombatAbilityId } from '../data/traitsPerksConfig';
 import type { BuildingInstance, SettlementState } from './settlement';
 import { computeFighterCombatPower, computeSquadMetrics, type SquadMetrics } from './squadMetrics';
 import { isPointPassable, type WorldPoint } from './villagerMovement';
@@ -23,6 +21,9 @@ export interface SquadState {
   readonly droppedBannerPos?: WorldPoint | null;
   readonly bannerPickupTimer?: number;
   readonly bannerMoralePenalty?: number;
+  readonly abilityCooldownSec?: number;
+  readonly activeAbilityId?: CombatAbilityId | null;
+  readonly activeAbilityTimerSec?: number;
 }
 
 export interface SquadActionResult {
@@ -123,7 +124,7 @@ export function disbandMilitiaIntoState(
 }
 
 export function isMilitiaEligible(v: Villager): boolean {
-  return !v.isMercenary && v.role !== 'retainer' && ESTATES_CONFIG[v.estate].canJoinMilitia;
+  return !v.isMercenary && v.role !== 'retainer' && v.age >= SOCIAL_RULES.adultMinAge && ESTATES_CONFIG[v.estate].canJoinMilitia;
 }
 
 export function isMilitiaActiveMember(settlement: SettlementState, v: Villager): boolean {

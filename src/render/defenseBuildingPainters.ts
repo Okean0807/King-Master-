@@ -2,6 +2,7 @@ import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import { getWatchtowerGarrisonIds } from '../sim/watchtower';
 import { LIVESTOCK_INK, drawFourLegs, drawLivestockShadow } from './livestockLargeSprites';
+import { drawSpriteOrFallback } from './spriteLoader';
 
 export function drawWatchtower(
   ctx: CanvasRenderingContext2D, b: BuildingInstance, settlement: SettlementState, season: SeasonId,
@@ -311,6 +312,15 @@ export function drawKennel(
   }
   placed.sort((a, c) => a.dy - c.dy);
   for (const d of placed) {
-    drawDogSprite(ctx, d.dx, d.dy, d.isWar, d.facing, d.phase, d.idx);
+    drawSpriteOrFallback(
+      ctx,
+      d.isWar ? 'animal:dog_war' : 'animal:dog_hunting',
+      d.dx - 12,
+      d.dy - 12,
+      24,
+      24,
+      () => drawDogSprite(ctx, d.dx, d.dy, d.isWar, d.facing, d.phase, d.idx),
+      { flipX: d.facing < 0 },
+    );
   }
 }

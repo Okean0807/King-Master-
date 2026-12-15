@@ -15,6 +15,11 @@ import { drawCharcoalPit, drawMill, drawTanneryWeaver } from './tier2BuildingPai
 import { drawArmory, drawGarrisonHouse, drawMeadHall } from './tier3BuildingPainters';
 import { drawKennel, drawWatchtower } from './defenseBuildingPainters';
 import { drawBergfried, drawBreweryTavern, drawChurch, drawCustomsPost, drawRiverShipyard, drawStoneWall } from './tier4BuildingPainters';
+import { drawCathedral, drawGuildPort, drawMint, drawPfalz } from './tier5BuildingPainters';
+import { getSettlementReligion, isBuildingAllowedForReligion } from '../sim/religion';
+import { drawChapel, drawSacredGrove } from './religionBuildingPainters';
+import { drawStable } from './stablePainter';
+import { drawSpriteOrFallback } from './spriteLoader';
 
 const ROOF_REVEAL_ZOOM = 2.0;
 const ROOF_TRANSLUCENT_ALPHA = 0.16;
@@ -33,9 +38,7 @@ export class BuildingRenderer {
     const step = Math.min(1, dt * ROOF_LERP_SPEED);
 
     for (const b of buildings) {
-      if (b.status !== 'completed' || !BUILDINGS_CONFIG[b.typeId].hasRoof) {
-        continue;
-      }
+      if (b.status !== 'completed' || !BUILDINGS_CONFIG[b.typeId].hasRoof) continue;
       const shouldReveal = zoom >= ROOF_REVEAL_ZOOM || b.id === selectedBuildingId;
       const target = shouldReveal ? ROOF_TRANSLUCENT_ALPHA : 1.0;
       const current = this.roofAlphas.get(b.id) ?? target;
@@ -45,6 +48,12 @@ export class BuildingRenderer {
       } else {
         this.roofAlphas.set(b.id, current + (target - current) * step);
         animating = true;
+      }
+    }
+    if (this.roofAlphas.size > buildings.length) {
+      const liveIds = new Set(buildings.map((b) => b.id));
+      for (const id of this.roofAlphas.keys()) {
+        if (!liveIds.has(id)) this.roofAlphas.delete(id);
       }
     }
     return animating;
@@ -60,7 +69,8 @@ export class BuildingRenderer {
       if (
         b.typeId === 'cellar_smokehouse' || b.typeId === 'hearth_shrine' ||
         b.typeId === 'mill' || b.typeId === 'charcoal_pit' || b.typeId === 'brewery_tavern' ||
-        b.typeId === 'armory' || b.typeId === 'garrison_house' || b.typeId === 'mead_hall'
+        b.typeId === 'armory' || b.typeId === 'garrison_house' || b.typeId === 'mead_hall' || b.typeId === 'mint' ||
+        b.typeId === 'chapel' || b.typeId === 'sacred_grove'
       ) return true;
       if ((this.roofAlphas.get(b.id) ?? 1) < 0.92) return true;
     }
@@ -137,7 +147,8 @@ export class BuildingRenderer {
     const check = validateBuildingPlacement(map, settlement.buildings, placement.typeId, tx, ty, opts);
     const affordable = hasEnoughResources(settlement.resources, cfg.cost).ok;
     const tierUnlocked = cfg.tier <= settlement.settlementTier;
-    const isOk = check.valid && affordable && tierUnlocked;
+    const relAllowed = isBuildingAllowedForReligion(placement.typeId, getSettlementReligion(settlement)).ok;
+    const isOk = check.valid && affordable && tierUnlocked && relAllowed;
 
     const px = tx * TILE_SIZE;
     const py = ty * TILE_SIZE;
@@ -148,7 +159,7 @@ export class BuildingRenderer {
     ctx.fillStyle = isOk ? 'rgba(98, 186, 88, 0.34)' : 'rgba(214, 74, 64, 0.40)';
     ctx.fillRect(px, py, pw, ph);
 
-    if (placement.typeId === 'river_pier' || placement.typeId === 'river_shipyard') {
+    if (placement.typeId === 'river_pier' || placement.typeId === 'river_shipyard' || placement.typeId === 'guild_port') {
       drawRiverPierGhostOverlay(ctx, map, tx, ty, fp.width, fp.height, isOk);
     }
 
@@ -175,24 +186,34 @@ export class BuildingRenderer {
   }
 
   private drawCompletedBuilding(
-    ctx: CanvasRenderingContext2D,
-    b: BuildingInstance,
-    map: WorldMap,
-    settlement: SettlementState,
-    roofAlpha: number,
-    season: SeasonId,
-    elapsedSec: number,
-    simTimeSec: number,
-    fortTileKeys: ReadonlySet<string>,
+    ctx: CanvasRenderingContext2D, b: BuildingInstance, map: WorldMap, settlement: SettlementState,
+    roofAlpha: number, season: SeasonId, elapsedSec: number, simTimeSec: number, fortTileKeys: ReadonlySet<string>,
+  ): void {
+    const cfg = BUILDINGS_CONFIG[b.typeId];
+    const rotated =
+      b.orientation === 'vertical' && cfg.width !== cfg.height &&
+      b.typeId !== 'river_pier' && b.typeId !== 'river_shipyard' && b.typeId !== 'guild_port';
+    const drewPng = drawSpriteOrFallback(
+      ctx, `building:${b.typeId}`,
+      b.x * TILE_SIZE, b.y * TILE_SIZE, b.width * TILE_SIZE, b.height * TILE_SIZE,
+      () => this.drawProceduralBuilding(ctx, b, map, settlement, roofAlpha, season, elapsedSec, simTimeSec, fortTileKeys, rotated),
+      { orientation: rotated ? 'vertical' : 'horizontal', alpha: cfg.hasRoof ? Math.max(0.35, roofAlpha) : 1 },
+    );
+    if (drewPng && b.typeId === 'barn') {
+      drawPaddockLivestock(ctx, b, settlement, simTimeSec);
+    }
+  }
+
+  private drawProceduralBuilding(
+    ctx: CanvasRenderingContext2D, b: BuildingInstance, map: WorldMap, settlement: SettlementState,
+    roofAlpha: number, season: SeasonId, elapsedSec: number, simTimeSec: number,
+    fortTileKeys: ReadonlySet<string>, rotated: boolean,
   ): void {
     if (b.typeId === 'watchtower') { drawWatchtower(ctx, b, settlement, season); return; }
     if (b.typeId === 'bergfried') { drawBergfried(ctx, b, settlement, season); return; }
     if (b.typeId === 'kennel') { drawKennel(ctx, b, settlement, season, simTimeSec); return; }
     if (b.typeId === 'field') { drawField(ctx, b, season, settlement.fieldPlots[b.id]); return; }
-
     const cfg = BUILDINGS_CONFIG[b.typeId];
-    const rotated =
-      b.orientation === 'vertical' && cfg.width !== cfg.height && b.typeId !== 'river_pier' && b.typeId !== 'river_shipyard';
     const paintB: BuildingInstance = rotated ? { ...b, x: 0, y: 0, width: cfg.width, height: cfg.height } : b;
     if (rotated) {
       ctx.save();
@@ -224,11 +245,18 @@ export class BuildingRenderer {
       case 'armory': drawArmory(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'garrison_house': drawGarrisonHouse(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'mead_hall': drawMeadHall(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'stable': drawStable(ctx, paintB, settlement, roofAlpha, season, simTimeSec); break;
       case 'brewery_tavern': drawBreweryTavern(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'church': drawChurch(ctx, paintB, roofAlpha, season); break;
       case 'stone_wall': drawStoneWall(ctx, paintB, fortTileKeys, season); break;
       case 'customs_post': drawCustomsPost(ctx, paintB, roofAlpha, season); break;
       case 'river_shipyard': drawRiverShipyard(ctx, paintB, map, settlement, season); break;
+      case 'pfalz': drawPfalz(ctx, paintB, roofAlpha, season); break;
+      case 'cathedral': drawCathedral(ctx, paintB, roofAlpha, season); break;
+      case 'mint': drawMint(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'guild_port': drawGuildPort(ctx, paintB, map, settlement, season); break;
+      case 'chapel': drawChapel(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'sacred_grove': drawSacredGrove(ctx, paintB, season, elapsedSec); break;
     }
     if (rotated) ctx.restore();
   }
@@ -307,21 +335,10 @@ export class BuildingRenderer {
     ctx.strokeStyle = '#f0c46c';
     ctx.lineWidth = Math.max(2, 2.6 / zoom);
     ctx.beginPath();
-    ctx.moveTo(x, y + arm);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x + arm, y);
-
-    ctx.moveTo(x + w - arm, y);
-    ctx.lineTo(x + w, y);
-    ctx.lineTo(x + w, y + arm);
-
-    ctx.moveTo(x + w, y + h - arm);
-    ctx.lineTo(x + w, y + h);
-    ctx.lineTo(x + w - arm, y + h);
-
-    ctx.moveTo(x + arm, y + h);
-    ctx.lineTo(x, y + h);
-    ctx.lineTo(x, y + h - arm);
+    ctx.moveTo(x, y + arm); ctx.lineTo(x, y); ctx.lineTo(x + arm, y);
+    ctx.moveTo(x + w - arm, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + arm);
+    ctx.moveTo(x + w, y + h - arm); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - arm, y + h);
+    ctx.moveTo(x + arm, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - arm);
     ctx.stroke();
     ctx.restore();
   }

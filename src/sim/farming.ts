@@ -166,6 +166,7 @@ export function stepDailyFarming(
   farmerLaborDays: number,
   hasToolOrHighSkill: boolean,
   manureYieldMultiplier = 1.08,
+  environmentYieldMult = 1,
 ): FarmingStepResult {
   const plots = syncFieldPlots(buildings, existingPlots);
   const fieldById = new Map(buildings.filter((b) => b.typeId === 'field').map((b) => [b.id, b]));
@@ -241,7 +242,8 @@ export function stepDailyFarming(
       }
       if (plot.stage === 'growing') {
         const summerDay = Math.max(1, dayOfYear - DAYS_PER_SEASON);
-        const targetGrowth = Math.min(1, 0.25 + (summerDay / DAYS_PER_SEASON) * 0.75);
+        const growthRate = environmentYieldMult < 1 ? environmentYieldMult : 1;
+        const targetGrowth = Math.min(1, 0.25 + (summerDay / DAYS_PER_SEASON) * 0.75 * growthRate);
         plot = {
           ...plot,
           growthProgress: round2(Math.max(plot.growthProgress, targetGrowth)),
@@ -279,7 +281,7 @@ export function stepDailyFarming(
             const fertilityScale = plot.fertilizedByManure
               ? manureYieldMultiplier
               : Math.max(0.25, plot.fertility / 100);
-            const rawYield = baseYield * fertilityScale;
+            const rawYield = baseYield * fertilityScale * Math.max(0.25, environmentYieldMult);
             const finalYield = Math.round(
               plot.frostDamaged ? rawYield * rules.frostPenaltyMultiplier : rawYield,
             );

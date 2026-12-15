@@ -6,6 +6,7 @@ import {
   SAXONY_WORLD_SIZE,
   type WorldNodeTier,
 } from '../data/saxonyMapConfig';
+import { getCapitalNodeCoords } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
 import type { WorldMapState } from '../sim/worldTick';
 import { getBakedWorldMapLayers } from './worldMapBorders';
@@ -17,6 +18,12 @@ import {
   drawWorldAgents,
   type SmartLabelItem,
 } from './worldMapPainters';
+import {
+  drawWorldMapDroughtGround,
+  drawWorldMapFloodedCrossings,
+  drawWorldMapFloodedRiversAndCrossings,
+  drawWorldMapWeatherOverlay,
+} from './worldMapWeatherPainter';
 
 export const WORLD_MAP_ZOOM = {
   min: 0.7,
@@ -80,11 +87,15 @@ export function hitTestWorldNode(
   cam: WorldMapCamera,
   width: number,
   height: number,
+  worldMap?: WorldMapState,
 ): string | null {
+  const cap = getCapitalNodeCoords(worldMap);
   let bestId: string | null = null;
   let bestDist = 28;
   for (const node of SAXONY_NODES) {
-    const [nx, ny] = worldToScreen(node.x, node.y, cam, width, height);
+    const wx = node.id === 'player_capital' ? cap.x : node.x;
+    const wy = node.id === 'player_capital' ? cap.y : node.y;
+    const [nx, ny] = worldToScreen(wx, wy, cam, width, height);
     const d = Math.hypot(sx - nx, sy - ny);
     if (d < bestDist) {
       bestDist = d;
@@ -150,6 +161,7 @@ export function drawSaxonyWorldMap(
   selectedNodeId: string | null,
   capitalTier: WorldNodeTier,
   capitalLabel: string,
+  simTimeSec = 0,
 ): void {
   const isWinter = season === 'winter';
   const cam = clampWorldCamera(camera, width, height);
@@ -183,9 +195,13 @@ export function drawSaxonyWorldMap(
     ctx.restore();
   }
 
-  // Rivers, roads, bridges
+  const cap = getCapitalNodeCoords(worldMap);
+  // Drought parched ground, rivers, roads/bridges, flooded channels & crossings
+  drawWorldMapDroughtGround(ctx, worldMap, cap);
   drawSaxonyRivers(ctx, isWinter);
-  drawRoadsAndBridges(ctx, cam.zoom);
+  drawWorldMapFloodedRiversAndCrossings(ctx, worldMap, cap);
+  drawRoadsAndBridges(ctx, cam.zoom, cap);
+  drawWorldMapFloodedCrossings(ctx, worldMap, cap);
 
   // Settlement tier icons (scaled gently so they never bloat or vanish)
   const iconScale = Math.max(0.72, Math.min(1.5, 1.08 / Math.pow(cam.zoom, 0.52)));
@@ -204,11 +220,13 @@ export function drawSaxonyWorldMap(
       hasIntel,
       Boolean(rt?.vassalized),
       iconScale,
+      isCapital ? cap : undefined,
     );
   }
 
-  // Active world agents
-  drawWorldAgents(ctx, worldMap.agents, iconScale);
+  // Active world agents & translucent moving weather fronts / wildfire smoke
+  drawWorldAgents(ctx, worldMap.agents, iconScale, cap);
+  drawWorldMapWeatherOverlay(ctx, worldMap, simTimeSec, cap);
 
   // Crisp inner ink border on the parchment
   ctx.strokeStyle = 'rgba(56, 36, 18, 0.72)';
@@ -240,12 +258,12 @@ export function drawSaxonyWorldMap(
     const rt = worldMap.nodes[cfg.id];
     const isCapital = cfg.id === 'player_capital';
     const isSelected = cfg.id === selectedNodeId;
-    const isFeatured =
-      isCapital || isSelected || cfg.tier >= 3 || cfg.kind === 'salt_mines' || cfg.kind === 'harz_mines';
+    const isMajor =
+      isCapital || isSelected || cfg.tier >= 4 || cfg.kind === 'salt_mines' || cfg.kind === 'harz_mines';
 
-    if (!isFeatured && cam.zoom < 1.2) continue;
+    if (!isMajor && (cfg.tier === 3 ? cam.zoom < 0.85 : cam.zoom < 1.12)) continue;
 
-    const [sx, sy] = worldToScreen(cfg.x, cfg.y, cam, width, height);
+    const [sx, sy] = worldToScreen(isCapital ? cap.x : cfg.x, isCapital ? cap.y : cfg.y, cam, width, height);
     const hasIntel = isCapital || (rt ? rt.intelUntilDay >= currentDay : false);
     let subtext: string | undefined;
     if (cam.zoom >= 1.35 && !isCapital && rt) {

@@ -1,5 +1,6 @@
 import { ARMY_RULES } from '../data/armyConfig';
 import { ESTATES_CONFIG } from '../data/estatesConfig';
+import { SOCIAL_RULES } from '../data/socialConfig';
 import type { VillagerRoleId } from '../data/villagersConfig';
 import { appendEventLogs, round2 } from './economyHelpers';
 import {
@@ -197,6 +198,7 @@ export function promoteVillagerToRetainer(
 ): ArmyActionResult {
   const v = settlement.villagers.find((item) => item.id === villagerId);
   if (!v) return { ok: false, reason: 'Житель не найден', settlement };
+  if (v.age < SOCIAL_RULES.adultMinAge) return { ok: false, reason: `В дружину принимаются жители с ${SOCIAL_RULES.adultMinAge} лет`, settlement };
   if (v.isMercenary) return { ok: false, reason: 'Наёмник уже состоит на жалованье', settlement };
   if (v.role === 'retainer') return { ok: false, reason: `${v.name} уже в дружине`, settlement };
   if (!ESTATES_CONFIG[v.estate].canJoinRetinue) {

@@ -1,7 +1,11 @@
 import { useState } from 'react';
+import { CULTURES_CONFIG, CULTURE_ICONS } from '../data/culturesConfig';
 import { CANDIDATE_ESTATE_LABEL, DYNASTY_RULES, DYNASTY_TRAITS, MENTOR_PATHS, type MentorPathId } from '../data/dynastyConfig';
+import { RELIGIONS_CONFIG } from '../data/religionConfig';
 import { TIER4_RULES } from '../data/tier4BuildingsConfig';
-import { getAgeStageMeta, getFeudalTitle, getPrimaryHeir, getRulerModifiers } from '../sim/dynasty';
+import { getCultureFeudalTitleLabel, getSettlementCulture } from '../sim/cultureModifiers';
+import { getAgeStageMeta, getPrimaryHeir, getRulerModifiers } from '../sim/dynasty';
+import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
 import { DynastyPortrait } from './DynastyPortrait';
 
@@ -17,6 +21,9 @@ export function DynastyModal() {
   const assignDynastyMentor = useGameStore((s) => s.assignDynastyMentor);
   const sendDynastySonToClergy = useGameStore((s) => s.sendDynastySonToClergy);
   const adoptPrimogenitur = useGameStore((s) => s.adoptPrimogenitur);
+  const openChronicleModal = useGameStore((s) => s.openChronicleModal);
+  const openFamilyTree = useGameStore((s) => s.openFamilyTree);
+  const toggleReligionModal = useGameStore((s) => s.toggleReligionModal);
 
   const [matchmakingOpen, setMatchmakingOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -24,20 +31,18 @@ export function DynastyModal() {
   if (!open || !settlement.dynasty) return null;
 
   const d = settlement.dynasty;
-  const title = getFeudalTitle(settlement.settlementTier, d.prestige);
+  const culture = getSettlementCulture(settlement);
+  const cultureMeta = CULTURES_CONFIG[culture];
+  const relMeta = RELIGIONS_CONFIG[getSettlementReligion(settlement)];
+  const hasPfalz = settlement.buildings.some((b) => b.typeId === 'pfalz' && b.status === 'completed');
+  const titleLabel = getCultureFeudalTitleLabel(culture, settlement.settlementTier, d.prestige, hasPfalz);
   const rulerStage = getAgeStageMeta(d.ruler.age);
   const mods = getRulerModifiers(d);
   const primaryHeir = getPrimaryHeir(d);
-  const hasChurch = settlement.buildings.some((b) => b.typeId === 'church' && b.status === 'completed');
+  const hasChurch = settlement.buildings.some((b) => (b.typeId === 'church' || b.typeId === 'chapel' || b.typeId === 'sacred_grove') && b.status === 'completed');
   const isPrimogenitur = d.successionLaw === 'primogenitur';
-  const canAdoptPrimogenitur =
-    !isPrimogenitur &&
-    settlement.settlementTier >= 4 &&
-    d.prestige >= TIER4_RULES.primogenitur.minPrestige &&
-    settlement.resources.pfennigs >= TIER4_RULES.primogenitur.costPfennigs;
-  const villageBrides = settlement.villagers.filter(
-    (v) => v.gender === 'female' && (v.estate === 'friling' || v.estate === 'lat'),
-  );
+  const canAdoptPrimogenitur = !isPrimogenitur && settlement.settlementTier >= 4 && d.prestige >= TIER4_RULES.primogenitur.minPrestige && settlement.resources.pfennigs >= TIER4_RULES.primogenitur.costPfennigs;
+  const villageBrides = settlement.villagers.filter((v) => v.gender === 'female' && (v.estate === 'friling' || v.estate === 'lat'));
   const canMarry = !d.spouse?.alive && d.ruler.age >= DYNASTY_RULES.fertileMinAge && !d.extinct;
 
   const handleOpenMatchmaking = () => {
@@ -47,28 +52,30 @@ export function DynastyModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-[#090604]/82 p-2 sm:p-4"
-      role="dialog" aria-modal="true" aria-label="Династия и наследование" data-testid="dynasty-modal"
-    >
+    <div className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-[#090604]/82 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Династия и наследование" data-testid="dynasty-modal">
       <div className="w-full max-w-3xl max-h-[90dvh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden">
         <div className="panel-wood-header flex items-center justify-between gap-2 px-3.5 py-2.5 shrink-0">
           <div className="min-w-0">
             <h2 className="font-display text-sm sm:text-lg font-bold text-[#f0e2c6] truncate">
-              Род {d.houseName} · {title.label}
+              Род {d.houseName} · {titleLabel}
             </h2>
-            <p className="text-[11px] text-[#baa98a] font-mono-num">
-              Поколение {d.generation} · Престиж: {d.prestige} · Отношения со знатью: {d.nobilityRelations}/100
-              {d.alliedClans.length > 0 ? ` · Союзы: ${d.alliedClans.join(', ')}` : ''}
+            <p className="text-[11px] text-[#baa98a] font-mono-num flex flex-wrap items-center gap-x-1.5">
+              <span>{CULTURE_ICONS[culture]} {cultureMeta.name} · Покол. {d.generation} · Престиж: {d.prestige} · Благоч.: {d.piety ?? 0} · Знать: {d.nobilityRelations}/100{d.alliedClans.length > 0 ? ` · Союзы: ${d.alliedClans.join(', ')}` : ''}</span>
+              {d.excommunicated && <span data-testid="dynasty-excomm-badge" className="px-1 py-0.5 rounded-[2px] bg-[#4a1814] border border-[#b44337] text-[#ffb8ad] font-bold">ОТЛУЧЁН</span>}
             </p>
           </div>
-          <button
-            type="button" tabIndex={-1} aria-label="Закрыть окно Династии" data-testid="dynasty-close-btn"
-            onClick={closeDynastyModal}
-            className="btn-iron min-w-[36px] min-h-[36px] flex items-center justify-center text-lg leading-none cursor-pointer"
-          >
-            ×
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button type="button" tabIndex={-1} data-testid="dynasty-religion-btn" onClick={() => { closeDynastyModal(); toggleReligionModal(); }} className="btn-iron min-h-[36px] px-2 text-xs font-semibold text-[#e9d5a3] cursor-pointer">
+              {relMeta.icon} Вера
+            </button>
+            <button type="button" tabIndex={-1} data-testid="dynasty-family-tree-btn" onClick={() => openFamilyTree(d.ruler.id)} className="btn-iron min-h-[36px] px-2.5 text-xs font-semibold text-[#9fd087] cursor-pointer">
+              🌳 Древо
+            </button>
+            <button type="button" tabIndex={-1} data-testid="dynasty-chronicle-btn" onClick={openChronicleModal} className="btn-iron min-h-[36px] px-2.5 text-xs font-semibold text-[#f0d89e] cursor-pointer">
+              📜 Итоги
+            </button>
+            <button type="button" tabIndex={-1} aria-label="Закрыть окно Династии" data-testid="dynasty-close-btn" onClick={closeDynastyModal} className="btn-iron min-w-[36px] min-h-[36px] flex items-center justify-center text-lg leading-none cursor-pointer">×</button>
+          </div>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-3 sm:p-4 space-y-3">
@@ -91,7 +98,7 @@ export function DynastyModal() {
                     <span className="font-display text-sm font-bold text-[#f0e2c6] truncate">{d.ruler.name} {d.houseName}</span>
                     <span className="font-mono-num text-[11px] text-[#d7ad5c] shrink-0">{d.ruler.age} л. · {rulerStage.label}</span>
                   </div>
-                  <div className="text-[11px] text-[#cbbba0]">{title.label}</div>
+                  <div className="text-[11px] text-[#cbbba0]">{titleLabel}</div>
                   {d.regent && (
                     <div className="text-[11px] text-[#e8b468] font-semibold" data-testid="dynasty-regent-badge">
                       Регент до 16 лет: {d.regent.name} ({d.regent.age} л.)
@@ -145,11 +152,7 @@ export function DynastyModal() {
                         По Lex Saxonum равный брак с Эделинг даёт приданое, союз и +15 Престижа; мезальянс снижает Престиж (−30).
                       </p>
                     </div>
-                    <button
-                      type="button" tabIndex={-1} disabled={!canMarry} data-testid="dynasty-matchmaking-btn"
-                      onClick={handleOpenMatchmaking}
-                      className="btn-iron btn-iron-active min-h-[38px] px-3 text-xs font-bold cursor-pointer disabled:opacity-45"
-                    >
+                    <button type="button" tabIndex={-1} disabled={!canMarry} data-testid="dynasty-matchmaking-btn" onClick={handleOpenMatchmaking} className="btn-iron btn-iron-active min-h-[38px] px-3 text-xs font-bold cursor-pointer disabled:opacity-45">
                       {matchmakingOpen ? 'Скрыть кандидаток' : 'Сватовство / Найти супругу'}
                     </button>
                   </div>
@@ -244,11 +247,7 @@ export function DynastyModal() {
                 </div>
               </div>
               {!isPrimogenitur && (
-                <button
-                  type="button" tabIndex={-1} disabled={!canAdoptPrimogenitur} data-testid="adopt-primogenitur-btn"
-                  onClick={(e) => { const r = adoptPrimogenitur(); setFeedback(r.ok ? 'Принят закон первородства (Primogenitur)!' : (r.reason ?? 'Недоступно')); e.currentTarget.blur(); }}
-                  className="btn-iron btn-iron-active min-h-[34px] px-2.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45 shrink-0"
-                >
+                <button type="button" tabIndex={-1} disabled={!canAdoptPrimogenitur} data-testid="adopt-primogenitur-btn" onClick={(e) => { const r = adoptPrimogenitur(); setFeedback(r.ok ? 'Принят закон первородства (Primogenitur)!' : (r.reason ?? 'Недоступно')); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[34px] px-2.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45 shrink-0">
                   Принять Primogenitur ({TIER4_RULES.primogenitur.costPfennigs} пф., ★≥{TIER4_RULES.primogenitur.minPrestige})
                 </button>
               )}
@@ -290,27 +289,13 @@ export function DynastyModal() {
                             const selected = child.mentorPath === mId;
                             const needsFee = mId === 'cleric' && !hasChurch && settlement.settlementTier < meta.freeFromTier && !selected;
                             return (
-                              <button
-                                key={mId} type="button" tabIndex={-1} data-testid={`mentor-${mId}-${child.id}`} title={meta.summary}
-                                onClick={() => {
-                                  const res = assignDynastyMentor(child.id, mId);
-                                  setFeedback(res.ok ? `${child.name}: наставник — ${meta.label}` : (res.reason ?? 'Невозможно'));
-                                }}
-                                className={`btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer ${selected ? 'btn-iron-active' : ''}`}
-                              >
+                              <button key={mId} type="button" tabIndex={-1} data-testid={`mentor-${mId}-${child.id}`} title={meta.summary} onClick={() => { const res = assignDynastyMentor(child.id, mId); setFeedback(res.ok ? `${child.name}: наставник — ${meta.label}` : (res.reason ?? 'Невозможно')); }} className={`btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer ${selected ? 'btn-iron-active' : ''}`}>
                                 {meta.label}{needsFee ? ` (${meta.costPfennigsIfLowTier} пф.)` : ''}
                               </button>
                             );
                           })}
                           {canClergy && (
-                            <button
-                              type="button" tabIndex={-1} data-testid={`clergy-btn-${child.id}`}
-                              onClick={() => {
-                                const res = sendDynastySonToClergy(child.id);
-                                setFeedback(res.ok ? `${child.name} направлен в клир` : (res.reason ?? 'Невозможно'));
-                              }}
-                              className="btn-iron btn-iron-verdant px-2 py-1 text-[10px] font-semibold cursor-pointer"
-                            >
+                            <button type="button" tabIndex={-1} data-testid={`clergy-btn-${child.id}`} onClick={() => { const res = sendDynastySonToClergy(child.id); setFeedback(res.ok ? `${child.name} направлен в клир` : (res.reason ?? 'Невозможно')); }} className="btn-iron btn-iron-verdant px-2 py-1 text-[10px] font-semibold cursor-pointer">
                               Постриг / В клир
                             </button>
                           )}
