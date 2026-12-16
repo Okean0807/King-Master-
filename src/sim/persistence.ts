@@ -19,7 +19,7 @@ import { normalizeCourtIntrigueState } from './courtIntrigue';
 import { normalizeDucalInfluenceState } from './ducalInfluence';
 import { normalizeRiverFleetState } from './riverFleet';
 import { normalizeModularTiles } from './modularGrid';
-import { recomputeModularRooms } from './roomSystem';
+import { recomputeModularRooms } from './roomSystem'; import { normalizeV240SettlementFields } from './storyArcs';
 import { normalizeSiegeState } from './siege';
 import { normalizeWatchtowerGarrisons } from './watchtower';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
@@ -323,6 +323,7 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       modularRooms: recomputeModularRooms(normalizeModularTiles(s.modularTiles), isRecord(parsed.map) && isFiniteNum(parsed.map.width) ? parsed.map.width : 160, isRecord(parsed.map) && isFiniteNum(parsed.map.height) ? parsed.map.height : 160),
       pfalzSeat: isRecord(s.pfalzSeat) ? { seatRoomId: typeof s.pfalzSeat.seatRoomId === 'string' ? s.pfalzSeat.seatRoomId : null, isOnCastleHill: Boolean(s.pfalzSeat.isOnCastleHill), hasMovedToHillBefore: Boolean(s.pfalzSeat.hasMovedToHillBefore) } : { seatRoomId: null, isOnCastleHill: false, hasMovedToHillBefore: false },
       advisorRooms: isRecord(s.advisorRooms) ? (s.advisorRooms as SettlementState['advisorRooms']) : {},
+      ...normalizeV240SettlementFields(s),
       stats,
       outcome: normalizeOutcome(s.outcome),
     };

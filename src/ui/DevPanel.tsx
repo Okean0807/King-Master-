@@ -9,6 +9,7 @@ import { DevSocialSection } from './DevSocialSection';
 import { DevBattleSection } from './DevBattleSection';
 import { DevCourtSection } from './DevCourtSection';
 import { DevEspionageSection } from './DevEspionageSection';
+import { DevLivingWorldSection } from './DevLivingWorldSection';
 import { DevPfalzIntrigueSection } from './DevPfalzIntrigueSection';
 import { DevSiegeFleetSection } from './DevSiegeFleetSection';
 import { DevTradeSection } from './DevTradeSection';
@@ -286,6 +287,8 @@ export function DevPanel() {
         <DevSiegeFleetSection onFeedback={setFeedback} />
         <div className="divider-iron" />
         <DevPfalzIntrigueSection onFeedback={setFeedback} />
+        <div className="divider-iron" />
+        <DevLivingWorldSection onFeedback={setFeedback} />
         <div className="divider-iron" />
         <DevEspionageSection />
         <div className="divider-iron" />

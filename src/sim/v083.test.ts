@@ -37,7 +37,7 @@ import { dispatchMilitaryExpedition } from './worldAgents';
 import { devCompleteAllWorldAgents } from './worldAgentResolve';
 
 test('v0.8.3: APP_VERSION, 35 buildings (chapel & sacred_grove), priest role, and 7 imperial bishoprics', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   assert.equal(ALL_BUILDING_ORDER.length, 36);
   assert.equal(BUILDINGS_CONFIG.chapel.tier, 1);
   assert.equal(BUILDINGS_CONFIG.sacred_grove.tier, 1);

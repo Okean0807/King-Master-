@@ -24,6 +24,7 @@ import { RealmsModal } from './RealmsModal';
 import { ReligionModal } from './ReligionModal';
 import { RoomInspectorCard } from './RoomInspectorCard';
 import { SettingsModal } from './SettingsModal';
+import { StoryArcModal } from './StoryArcModal';
 import { TriumphModal } from './TriumphModal';
 import { WarehouseModal } from './WarehouseModal';
 import { WorldMapModal } from './WorldMapModal';
@@ -62,6 +63,7 @@ export function HudModalsLayer({
       <EspionageModal />
       <CounterIntelEventModal />
       <CourtPlotModal />
+      <StoryArcModal />
       <NobleVisitModal />
       <EmergencyFoodModal />
       <DisasterInfoModal />

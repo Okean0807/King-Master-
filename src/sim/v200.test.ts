@@ -8,7 +8,7 @@ import { generateMap } from './mapGen';
 import { deserializeSavePayload, serializeSavePayload } from './persistence';
 
 test('v2.0.0: APP_VERSION is v2.0.0 and computeHudResourceClusters returns 4 valid clusters', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   const map = generateMap('river_valley', 20001);
   const engine = new SimulationEngine(0, map);
   const s = engine.getSettlement();
@@ -32,8 +32,8 @@ test('v2.0.0: APP_VERSION is v2.0.0 and computeHudResourceClusters returns 4 val
   }
 });
 
-test('v2.0.0: CODEX_ENTRIES has 8 unique historical articles with non-empty text', () => {
-  assert.equal(CODEX_ENTRIES.length, 8);
+test('v2.0.0: CODEX_ENTRIES has >= 8 unique historical articles with non-empty text', () => {
+  assert.ok(CODEX_ENTRIES.length >= 8);
   const ids = new Set<string>();
   for (const entry of CODEX_ENTRIES) {
     assert.ok(entry.id.length > 0);

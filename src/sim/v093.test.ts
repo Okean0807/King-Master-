@@ -17,7 +17,7 @@ import {
 } from './vassalPlayer';
 
 test('v0.9.3: APP_VERSION, 4 court advisors, bonuses, low-loyalty penalty, and reward', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   const map = generateMap('river_valley', 404);
   let s = createInitialSettlement(map, 'Верден');
   s = { ...s, settlementTier: 2, resources: { ...s.resources, pfennigs: 200 } };

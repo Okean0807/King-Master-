@@ -103,6 +103,8 @@ export interface Villager {
   readonly workPhase?: VillagerWorkPhase;
   readonly workPhaseTimer?: number;
   readonly carriedBatch?: number;
+  readonly memories?: readonly import('../data/villagerLifeConfig').VillagerMemory[];
+  readonly dream?: import('../data/villagerLifeConfig').VillagerDream | null;
 }
 
 export function stepVillagersAndConstruction(

@@ -4,6 +4,7 @@ import { getCourtBonuses, getEligibleCourtCandidates } from '../sim/court';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
 import { CourtIntrigueSection } from './CourtIntrigueSection';
+import { VillagerPortrait } from './VillagerPortrait';
 
 interface CourtTabProps {
   readonly settlement: SettlementState;
@@ -67,9 +68,15 @@ export function CourtTab({ settlement, onFeedback }: CourtTabProps) {
                 <div className="text-[11px] text-[#a08b69] italic pt-1">Откроется при достижении Тира {cfg.minTier}.</div>
               ) : adv ? (
                 <div className="bg-[#1b140d] border border-[#4a3723] rounded p-2 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-semibold text-[#f5e3b8]">{adv.name}</span>
-                    <span className={`font-mono-num text-[11px] ${lowLoyalty ? 'text-[#f28b78] font-bold' : 'text-[#d9c088]'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {(() => {
+                        const v = settlement.villagers.find((x) => x.id === adv.villagerId);
+                        return v ? <VillagerPortrait villager={v} size={32} className="rounded-[2px] border border-[#5d4a31] shrink-0" /> : null;
+                      })()}
+                      <span className="font-semibold text-[#f5e3b8] truncate">{adv.name}</span>
+                    </div>
+                    <span className={`font-mono-num text-[11px] shrink-0 ${lowLoyalty ? 'text-[#f28b78] font-bold' : 'text-[#d9c088]'}`}>
                       Лояльность: {adv.loyalty}%{lowLoyalty ? ' (НЕНАДЁЖЕН)' : ''}
                     </span>
                   </div>

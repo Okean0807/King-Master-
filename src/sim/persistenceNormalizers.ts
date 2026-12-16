@@ -189,6 +189,8 @@ export function normalizeVillager(raw: unknown): Villager | null {
     ...(raw.religion === 'christian' || raw.religion === 'norse_pagan' || raw.religion === 'slavic_pagan'
       ? { religion: raw.religion as ReligionId }
       : {}),
+    ...(Array.isArray(raw.memories) ? { memories: raw.memories as Villager['memories'] } : {}),
+    ...(isRecord(raw.dream) ? { dream: raw.dream as unknown as Villager['dream'] } : {}),
   };
 }
 

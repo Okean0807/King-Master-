@@ -46,6 +46,8 @@ export function SettingsModal() {
   const mapSeed = useGameStore((s) => s.mapSeed);
   const calendar = useGameStore((s) => s.calendar);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
+  const showVillagerBarks = useGameStore((s) => s.showVillagerBarks);
+  const toggleVillagerBarks = useGameStore((s) => s.toggleVillagerBarks);
   const [autoPauseOnEvents, toggleAutoPause] = useAutoPauseOnEvents();
 
   const [confirmResetModalOpen, setConfirmResetModalOpen] = useState(false);
@@ -204,6 +206,39 @@ export function SettingsModal() {
                 }`}
               >
                 {autoPauseOnEvents ? 'ВКЛ' : 'ВЫКЛ'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showVillagerBarks}
+              tabIndex={-1}
+              data-testid="settings-barks-toggle"
+              onClick={(e) => {
+                toggleVillagerBarks();
+                e.currentTarget.blur();
+              }}
+              className={`btn-iron w-full min-h-[42px] px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
+                showVillagerBarks ? 'btn-iron-verdant' : ''
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-display font-bold text-[#f0e2c6] leading-tight">
+                  Реплики жителей на карте
+                </div>
+                <div className="text-[10px] text-[#baa98a] leading-tight mt-0.5">
+                  Облачка мыслей и сплетен при приближении камеры (1×–2×)
+                </div>
+              </div>
+              <span
+                className={`font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-[2px] border shrink-0 ${
+                  showVillagerBarks
+                    ? 'bg-[#6f9e4c] border-[#96c473] text-[#11190c]'
+                    : 'bg-[#2c2724] border-[#4e4842] text-[#cbbba0]'
+                }`}
+              >
+                {showVillagerBarks ? 'ВКЛ' : 'ВЫКЛ'}
               </span>
             </button>
 

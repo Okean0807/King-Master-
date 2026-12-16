@@ -22,7 +22,7 @@ import { createInitialSettlement } from './settlement';
 import { devCompleteAllWorldAgents } from './worldAgentResolve';
 
 test('v0.9.2: APP_VERSION, 3 intel levels, starting fog of war, and 30-day scouted -> rumors degradation', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   const map = generateMap('river_valley', 101);
   const s = createInitialSettlement(map, 'Верден');
   const wm = s.worldMap!;

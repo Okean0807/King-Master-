@@ -13,6 +13,8 @@ import { spriteAtlas } from './spriteLoader';
 import { drawVisibleTerrainChunks } from './ChunkTerrainCache';
 import { drawCachedVillagePaths } from './villagePathsPainter';
 import { drawModularLayer, drawModularPreview } from './ModularBuildRenderer';
+import { drawCommunityRitesAndGraves } from './RiteVisualRenderer';
+import { drawVillagerSpeechBarks } from './VillagerSpeechRenderer';
 import { VillagerRenderer } from './VillagerRenderer';
 import { drawGroundLandmarks, drawRiverRipples, drawTacticalGrid, drawTileSelection } from './worldPropsPainter';
 
@@ -353,11 +355,13 @@ export class CanvasRenderer implements CameraInputTarget {
       calendar.season, this.zoom, this.elapsedSec, minTx, maxTx, minTy, maxTy,
       settlement.pfalzSeat?.seatRoomId ?? null,
     );
+    drawCommunityRitesAndGraves(ctx, settlement, this.elapsedSec, minTx, maxTx, minTy, maxTy);
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
     this.villagerRenderer.drawVillagers(
       ctx, map, settlement, selectedVillagerId,
       this.buildingRenderer.getRoofAlphas(), this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
+    drawVillagerSpeechBarks(ctx, settlement, calendar.season, this.zoom, state.speed, this.elapsedSec, state.showVillagerBarks);
     drawRaidCombat(ctx, settlement, this.elapsedSec, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawWorldDisasterEffects(ctx, map, settlement, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawSquadBanners(ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom);

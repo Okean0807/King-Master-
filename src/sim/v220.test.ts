@@ -45,7 +45,7 @@ function buildPerimeterCoords(ox: number, oy: number, w: number, h: number, skip
 }
 
 test('v2.2.0: APP_VERSION is v2.2.0', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
 });
 
 test('v2.2.0: enclosed wattle house with door, hearth & 2 straw beds becomes living_house; open wall gap is not a room', () => {

@@ -23,6 +23,7 @@ import { FALLBACK_TASK_LABELS } from '../sim/workerAi';
 import { useGameStore } from '../store/gameStore';
 import { EquipmentInspectorSection } from './EquipmentInspectorSection';
 import { VillagerDossierSections } from './VillagerDossierSections';
+import { VillagerLifeSection } from './VillagerLifeSection';
 import { VillagerPortrait } from './VillagerPortrait';
 
 function NeedMeter({
@@ -199,6 +200,8 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
 
       <div className="divider-iron my-2" />
       <VillagerDossierSections villager={villager} />
+      <div className="divider-iron my-2" />
+      <VillagerLifeSection villager={villager} dayNumber={(useGameStore.getState().calendar.totalDaysElapsed) + 1} />
       <div className="divider-iron my-2" />
 
       {/* Quick role switcher + center camera */}

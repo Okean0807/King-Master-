@@ -2,6 +2,7 @@ import { playSound } from '../audio/soundEngine';
 import { BLUEPRINTS_CONFIG } from '../data/blueprintsConfig';
 import type { CourtOfficeId } from '../data/courtConfig';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { addGravestoneForDeath, startMapRite } from '../sim/communityRites';
 import { assignAdvisorToRoom } from '../sim/courtQuarters';
 import {
   applyBlueprint,
@@ -12,6 +13,8 @@ import {
 import type { ModularToolMode } from '../sim/modularGrid';
 import { isRoomSuitableForSeat, relocateSeatOfPower } from '../sim/pfalzSeat';
 import type { SettlementState } from '../sim/settlement';
+import { resolveStoryArcChoice, startStoryArc } from '../sim/storyArcs';
+import { fulfillRandomVillagerDream } from '../sim/villagerMemory';
 import { writeSaveToStorage } from './saveStorage';
 import type { ActionResult, StoreGet, StoreSet } from './storeHelpers';
 
@@ -19,17 +22,24 @@ export interface ModularActionsSlice {
   readonly activeModularTool: ModularToolMode | null;
   readonly modularPreviewTiles: ReadonlyArray<{ readonly x: number; readonly y: number }>;
   readonly selectedModularRoomId: string | null;
+  readonly showVillagerBarks: boolean;
 
   selectModularTool: (tool: ModularToolMode | null) => void;
   setModularPreviewTiles: (tiles: ReadonlyArray<{ readonly x: number; readonly y: number }>) => void;
+  toggleVillagerBarks: () => void;
   confirmModularPlacement: (tiles: ReadonlyArray<{ readonly x: number; readonly y: number }>) => ActionResult;
   upgradeRoomToStone: (roomId: string) => ActionResult;
   selectModularRoom: (roomId: string | null) => void;
   relocateSeatAction: (roomId: string) => ActionResult;
   assignAdvisorRoomAction: (officeId: CourtOfficeId, roomId: string | null) => ActionResult;
+  resolveStoryArcChoiceAction: (choiceIndex: number) => ActionResult;
   instantCompleteModular: () => void;
   buildTestModularLanghaus: () => ActionResult;
   devBuildPfalzOnCastleHill: () => ActionResult;
+  devTriggerStoryArc: () => void;
+  devTriggerMapRite: () => void;
+  devAddGravestone: () => void;
+  devFulfillRandomDream: () => void;
 }
 
 export function createModularActions(set: StoreSet, get: StoreGet): ModularActionsSlice {
@@ -53,6 +63,9 @@ export function createModularActions(set: StoreSet, get: StoreGet): ModularActio
     activeModularTool: null,
     modularPreviewTiles: [],
     selectedModularRoomId: null,
+    showVillagerBarks: true,
+
+    toggleVillagerBarks: () => set((s) => ({ showVillagerBarks: !s.showVillagerBarks })),
 
     selectModularTool: (tool) =>
       set({
@@ -167,6 +180,50 @@ export function createModularActions(set: StoreSet, get: StoreGet): ModularActio
       });
       if (res.ok) playSound('ui_seal');
       return res;
+    },
+
+    resolveStoryArcChoiceAction: (choiceIndex) => {
+      const { engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      const res = applyTransform((s) => resolveStoryArcChoice(s, choiceIndex, day));
+      if (res.ok) playSound('ui_seal');
+      return res;
+    },
+
+    devTriggerStoryArc: () => {
+      const { engine, mapSeed } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      applyTransform((s) => ({ ok: true, settlement: startStoryArc(s, day, mapSeed + day) }));
+      playSound('ui_seal');
+    },
+
+    devTriggerMapRite: () => {
+      const { engine, map } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      const c = map.landmarks.clearingCenter;
+      applyTransform((s) => {
+        let next = startMapRite(s, 'fair_tents', 'Сезонная ярмарка', c.x + 6, c.y + 4, day + 3);
+        next = startMapRite(next, 'wedding_feast', 'Свадебный пир', c.x, c.y + 6, day + 2);
+        return { ok: true, settlement: next };
+      });
+      playSound('buildComplete');
+    },
+
+    devAddGravestone: () => {
+      const { engine, map } = get();
+      const year = engine.getCalendar().year;
+      applyTransform((s) => {
+        const v = s.villagers[0];
+        if (!v) return { ok: false, settlement: s };
+        return { ok: true, settlement: addGravestoneForDeath(s, v, map, year, 'Старость') };
+      });
+    },
+
+    devFulfillRandomDream: () => {
+      const { engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      applyTransform((s) => ({ ok: true, settlement: fulfillRandomVillagerDream(s, day) }));
+      playSound('ui_seal');
     },
   };
 }

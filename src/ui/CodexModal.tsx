@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CODEX_ENTRIES } from '../data/codexConfig';
+import { CODEX_ENTRIES, INITIAL_UNLOCKED_CODEX_IDS } from '../data/codexConfig';
+import { useGameStore } from '../store/gameStore';
 
 export function CodexModal({
   open,
@@ -9,9 +10,14 @@ export function CodexModal({
   readonly onClose: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<string>(CODEX_ENTRIES[0].id);
+  const phase = useGameStore((s) => s.phase);
+  const unlockedIds = useGameStore((s) => s.settlement.unlockedCodexIds);
 
   if (!open) return null;
 
+  const unlockedSet = new Set(
+    phase === 'playing' ? (unlockedIds ?? INITIAL_UNLOCKED_CODEX_IDS) : CODEX_ENTRIES.map((e) => e.id),
+  );
   const entry = CODEX_ENTRIES.find((e) => e.id === selectedId) ?? CODEX_ENTRIES[0];
 
   return (
@@ -28,7 +34,7 @@ export function CodexModal({
               Кодекс Саксонии
             </h2>
             <p className="text-[11px] sm:text-xs text-[#5d4327]">
-              Историческая энциклопедия быта, права и войны IX–XI вв.
+              Историческая энциклопедия быта, права и войны IX–XI вв. ({unlockedSet.size}/{CODEX_ENTRIES.length})
             </p>
           </div>
           <button
@@ -46,21 +52,24 @@ export function CodexModal({
             className="sm:w-56 border-b sm:border-b-0 sm:border-r border-[#8a6a42]/35 p-2 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto shrink-0"
             aria-label="Главы Кодекса"
           >
-            {CODEX_ENTRIES.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`codex-entry-${item.id}`}
-                onClick={() => setSelectedId(item.id)}
-                className={`text-left px-2.5 py-1.5 rounded-[2px] text-xs whitespace-nowrap sm:whitespace-normal cursor-pointer transition-colors ${
-                  item.id === entry.id
-                    ? 'bg-[#6b4d2b] text-[#f9edd4] font-semibold'
-                    : 'hover:bg-[#6b4d2b]/15 text-[#3b2817]'
-                }`}
-              >
-                {idx + 1}. {item.title}
-              </button>
-            ))}
+            {CODEX_ENTRIES.map((item, idx) => {
+              const isUnlocked = unlockedSet.has(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`codex-entry-${item.id}`}
+                  onClick={() => setSelectedId(item.id)}
+                  className={`text-left px-2.5 py-1.5 rounded-[2px] text-xs whitespace-nowrap sm:whitespace-normal cursor-pointer transition-colors ${
+                    item.id === entry.id
+                      ? 'bg-[#6b4d2b] text-[#f9edd4] font-semibold'
+                      : 'hover:bg-[#6b4d2b]/15 text-[#3b2817]'
+                  } ${isUnlocked ? '' : 'opacity-65'}`}
+                >
+                  {idx + 1}. {isUnlocked ? '' : '🔒 '}{item.title}
+                </button>
+              );
+            })}
           </nav>
 
           <article className="flex-1 p-4 overflow-y-auto space-y-3 text-sm leading-relaxed text-[#2a1c12] font-prose">

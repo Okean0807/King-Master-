@@ -164,6 +164,8 @@ export interface SettlementState {
   readonly siegeEquipment?: import('./siege').SiegeState; readonly riverFleet?: import('./riverFleet').RiverFleetState;
   readonly courtIntrigue?: import('./courtIntrigue').CourtIntrigueState; readonly ducalInfluence?: import('./ducalInfluence').DucalInfluenceState; readonly playerClaims?: readonly string[]; readonly pfalzSeat?: import('./pfalzSeat').PfalzSeatState; readonly advisorRooms?: import('./courtQuarters').AdvisorRoomsMap;
   readonly modularTiles?: Readonly<Record<string, import('./modularGrid').ModularTile>>; readonly modularRooms?: readonly import('./modularGrid').ModularRoom[];
+  readonly gravestones?: readonly import('./communityRites').Gravestone[]; readonly activeRites?: readonly import('./communityRites').ActiveMapRite[];
+  readonly storyArcState?: import('./storyArcs').StoryArcState; readonly unlockedCodexIds?: readonly string[];
   readonly lastEmergencyFoodBuyDay?: number;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }

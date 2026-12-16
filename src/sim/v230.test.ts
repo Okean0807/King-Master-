@@ -14,7 +14,7 @@ import { getPfalzDefenseBonus, isRoomSuitableForSeat, relocateSeatOfPower } from
 import type { SettlementState } from './settlement';
 
 test('v2.3.0: APP_VERSION is v2.3.0', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
 });
 
 test('v2.3.0: advisor on Tier 2+ without private quarters loses loyalty; noble_chambers grants bonus', () => {

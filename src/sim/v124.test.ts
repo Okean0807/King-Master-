@@ -7,7 +7,7 @@ import { shouldAutoPauseOnEvent } from './fastForward';
 import { generateMap } from './mapGen';
 
 test('v1.2.4: calm pace at 1x (180s/day), 16x speed, and human walk speed', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   assert.equal(DAY_DURATION_SECONDS_1X, 180);
   assert.ok(SPEED_OPTIONS.includes(16));
   assert.ok(VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec >= 1.5 && VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec <= 2.3);

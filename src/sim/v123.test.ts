@@ -71,7 +71,7 @@ test('v1.2.3: salt caravan return writes exactly 1 income log entry upon returni
 });
 
 test('v1.2.3: flood icon is water wave (not fire) and achievement labels use localized Russian', () => {
-  assert.equal(APP_VERSION, 'v2.3.0');
+  assert.equal(APP_VERSION, 'v2.4.0');
   assert.equal(DISASTERS_CONFIG.flood.icon, '🌊');
   assert.notEqual(DISASTERS_CONFIG.flood.icon, '🔥');
   assert.equal(ACHIEVEMENTS_CONFIG.panzerreiter_charge.description.includes('warhorse'), false);
