@@ -11,7 +11,8 @@ import { findNearestValidPierPlacement, hasEnoughResources } from '../sim/buildi
 import { SimulationEngine } from '../sim/engine';
 import { getEffectiveBuildingCost } from '../sim/buildingBiomeRules';
 import { canAssignVillagerRole } from '../sim/estates';
-import { shouldStopFastForward } from '../sim/fastForward';
+import { shouldAutoPauseOnEvent, shouldStopFastForward } from '../sim/fastForward';
+import { getAutoPauseOnEvents } from './autoPausePrefs';
 import { generateMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
@@ -97,21 +98,30 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const ffCheck = skipToEventActive
         ? shouldStopFastForward(calendar, nextCal, settlement, nextSettlement, prevCompleted, nextCompleted)
         : { stop: false };
-      if (autoOpenSlaughter || ffCheck.stop) engine.setSpeed(0);
+      const autoPauseReason =
+        !ffCheck.stop && getAutoPauseOnEvents()
+          ? shouldAutoPauseOnEvent(calendar, nextCal, settlement, nextSettlement)
+          : null;
+      const shouldPause = autoOpenSlaughter || ffCheck.stop || Boolean(autoPauseReason);
+      if (shouldPause) engine.setSpeed(0);
       playTickAudioCues(calendar, nextCal, settlement, nextSettlement, nextCompleted > prevCompleted, autoOpenSlaughter);
       const shouldAutosave = nextCal.season !== calendar.season || Math.floor(nextCal.totalDaysElapsed / 3) !== Math.floor(calendar.totalDaysElapsed / 3) || outcomeChanged;
       if (
         completionChanged || resourcesChanged || outcomeChanged || raidChanged || nextSpeed !== speed ||
         nextCal.totalDaysElapsed !== calendar.totalDaysElapsed || nextCal.season !== calendar.season ||
-        nextCal.year !== calendar.year || progressStepChanged || autoOpenSlaughter || ffCheck.stop
+        nextCal.year !== calendar.year || progressStepChanged || shouldPause
       ) {
         let savedAt = get().lastSavedAt;
         if (shouldAutosave && writeSaveToStorage(engine.exportSaveState())) savedAt = Date.now();
         set({
           calendar: nextCal, settlement: nextSettlement,
-          speed: autoOpenSlaughter || ffCheck.stop ? 0 : nextSpeed,
+          speed: shouldPause ? 0 : nextSpeed,
           skipToEventActive: ffCheck.stop ? false : skipToEventActive,
-          skipToEventNotice: ffCheck.stop ? (ffCheck.reason ?? 'Событие') : get().skipToEventNotice,
+          skipToEventNotice: ffCheck.stop
+            ? (ffCheck.reason ?? 'Событие')
+            : autoPauseReason
+              ? `Пауза: ${autoPauseReason}`
+              : get().skipToEventNotice,
           stMartinsSlaughterOpen: autoOpenSlaughter ? true : get().stMartinsSlaughterOpen,
           lastSavedAt: savedAt, alerts: buildAllSettlementAlerts(nextSettlement, nextCal.season, nextCal.dayOfYear),
         });

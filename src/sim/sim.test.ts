@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v1.2.3');
+  assert.equal(APP_VERSION, 'v1.2.4');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -47,15 +47,15 @@ test('generateWorldMap is deterministic and produces 96x96 Saxony geography', ()
   assert.ok(counts.road >= MAP_HEIGHT * 2);
 });
 
-test('SimulationEngine advances 1 day in 18s at 1x and scales proportionally at 2x/3x/5x/10x', () => {
+test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 2x/3x/5x/10x', () => {
   const map = generateWorldMap(842);
   const engine = new SimulationEngine(1, map);
   assert.equal(engine.getCalendar().year, 1);
   assert.equal(engine.getCalendar().season, 'spring');
   assert.equal(engine.getCalendar().dayInSeason, 1);
 
-  // 360 steps * 0.05s = 18s = 1 full day at 1x
-  for (let i = 0; i < 360; i += 1) {
+  // 720 steps * 0.05s = 36s = 1 full day at 1x
+  for (let i = 0; i < 720; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
@@ -65,30 +65,30 @@ test('SimulationEngine advances 1 day in 18s at 1x and scales proportionally at 
   engine.step(0.05);
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 
-  // 2x speed: 9s = 180 * 0.05s advances 1 day
+  // 2x speed: 18s = 360 * 0.05s advances 1 day
   engine.setSpeed(2);
-  for (let i = 0; i < 180; i += 1) {
+  for (let i = 0; i < 360; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 2);
 
-  // 3x speed: 6s = 120 * 0.05s advances 1 day
+  // 3x speed: 12s = 240 * 0.05s advances 1 day
   engine.setSpeed(3);
-  for (let i = 0; i < 120; i += 1) {
+  for (let i = 0; i < 240; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 3);
 
-  // 5x speed: 18s = 360 * 0.05s advances 5 days
+  // 5x speed: 36s = 720 * 0.05s advances 5 days
   engine.setSpeed(5);
-  for (let i = 0; i < 360; i += 1) {
+  for (let i = 0; i < 720; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 8);
 
-  // 10x speed: 9s = 180 * 0.05s advances 5 days
+  // 10x speed: 18s = 360 * 0.05s advances 5 days
   engine.setSpeed(10);
-  for (let i = 0; i < 180; i += 1) {
+  for (let i = 0; i < 360; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 13);
@@ -96,7 +96,7 @@ test('SimulationEngine advances 1 day in 18s at 1x and scales proportionally at 
 
 test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over Year 2', () => {
   const engine = new SimulationEngine(1, generateWorldMap(842));
-  assert.equal(DAY_DURATION_SECONDS_1X, 18);
+  assert.equal(DAY_DURATION_SECONDS_1X, 36);
   assert.equal(DAYS_PER_SEASON, 45);
   assert.equal(DAYS_PER_YEAR, 180);
 

@@ -14,7 +14,7 @@ import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { APP_VERSION } from '../data/worldConfig';
 
 test('v1.2.0: APP_VERSION is v1.2.0 and SFX library has 25+ sounds', () => {
-  assert.equal(APP_VERSION, 'v1.2.3');
+  assert.equal(APP_VERSION, 'v1.2.4');
   assert.ok(ALL_SFX_IDS.length >= 25);
 });
 

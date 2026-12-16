@@ -158,7 +158,7 @@ export function advanceWorkCycleAfterMove(
   }
   // curPhase === 'to_site'
   if (dist <= 0.85) {
-    return { workPhase: 'working', workPhaseTimer: 4.5 + (slotIdx % 3) * 1.0, labelOverride: null };
+    return { workPhase: 'working', workPhaseTimer: 5.5 + ((slotIdx * 7) % 5) * 0.5, labelOverride: null };
   }
   return { workPhase: 'to_site', workPhaseTimer: 0, labelOverride: null };
 }

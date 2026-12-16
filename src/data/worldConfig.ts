@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v1.2.3';
+export const APP_VERSION = 'v1.2.4';
 
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;
@@ -8,7 +8,7 @@ export const DEFAULT_MAP_SEED = 842;
 export const DAYS_PER_SEASON = 45;
 export const SEASONS_PER_YEAR = 4;
 export const DAYS_PER_YEAR = DAYS_PER_SEASON * SEASONS_PER_YEAR;
-export const DAY_DURATION_SECONDS_1X = 18;
+export const DAY_DURATION_SECONDS_1X = 36;
 export const FIXED_DT = 1 / 60;
 
 export const SPEED_OPTIONS = [0, 1, 2, 3, 5, 10] as const;

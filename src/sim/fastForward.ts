@@ -54,3 +54,40 @@ export function shouldStopFastForward(
   }
   return { stop: false };
 }
+
+export function shouldAutoPauseOnEvent(
+  prevCal: CalendarState,
+  nextCal: CalendarState,
+  prevSettlement: SettlementState,
+  nextSettlement: SettlementState,
+): string | null {
+  if (
+    (nextSettlement.merchants.overland !== null && prevSettlement.merchants.overland === null) ||
+    (nextSettlement.merchants.river !== null && prevSettlement.merchants.river === null)
+  ) {
+    return 'Прибыл купец';
+  }
+  if (
+    (nextSettlement.activeRaid && !prevSettlement.activeRaid) ||
+    (nextSettlement.pendingRaidWarning && !prevSettlement.pendingRaidWarning)
+  ) {
+    return 'Военная тревога';
+  }
+  if (getActiveDisaster(nextSettlement) && !getActiveDisaster(prevSettlement)) {
+    return 'Стихийное бедствие';
+  }
+  if (
+    (nextSettlement.activeEvent && !prevSettlement.activeEvent) ||
+    (nextSettlement.nobleVisits?.pendingVisit && !prevSettlement.nobleVisits?.pendingVisit) ||
+    (nextSettlement.capturedSpies?.length ?? 0) > (prevSettlement.capturedSpies?.length ?? 0)
+  ) {
+    return 'Важное событие';
+  }
+  const prevFoodDays = getFoodDaysRemaining(prevSettlement, prevCal.season);
+  const nextFoodDays = getFoodDaysRemaining(nextSettlement, nextCal.season);
+  if (nextFoodDays < 3 && prevFoodDays >= 3) {
+    return 'Угроза голода (< 3 дн. еды)';
+  }
+  return null;
+}
+

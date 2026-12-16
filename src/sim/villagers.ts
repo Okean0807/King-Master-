@@ -256,7 +256,7 @@ export function stepVillagersAndConstruction(
     const floodWalkMult = inFloodWaterNow ? DISASTER_RULES.floodWalkSpeedMult : 1;
     const terrain = getTerrainAt(map, Math.floor(v.x), Math.floor(v.y));
     const terrainMult = (terrain === 'forest' && hasPerk(v, 'pathfinder') ? 1.25 : 1) * getCultureTerrainSpeedMult(getSettlementCulture(settlement), terrain);
-    const nightHurryMult = mustSleep ? 2.2 : 1;
+    const nightHurryMult = mustSleep ? 1.18 : 1;
     const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * weatherWalkMult * floodWalkMult * terrainMult * nightHurryMult * getVillagerInjuryMultipliers(v).speedMult * dtSimSeconds;
     const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, cycleGoal.targetX, cycleGoal.targetY, walkStep, landslideArea);
     const cycleAfter = advanceWorkCycleAfterMove(cycleGoal.phase, v.workPhaseTimer ?? 0, moved.x, moved.y, cycleGoal.targetX, cycleGoal.targetY, dtSimSeconds, idx, isCycleJob);
@@ -298,7 +298,7 @@ export function stepVillagersAndConstruction(
     const healthCheck = updateVillagerHealth(v, nextNeeds.hunger, nextNeeds.warmth, deltaDays, weather, isIndoors, inFloodWaterNow);
     const updatedVillager: Villager = {
       ...v, x: moved.x, y: moved.y, targetX: cycleGoal.targetX, targetY: cycleGoal.targetY, facing: moved.facing,
-      walkPhase: moved.moved > 0.005 ? v.walkPhase + moved.moved * 3.8 : v.walkPhase,
+      walkPhase: moved.moved > 0.005 ? v.walkPhase + Math.min(moved.moved, VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * (1 / 60) * 2.5) * 3.8 : v.walkPhase,
       activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health,
       injuredDays: healthCheck.caughtCold ? Math.max(v.injuredDays ?? 0, 2) : v.injuredDays,
       needs: nextNeeds, currentFallbackTask: nextFallbackTask,
