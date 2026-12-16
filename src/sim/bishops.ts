@@ -73,35 +73,50 @@ export function donateToBishopric(
   return { ok: true, summary, settlement: next };
 }
 
+export function getBishopAidAvailability(
+  settlement: SettlementState,
+  nodeId: string,
+  dayNumber: number,
+): { readonly ok: boolean; readonly reason?: string } {
+  const cfg = SAXONY_NODE_BY_ID[nodeId];
+  const wm = settlement.worldMap;
+  const node = wm?.nodes[nodeId];
+  if (!wm || !cfg || !node || !isBishopricNodeConfig(cfg)) {
+    return { ok: false, reason: 'Епископство не найдено' };
+  }
+  if (getSettlementReligion(settlement) !== 'christian') {
+    return { ok: false, reason: 'Доступно только христианам' };
+  }
+  if (settlement.dynasty?.excommunicated) {
+    return { ok: false, reason: 'Отлучение: сначала принесите покаяние' };
+  }
+  const piety = settlement.dynasty?.piety ?? RELIGION_RULES.initialPiety;
+  const rel = Math.round(node.relations);
+  if (piety < RELIGION_RULES.bishopAidMinPiety || rel < RELIGION_RULES.bishopAidMinRelations) {
+    return {
+      ok: false,
+      reason: `Нужно Благочестие ≥ ${RELIGION_RULES.bishopAidMinPiety} (сейчас ${Math.round(piety)}) и отношения ≥ ${RELIGION_RULES.bishopAidMinRelations} (сейчас ${rel})`,
+    };
+  }
+  const cdUntil = settlement.bishopAidCooldownUntilDay ?? 0;
+  if (dayNumber < cdUntil) {
+    return { ok: false, reason: `Повторный запрос через ${cdUntil - dayNumber} дн.` };
+  }
+  return { ok: true };
+}
+
 export function requestBishopAntiPaganAid(
   settlement: SettlementState,
   nodeId: string,
   dayNumber: number,
   year: number,
 ): ReligionActionResult {
+  const avail = getBishopAidAvailability(settlement, nodeId, dayNumber);
+  if (!avail.ok) {
+    return { ok: false, reason: avail.reason, settlement };
+  }
   const cfg = SAXONY_NODE_BY_ID[nodeId];
-  const wm = settlement.worldMap;
-  const node = wm?.nodes[nodeId];
-  if (!wm || !cfg || !node || !isBishopricNodeConfig(cfg)) {
-    return { ok: false, reason: 'Епископство не найдено', settlement };
-  }
-  if (getSettlementReligion(settlement) !== 'christian') {
-    return { ok: false, reason: 'Помощь епископа доступна только христианам', settlement };
-  }
-  if (settlement.dynasty?.excommunicated) {
-    return { ok: false, reason: 'Невозможно при Отлучении (сначала принесите покаяние)', settlement };
-  }
-  const piety = settlement.dynasty?.piety ?? RELIGION_RULES.initialPiety;
-  if (piety < RELIGION_RULES.bishopAidMinPiety) {
-    return { ok: false, reason: `Требуется Благочестие ≥ ${RELIGION_RULES.bishopAidMinPiety}`, settlement };
-  }
-  if (node.relations < RELIGION_RULES.bishopAidMinRelations) {
-    return { ok: false, reason: `Нужны отношения с ${cfg.name} ≥ ${RELIGION_RULES.bishopAidMinRelations}`, settlement };
-  }
-  const cdUntil = settlement.bishopAidCooldownUntilDay ?? 0;
-  if (dayNumber < cdUntil) {
-    return { ok: false, reason: `Повторный запрос возможен через ${cdUntil - dayNumber} дн.`, settlement };
-  }
+  const wm = settlement.worldMap!;
   const gold = RELIGION_RULES.bishopAidGoldPf;
   const levy = RELIGION_RULES.bishopAidLevyFighters;
   const summary = `Епископ ${cfg.name} даровал помощь против язычников: +${gold} пф. субсидии и +${levy} всадников к походу!`;

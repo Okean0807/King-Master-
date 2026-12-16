@@ -118,8 +118,8 @@ test('Zero-waste carcass butchery, auto-tailoring warm clothes, auto-salting, sm
   // Auto-tailoring equipped 1 unclothed villager (-1 hide, -0.5 kg bones)
   const afterClothed = afterDay.villagers.filter((v) => v.hasWarmClothes).length;
   assert.equal(afterClothed, beforeClothed + 1);
-  // Auto-salting converted 2 batches (20 kg fresh + 2 kg salt -> 18 kg salted)
-  assert.equal(afterDay.resources.meatSalted, 18);
+  // Auto-salting converted 2 batches (20 kg fresh + 2 kg salt -> 18 kg salted, on top of 80 kg starting)
+  assert.equal(afterDay.resources.meatSalted, 98);
   assert.equal(afterDay.resources.salt, 3);
   // Smith smelted 10 bog ore -> 2 kg iron
   assert.equal(afterDay.resources.iron, 2);

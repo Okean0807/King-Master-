@@ -109,8 +109,8 @@ export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
                 <div className="flex items-center gap-1.5 text-[10px] font-mono-num shrink-0">
                   <span className="text-[#f0cf88]">Мощь {metrics.combatPower}</span>
                   <span className="text-[#7e7469]">·</span>
-                  <span className={metrics.moralePct < 35 ? 'text-[#e36d5b]' : 'text-[#a8d18a]'}>
-                    Мораль {metrics.moralePct}%
+                  <span className={metrics.memberCount === 0 ? 'text-[#9b8d72]' : metrics.moralePct < 35 ? 'text-[#e36d5b]' : 'text-[#a8d18a]'}>
+                    {metrics.memberCount === 0 ? 'Мораль —' : `Мораль ${metrics.moralePct}%`}
                   </span>
                 </div>
               </div>
@@ -149,24 +149,28 @@ export function ArmySquadsTab({ settlement, onNotice }: ArmySquadsTabProps) {
                 {SQUAD_STANCE_ORDER.map((stId) => {
                   const cfg = SQUAD_STANCES[stId];
                   const active = squad.stance === stId;
+                  const emptySquad = metrics.memberCount === 0;
                   return (
                     <button
                       key={stId}
                       type="button"
                       tabIndex={-1}
+                      disabled={emptySquad}
                       data-testid={`stance-${squad.id}-${stId}`}
-                      title={cfg.description}
+                      title={emptySquad ? 'Нужен хотя бы 1 боец в отряде' : cfg.description}
                       onClick={() => handleStance(squad.id, stId)}
-                      className={`btn-iron min-h-[30px] px-1 text-[10px] font-semibold cursor-pointer truncate ${
-                        active ? 'btn-iron-active' : ''
-                      }`}
+                      className={`btn-iron min-h-[30px] px-1 text-[10px] font-semibold truncate ${
+                        emptySquad ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                      } ${active && !emptySquad ? 'btn-iron-active' : ''}`}
                     >
                       {cfg.shortLabel}
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[10px] text-[#9b8d72] leading-tight">{activeStance.description}</p>
+              <p className="text-[10px] text-[#9b8d72] leading-tight">
+                {metrics.memberCount === 0 ? 'Приказы недоступны: нужен хотя бы 1 боец в отряде.' : activeStance.description}
+              </p>
               {squad.rallyPoint && squad.rallyIsVillageDefault && (
                 <p className="text-[10px] text-[#f0cf88] leading-tight">
                   Точка сбора в центре деревни — переставьте знамя на карте, чтобы вести отряд.

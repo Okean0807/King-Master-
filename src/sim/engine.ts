@@ -76,12 +76,12 @@ export class SimulationEngine {
   private totalTicks = 0;
   private lastProcessedDay = 0;
   private lastMealSlot = -1;
-  private speed: SimSpeed = 1;
+  private speed: SimSpeed = 0;
   private lastNonZeroSpeed: Exclude<SimSpeed, 0> = 1;
   private settlement: SettlementState;
   private readonly startOptions?: string | SettlementStartOptions;
 
-  public constructor(initialSpeed: SimSpeed = 1, map?: WorldMap, startOrId?: string | SettlementStartOptions) {
+  public constructor(initialSpeed: SimSpeed = 0, map?: WorldMap, startOrId?: string | SettlementStartOptions) {
     this.map = map ?? generateWorldMap();
     this.startOptions = startOrId;
     this.settlement = createInitialSettlement(this.map, startOrId);

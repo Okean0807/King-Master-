@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v1.2.0');
+  assert.equal(APP_VERSION, 'v1.2.1');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -147,7 +147,7 @@ test('Daily economy follows strict food priority, protects 180 kg seed reserve, 
   assert.equal(calculateDailyDemand(initial, 'winter').firewoodKgPerDay, 90);
 
   const afterDay1 = processDailyEconomy(initial, 'spring', 1);
-  assert.equal(afterDay1.resources.meatFresh, 91.8);
+  assert.equal(afterDay1.resources.meatFresh, 117.76);
   assert.equal(afterDay1.resources.firewood, 868);
   assert.equal(afterDay1.resources.grain, 180);
 
@@ -265,12 +265,12 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
   const stats = getSettlementStats(completedSettlement);
   assert.equal(stats.housingCapacity, 18); // 12 + 6
   assert.equal(stats.hasCellarSmokehouse, true);
-  assert.equal(stats.spoilageRates.meatFresh, 0.06);
+  assert.equal(stats.spoilageRates.meatFresh, 0.03);
   assert.equal(stats.spoilageRates.offal, 0.2);
   assert.equal(calculateDailyDemand(completedSettlement, 'spring').firewoodKgPerDay, 48); // 3 * 16
   assert.equal(calculateDailyDemand(completedSettlement, 'winter').firewoodKgPerDay, 135); // 3 * 45
 
-  // Verify reduced spoilage in actual daily economy tick (100 kg meat -> 88 after 12 eaten -> 6% = 5.28 spoiled -> 82.72)
+  // Verify reduced spoilage in actual daily economy tick (100 kg meat -> 88 after 12 eaten -> 3% = 2.64 spoiled -> 85.36)
   const cellarEconomy = processDailyEconomy(
     {
       ...completedSettlement,
@@ -284,7 +284,7 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
     'spring',
     10,
   );
-  assert.equal(cellarEconomy.resources.meatFresh, 82.72);
+  assert.equal(cellarEconomy.resources.meatFresh, 85.36);
 
   // Verify offal spoilage reduced 40% -> 20% (22 -> 10 after 12 eaten -> 20% = 2 spoiled -> 8 left)
   const cellarOffal = processDailyEconomy(

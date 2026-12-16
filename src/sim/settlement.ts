@@ -161,6 +161,7 @@ export interface SettlementState {
   readonly nobleVisits?: import('./nobleVisits').NobleVisitsState; readonly playerVassal?: import('./vassalPlayer').PlayerVassalState; readonly achievements?: import('./achievements').AchievementsState;
   readonly startYear?: number; readonly autoHelpIdleWorkers?: boolean; readonly decrees?: import('./decrees').DecreesState;
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
+  readonly lastEmergencyFoodBuyDay?: number;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }
 

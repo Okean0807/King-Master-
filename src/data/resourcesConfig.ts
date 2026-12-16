@@ -72,8 +72,8 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
     label: 'Мясо и рыба (свежие)',
     unit: 'кг',
     category: 'food',
-    note: 'Порча 15%/день',
-    dailySpoilageRate: 0.15,
+    note: 'Порча 8%/день (в погребе 3%)',
+    dailySpoilageRate: 0.08,
   },
   offal: {
     id: 'offal',
@@ -227,7 +227,7 @@ export const RESOURCE_META: Record<ResourceId, ResourceMeta> = {
 };
 
 export const STARTING_RESOURCES: Readonly<ResourceInventory> = {
-  grain: 180, flour: 0, dairy: 0, meatFresh: 120, offal: 0, meatSalted: 0,
+  grain: 180, flour: 0, dairy: 0, meatFresh: 140, offal: 0, meatSalted: 80,
   ale: 0, wine: 0, salt: 0, bones: 15, logs: 30, firewood: 900, charcoal: 0, hay: 0,
   stone: 600, clay: 400, wool: 0, bogOre: 0, iron: 0, silver: 0, amber: 0,
   hides: 3, furs: 2, leather: 0, cloth: 0, frisian_cloth: 0, tools: 3, warmClothes: 6, pfennigs: 80,
@@ -249,7 +249,7 @@ export const ECONOMY_RULES = {
   dailySpoilageRates: {
     offal: 0.4,
     dairy: 0.25,
-    meatFresh: 0.15,
+    meatFresh: 0.08,
     meatSalted: 0.003,
     flour: 0,
     grain: 0,
@@ -257,7 +257,7 @@ export const ECONOMY_RULES = {
   cellarSpoilageRates: {
     offal: 0.2,
     dairy: 0.1,
-    meatFresh: 0.06,
+    meatFresh: 0.03,
     meatSalted: 0.003,
     flour: 0,
     grain: 0,

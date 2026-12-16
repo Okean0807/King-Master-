@@ -31,7 +31,7 @@ function assertFiniteResources(s: ReturnType<SimulationEngine['getSettlement']>)
 }
 
 test('v1.0.0: 540-day (3-year) headless stress test stability & bounded logs', () => {
-  assert.equal(APP_VERSION, 'v1.2.0');
+  assert.equal(APP_VERSION, 'v1.2.1');
   const map = generateMap('river_valley', 1000);
   const engine = new SimulationEngine(1, map);
   engine.applySettlementTransform((s) => ({

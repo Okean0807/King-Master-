@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { CULTURES_CONFIG, CULTURE_ICONS } from '../data/culturesConfig';
-import { CANDIDATE_ESTATE_LABEL, DYNASTY_RULES, DYNASTY_TRAITS, MENTOR_PATHS, type MentorPathId } from '../data/dynastyConfig';
+import { DYNASTY_RULES, DYNASTY_TRAITS, MENTOR_PATHS, type MentorPathId } from '../data/dynastyConfig';
 import { RELIGIONS_CONFIG } from '../data/religionConfig';
 import { TIER4_RULES } from '../data/tier4BuildingsConfig';
 import { getCultureFeudalTitleLabel, getSettlementCulture } from '../sim/cultureModifiers';
 import { getAgeStageMeta, getPrimaryHeir, getRulerModifiers } from '../sim/dynasty';
 import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
+import { DynastyMatchmakingBox } from './DynastyMatchmakingBox';
 import { DynastyPortrait } from './DynastyPortrait';
 import { CourtTab } from './CourtTab';
 
@@ -172,66 +173,20 @@ export function DynastyModal() {
             </div>
 
             {matchmakingOpen && canMarry && (
-              <div className="inset-slot !border-[#7a5b2e] p-2.5 space-y-2" data-testid="dynasty-candidates-list">
-                <div className="text-[11px] font-semibold text-[#e6c989]">Сезонные кандидатки (Lex Saxonum):</div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {d.candidates.map((cand) => {
-                    const isEqual = cand.estate === 'edeling';
-                    return (
-                      <div key={cand.id} className="bg-[#1b140e] border border-[#4a3b29] rounded-[2px] p-2 flex flex-col justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-1 text-xs font-bold text-[#f0e2c6]">
-                            <span className="truncate">{cand.name}</span>
-                            <span className="font-mono-num text-[10px] text-[#d7ad5c]">{cand.age} л.</span>
-                          </div>
-                          <div className={`text-[10px] font-semibold ${isEqual ? 'text-[#9bd076]' : 'text-[#e3866c]'}`}>
-                            {CANDIDATE_ESTATE_LABEL[cand.estate]} · {cand.clanName}
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {cand.traits.map((t) => (
-                              <span key={t} className="text-[10px] px-1 py-0.5 bg-[#2a2016] border border-[#4e3f2b] text-[#dfd0b3]">
-                                {DYNASTY_TRAITS[t].label}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="text-[10px] text-[#cbbba0] font-mono-num">
-                            Приданое: {cand.dowryPfennigs} пф.{cand.dowryLivestock ? ` + ${cand.dowryLivestock === 'horse' ? 'конь' : 'корова'}` : ''}
-                          </div>
-                        </div>
-                        <button
-                          type="button" tabIndex={-1} data-testid={`marry-candidate-${cand.estate}`}
-                          onClick={() => {
-                            const res = marryDynastyCandidate(cand.id);
-                            setFeedback(res.ok ? `Свадьба сыграна: ${cand.name} (${cand.clanName})` : (res.reason ?? 'Невозможно'));
-                            if (res.ok) setMatchmakingOpen(false);
-                          }}
-                          className={`btn-iron min-h-[34px] px-2 text-[11px] font-semibold cursor-pointer ${isEqual ? 'btn-iron-verdant' : 'btn-iron-crimson'}`}
-                        >
-                          {isEqual ? 'Обвенчаться (+15 Прест.)' : 'Мезальянс (−30 Прест.)'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                {villageBrides.length > 0 && (
-                  <div className="pt-1 border-t border-[#3b2f21] flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] text-[#a99878]">Из общины (мезальянс):</span>
-                    {villageBrides.slice(0, 3).map((vb) => (
-                      <button
-                        key={vb.id} type="button" tabIndex={-1}
-                        onClick={() => {
-                          const res = marryVillageCommoner(vb.id);
-                          setFeedback(res.ok ? `Мезальянс с ${vb.name} заключён` : (res.reason ?? 'Невозможно'));
-                          if (res.ok) setMatchmakingOpen(false);
-                        }}
-                        className="btn-iron px-2 py-1 text-[10px] cursor-pointer"
-                      >
-                        {vb.name} ({vb.estate === 'friling' ? 'Фрилинг' : 'Лат'})
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <DynastyMatchmakingBox
+                candidates={d.candidates}
+                villageBrides={villageBrides}
+                onMarryCandidate={(id, label) => {
+                  const res = marryDynastyCandidate(id);
+                  setFeedback(res.ok ? `Свадьба сыграна: ${label}` : (res.reason ?? 'Невозможно'));
+                  if (res.ok) setMatchmakingOpen(false);
+                }}
+                onMarryCommoner={(id, label) => {
+                  const res = marryVillageCommoner(id);
+                  setFeedback(res.ok ? `Мезальянс с ${label} заключён` : (res.reason ?? 'Невозможно'));
+                  if (res.ok) setMatchmakingOpen(false);
+                }}
+              />
             )}
           </section>
 

@@ -7,6 +7,7 @@ import { APP_VERSION, HUD_MENU_STUBS, SEASON_PALETTES, SPEED_OPTIONS, type Resou
 import { formatGameDate, formatShortDate, getHistoricalDateInfo } from '../sim/calendar';
 import { getDayNightState } from '../sim/dayNight';
 import { getWeather } from '../sim/disasterTypes';
+import { getFoodDaysRemaining } from '../sim/foodEmergency';
 import { SETTLEMENT_TIER_META, getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus } from '../sim/progression';
 import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
@@ -17,7 +18,9 @@ import { BuildMenuPanel } from './BuildMenuPanel';
 import { ChronicleSummaryModal } from './ChronicleSummaryModal';
 import { CommandDock, type CommandHubId } from './CommandDock';
 import { DevPanel } from './DevPanel';
+import { DisasterInfoModal } from './DisasterInfoModal';
 import { DynastyModal } from './DynastyModal';
+import { EmergencyFoodModal } from './EmergencyFoodModal';
 import { EventModal } from './EventModal';
 import { ExternalDiplomacyModal } from './ExternalDiplomacyModal';
 import { FamilyTreeModal } from './FamilyTreeModal';
@@ -134,6 +137,7 @@ export function Hud() {
     { id: 'salt', label: 'Соль', amount: Math.round(r.salt), unit: 'кг' },
     { id: 'iron', label: 'Железо', amount: Math.round(r.iron), unit: 'кг' },
   ];
+  const foodDays = getFoodDaysRemaining(settlement, calendar.season);
   const handleSpeedClick = (nextSpeed: SimSpeed, target: HTMLButtonElement) => { setSpeed(nextSpeed); target.blur(); };
 
   return (
@@ -185,6 +189,17 @@ export function Hud() {
 
           {/* Resource summary strip */}
           <button type="button" tabIndex={-1} aria-label="Открыть склад и баланс поселения" aria-expanded={warehouseOpen} data-testid="resource-strip" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`order-2 sm:order-1 flex items-center gap-2.5 sm:gap-3 overflow-x-auto hud-scroll-hide min-h-[34px] sm:min-h-[38px] w-full sm:w-auto sm:flex-1 px-2 sm:px-2 border-t border-[#3d3a37] sm:border-t-0 sm:rounded-[2px] transition-colors min-w-0 cursor-pointer ${warehouseOpen ? 'bg-[#16100b]/85 shadow-[inset_0_1px_5px_rgba(0,0,0,0.75)]' : 'bg-[#16100b]/45 sm:bg-transparent hover:bg-[#16100b]/60'}`}>
+            <span
+              data-testid="hud-food-days"
+              title="Оценка запаса доступной еды в днях"
+              className={`font-mono-num text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] border whitespace-nowrap shrink-0 ${
+                foodDays < 5
+                  ? 'bg-[#4a1814] border-[#b44337] text-[#ffb8ad]'
+                  : 'bg-[#1f2918] border-[#4e6d39] text-[#bde3a6]'
+              }`}
+            >
+              Еда: {foodDays} дн.
+            </span>
             {topResources.map((res) => (
               <div key={res.id} className="flex items-center gap-1 whitespace-nowrap shrink-0" title={`${res.label}: ${res.amount} ${res.unit} (нажмите для открытия склада)`}>
                 <ResourceIcon id={res.id} className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -193,6 +208,16 @@ export function Hud() {
                 <span className="text-[10px] sm:text-[11px] text-[#9b8d72]">{res.unit}</span>
               </div>
             ))}
+            <div className="flex items-center gap-1 whitespace-nowrap shrink-0" title={`Камень: ${Math.round(r.stone)} кг`}>
+              <span className="text-[11px]" aria-hidden="true">🪨</span>
+              <span className="font-mono-num text-[11px] sm:text-xs font-semibold text-[#e8dcc4]" data-testid="hud-res-stone">{Math.round(r.stone)}</span>
+              <span className="text-[10px] sm:text-[11px] text-[#9b8d72]">кг</span>
+            </div>
+            <div className="flex items-center gap-1 whitespace-nowrap shrink-0" title={`Глина: ${Math.round(r.clay)} кг`}>
+              <span className="text-[11px]" aria-hidden="true">🧱</span>
+              <span className="font-mono-num text-[11px] sm:text-xs font-semibold text-[#e8dcc4]" data-testid="hud-res-clay">{Math.round(r.clay)}</span>
+              <span className="text-[10px] sm:text-[11px] text-[#9b8d72]">кг</span>
+            </div>
           </button>
         </div>
       </header>
@@ -283,6 +308,8 @@ export function Hud() {
       <EspionageModal />
       <CounterIntelEventModal />
       <NobleVisitModal />
+      <EmergencyFoodModal />
+      <DisasterInfoModal />
       <BendKneeModal />
       <TriumphModal />
       <AchievementToast />

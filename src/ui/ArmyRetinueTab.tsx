@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { ARMY_RULES } from '../data/armyConfig';
 import { EQUIPMENT_CONFIG } from '../data/equipmentConfig';
 import { ESTATES_CONFIG } from '../data/estatesConfig';
 import { getRetainerVillagers, getRetinueCapacity, getSeasonalWageForecast } from '../sim/army';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 interface ArmyRetinueTabProps {
   readonly settlement: SettlementState;
@@ -11,6 +13,7 @@ interface ArmyRetinueTabProps {
 }
 
 export function ArmyRetinueTab({ settlement, onNotice }: ArmyRetinueTabProps) {
+  const [confirmCandidate, setConfirmCandidate] = useState<{ readonly id: string; readonly name: string; readonly combat: number } | null>(null);
   const promoteToRetainer = useGameStore((s) => s.promoteToRetainer);
   const demoteFromRetainer = useGameStore((s) => s.demoteFromRetainer);
   const assignToSquad = useGameStore((s) => s.assignToSquad);
@@ -122,11 +125,8 @@ export function ArmyRetinueTab({ settlement, onNotice }: ArmyRetinueTabProps) {
                 tabIndex={-1}
                 disabled={retainers.length >= cap}
                 data-testid={`promote-retainer-${v.id}`}
-                onClick={() => {
-                  const res = promoteToRetainer(v.id, 'squad-1');
-                  onNotice(res.ok ? null : (res.reason ?? 'Лимит дружины заполнен'));
-                }}
-                className="btn-iron btn-iron-active min-h-[30px] px-2.5 text-[10px] font-semibold cursor-pointer shrink-0 disabled:opacity-45"
+                onClick={() => setConfirmCandidate({ id: v.id, name: v.name, combat: v.skills.combat })}
+                className="btn-iron btn-iron-active min-h-[30px] px-2.5 text-[10px] font-semibold cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 В дружину
               </button>
@@ -134,6 +134,31 @@ export function ArmyRetinueTab({ settlement, onNotice }: ArmyRetinueTabProps) {
           ))}
         </div>
       </div>
+
+      <ConfirmActionModal
+        open={confirmCandidate !== null}
+        title={confirmCandidate ? `Нанять в дружину: ${confirmCandidate.name}` : ''}
+        lines={
+          confirmCandidate
+            ? [
+                `Навык боя: ${confirmCandidate.combat}`,
+                `Разовая стоимость найма: 0 пф.`,
+                `Жалованье: ${ARMY_RULES.retainerWagePerSeasonPf} пф./сезон`,
+                `Расход еды: ${ARMY_RULES.retainerFoodPerDayKg} кг/день`,
+              ]
+            : []
+        }
+        confirmLabel="Зачислить в дружину"
+        confirmVariant="active"
+        testId="confirm-hire-retainer-modal"
+        onCancel={() => setConfirmCandidate(null)}
+        onConfirm={() => {
+          if (!confirmCandidate) return;
+          const res = promoteToRetainer(confirmCandidate.id, 'squad-1');
+          onNotice(res.ok ? null : (res.reason ?? 'Лимит дружины заполнен'));
+          setConfirmCandidate(null);
+        }}
+      />
     </div>
   );
 }

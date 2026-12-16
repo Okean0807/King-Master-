@@ -1,8 +1,20 @@
 import type { HudAlertKind } from '../sim/alerts';
-import { getDisasterFocusTile } from '../sim/disasterTypes';
 import { useGameStore } from '../store/gameStore';
 
-function AlertGlyph({ kind }: { readonly kind: HudAlertKind }) {
+function AlertGlyph({ kind, isFlood }: { readonly kind: HudAlertKind; readonly isFlood?: boolean }) {
+  if (kind === 'disaster' && isFlood) {
+    return (
+      <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
+        <path
+          d="M2 7.5C3.5 6 5 6 6.5 7.5C8 9 9.5 9 11 7.5C12 6.5 13 6.5 14 7.5M2 11C3.5 9.5 5 9.5 6.5 11C8 12.5 9.5 12.5 11 11C12 10 13 10 14 11"
+          stroke="#72c2f1"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </svg>
+    );
+  }
   if (kind === 'death' || kind === 'raid_active' || kind === 'raid_warning') {
     return (
       <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0" aria-hidden="true">
@@ -109,9 +121,10 @@ export function AlertsColumn() {
   const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
   const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
   const focusActiveRaid = useGameStore((s) => s.focusActiveRaid);
-  const requestCenterOn = useGameStore((s) => s.requestCenterOn);
-  const map = useGameStore((s) => s.map);
+  const openEmergencyFood = useGameStore((s) => s.openEmergencyFood);
+  const openDisasterModal = useGameStore((s) => s.openDisasterModal);
   const settlement = useGameStore((s) => s.settlement);
+  const isFloodActive = settlement.environment?.activeDisaster?.id === 'flood';
 
   return (
     <aside
@@ -137,9 +150,9 @@ export function AlertsColumn() {
               if (alert.kind === 'raid_active') {
                 focusActiveRaid();
               } else if (alert.kind === 'disaster') {
-                const spot = getDisasterFocusTile(map, settlement);
-                if (spot) requestCenterOn({ x: spot.x, y: spot.y });
-                else toggleWarehouse();
+                openDisasterModal();
+              } else if (alert.kind === 'hungry') {
+                openEmergencyFood();
               } else if (alert.kind === 'vassal_disloyal') {
                 toggleWorldMap();
               } else if (alert.kind === 'dynasty_mentor') {
@@ -157,7 +170,7 @@ export function AlertsColumn() {
             }}
             className={`pointer-events-auto btn-iron min-h-[34px] sm:min-h-[38px] flex items-center gap-1.5 sm:gap-2 px-2 py-1 text-left text-[11px] sm:text-xs font-semibold cursor-pointer ${variantClass}`}
           >
-            <AlertGlyph kind={alert.kind} />
+            <AlertGlyph kind={alert.kind} isFlood={isFloodActive} />
             <span className="truncate">{alert.message}</span>
           </button>
         );

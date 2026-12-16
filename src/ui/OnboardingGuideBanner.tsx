@@ -4,37 +4,96 @@ import { useGameStore } from '../store/gameStore';
 export function OnboardingGuideBanner() {
   const visible = useGameStore((s) => s.onboardingVisible);
   const activeMenu = useGameStore((s) => s.activeMenu);
+  const speed = useGameStore((s) => s.speed);
+  const setSpeed = useGameStore((s) => s.setSpeed);
   const setVisible = useGameStore((s) => s.setOnboardingVisible);
+  const openBuildMenuForBuilding = useGameStore((s) => s.openBuildMenuForBuilding);
+  const openTradePanel = useGameStore((s) => s.openTradePanel);
   const settlement = useGameStore((s) => s.settlement);
   const calendar = useGameStore((s) => s.calendar);
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(() => calendar.totalDaysElapsed > 0);
 
   const day = calendar.totalDaysElapsed + 1;
   if (!visible || day > 180 || activeMenu) return null;
 
   const built = settlement.buildings.filter((b) => b.status === 'completed');
-  const hasSownField = Object.values(settlement.fieldPlots).some((p) => p.wasSownThisYear || p.stage !== 'fallow');
-  const hasWoodAndWell =
-    settlement.resources.firewood >= 400 && built.some((b) => b.typeId === 'well');
-  const hasSaltAndHides =
-    settlement.resources.salt >= 10 && (settlement.resources.hides >= 4 || settlement.villagers.filter((v) => v.hasWarmClothes).length >= 8);
+  const hasHuntingCamp = built.some((b) => b.typeId === 'hunter_camp');
+  const hasCellar = built.some((b) => b.typeId === 'cellar_smokehouse');
+  const hasSownField = Object.values(settlement.fieldPlots).some(
+    (p) => p.wasSownThisYear || p.stage !== 'fallow',
+  );
+  const hasWell = built.some((b) => b.typeId === 'well');
+  const hasFieldAndWell = hasSownField && hasWell;
+  const hasWoodAndSalt =
+    settlement.resources.firewood >= 400 &&
+    settlement.resources.salt >= 10 &&
+    (settlement.resources.hides >= 4 ||
+      settlement.villagers.filter((v) => v.hasWarmClothes).length >= 8);
   const hasDefense =
-    built.some((b) => b.typeId === 'palisade' || b.typeId === 'stone_wall' || b.typeId === 'watchtower') ||
-    settlement.villagers.some((v) => v.role === 'retainer');
-  const survivedWinter = day >= 180;
+    built.some(
+      (b) => b.typeId === 'palisade' || b.typeId === 'stone_wall' || b.typeId === 'watchtower',
+    ) || settlement.villagers.some((v) => v.role === 'retainer');
+  const hasDefenseAndWinter = hasDefense && day >= 180;
 
   const steps = [
-    { id: 'sow', label: 'Засеять поля весной', done: hasSownField },
-    { id: 'wood', label: 'Заготовить дрова (≥400 кг) и колодец', done: hasWoodAndWell },
-    { id: 'salt', label: 'Добыть/купить соль и шкуры', done: hasSaltAndHides },
-    { id: 'def', label: 'Построить частокол или дружину', done: hasDefense },
-    { id: 'win', label: 'Пережить 45 дней зимы', done: survivedWinter },
+    {
+      id: 'hunt',
+      label: 'Построить Охотничий стан (мясо и шкуры)',
+      done: hasHuntingCamp,
+      action: () => {
+        setCollapsed(true);
+        openBuildMenuForBuilding('hunter_camp');
+      },
+    },
+    {
+      id: 'cellar',
+      label: 'Построить Погреб / Коптильню (меньше порчи)',
+      done: hasCellar,
+      action: () => {
+        setCollapsed(true);
+        openBuildMenuForBuilding('cellar_smokehouse');
+      },
+    },
+    {
+      id: 'field',
+      label: 'Засеять Поле и построить Колодец',
+      done: hasFieldAndWell,
+      action: () => {
+        setCollapsed(true);
+        openBuildMenuForBuilding(hasSownField ? 'well' : 'field');
+      },
+    },
+    {
+      id: 'wood',
+      label: 'Заготовить ≥400 кг дров и соль/шкуры',
+      done: hasWoodAndSalt,
+      action: () => {
+        setCollapsed(true);
+        if (settlement.resources.firewood < 400) {
+          openBuildMenuForBuilding('woodchopper');
+        } else {
+          openTradePanel();
+        }
+      },
+    },
+    {
+      id: 'def',
+      label: 'Построить Частокол/дружину и пережить зиму',
+      done: hasDefenseAndWinter,
+      action: () => {
+        setCollapsed(true);
+        openBuildMenuForBuilding('palisade');
+      },
+    },
   ] as const;
 
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div className="pointer-events-auto fixed bottom-36 sm:bottom-16 left-2 z-25 max-w-[260px] sm:max-w-xs" data-testid="onboarding-guide">
+    <div
+      className="pointer-events-auto fixed bottom-36 sm:bottom-16 left-2 z-25 max-w-[272px] sm:max-w-xs"
+      data-testid="onboarding-guide"
+    >
       {collapsed ? (
         <button
           type="button"
@@ -48,27 +107,66 @@ export function OnboardingGuideBanner() {
       ) : (
         <div className="panel-wood frame-iron rounded p-2.5 text-[11px] text-[#efe2c4] shadow-2xl space-y-1.5">
           <div className="flex items-center justify-between gap-2 border-b border-[#523d26] pb-1">
-            <span className="font-display font-bold text-xs text-[#f5d98e]">Путеводитель 1-й зимы ({doneCount}/5)</span>
-            <button type="button" onClick={() => setCollapsed(true)} className="btn-iron px-1.5 py-0.5 text-[10px] cursor-pointer" data-testid="onboarding-collapse-btn">
+            <span className="font-display font-bold text-xs text-[#f5d98e]">
+              Путеводитель 1-й зимы ({doneCount}/5)
+            </span>
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              className="btn-iron px-1.5 py-0.5 text-[10px] cursor-pointer"
+              data-testid="onboarding-collapse-btn"
+            >
               −
             </button>
           </div>
+
+          {speed === 0 && day <= 1 && (
+            <div
+              className="inset-slot !border-[#8c6223] bg-[#241b11] px-2 py-1 flex items-center justify-between gap-1.5 text-[10px] text-[#f2ddb0]"
+              data-testid="onboarding-pause-hint"
+            >
+              <span>Игра на паузе — осмотритесь перед стартом.</span>
+              <button
+                type="button"
+                data-testid="onboarding-start-1x-btn"
+                onClick={() => {
+                  setSpeed(1);
+                  setCollapsed(true);
+                }}
+                className="btn-iron btn-iron-active px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer"
+              >
+                Пуск 1×
+              </button>
+            </div>
+          )}
+
           <ul className="space-y-1">
-            {steps.map((st) => (
-              <li key={st.id} className={`flex items-center gap-1.5 ${st.done ? 'text-[#9de3ab] line-through opacity-80' : 'text-[#e8d9b8]'}`}>
-                <span>{st.done ? '✓' : '○'}</span>
-                <span>{st.label}</span>
+            {steps.map((st, idx) => (
+              <li key={st.id}>
+                <button
+                  type="button"
+                  data-testid={`onboarding-step-${st.id}`}
+                  onClick={st.action}
+                  className={`w-full text-left flex items-start gap-1.5 rounded px-1 py-0.5 transition-colors cursor-pointer hover:bg-[#2b2015] ${
+                    st.done ? 'text-[#9de3ab] line-through opacity-80' : 'text-[#e8d9b8]'
+                  }`}
+                >
+                  <span className="shrink-0">{st.done ? '✓' : `${idx + 1}.`}</span>
+                  <span className="leading-snug">{st.label}</span>
+                </button>
               </li>
             ))}
           </ul>
-          <div className="pt-1 border-t border-[#43311e] flex justify-end">
+
+          <div className="pt-1 border-t border-[#43311e] flex items-center justify-between gap-2">
+            <span className="text-[10px] text-[#9b8d72]">Тап по шагу откроет нужное меню</span>
             <button
               type="button"
               data-testid="onboarding-hide-btn"
               onClick={() => setVisible(false)}
-              className="text-[10px] text-[#baa684] hover:text-[#f0d89e] underline cursor-pointer"
+              className="text-[10px] text-[#baa684] hover:text-[#f0d89e] underline cursor-pointer shrink-0"
             >
-              Скрыть подсказки
+              Скрыть
             </button>
           </div>
         </div>

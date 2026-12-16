@@ -1,6 +1,8 @@
+import type { BuildingTypeId } from '../data/buildingsConfig';
 import { buildAllSettlementAlerts } from '../sim/alerts';
 import { continueAfterTriumph, dismissAchievementToast } from '../sim/achievements';
 import { SimulationEngine } from '../sim/engine';
+import { buyEmergencyFood, slaughterEmergencyLivestock } from '../sim/foodEmergency';
 import { generateMap } from '../sim/mapGen';
 import { deserializeSavePayload, serializeSavePayload } from '../sim/persistence';
 import { clearTerrainCache } from '../render/terrainBaker';
@@ -16,7 +18,18 @@ import type { ActionResult, GameStoreState } from './storeHelpers';
 
 export interface ReleaseSlice {
   readonly onboardingVisible: boolean;
+  readonly highlightedBuildId: BuildingTypeId | null;
+  readonly emergencyFoodOpen: boolean;
+  readonly disasterModalOpen: boolean;
   readonly setOnboardingVisible: (visible: boolean) => void;
+  readonly setHighlightedBuildId: (id: BuildingTypeId | null) => void;
+  readonly openBuildMenuForBuilding: (id: BuildingTypeId) => void;
+  readonly openEmergencyFood: () => void;
+  readonly closeEmergencyFood: () => void;
+  readonly openDisasterModal: () => void;
+  readonly closeDisasterModal: () => void;
+  readonly buyEmergencyFoodAction: () => ActionResult;
+  readonly slaughterEmergencyLivestockAction: () => ActionResult;
   readonly dismissAchievementToastAction: () => void;
   readonly continueAfterTriumphAction: () => void;
   readonly exportSaveJsonAction: () => string;
@@ -39,10 +52,49 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
 
   return {
     onboardingVisible: readOnboardingVisibleFromStorage(),
+    highlightedBuildId: null,
+    emergencyFoodOpen: false,
+    disasterModalOpen: false,
 
     setOnboardingVisible: (visible) => {
       writeOnboardingVisibleToStorage(visible);
       set({ onboardingVisible: visible });
+    },
+
+    setHighlightedBuildId: (id) => set({ highlightedBuildId: id }),
+
+    openBuildMenuForBuilding: (id) =>
+      set({ activeMenu: 'build', highlightedBuildId: id, warehouseOpen: false }),
+
+    openEmergencyFood: () => set({ emergencyFoodOpen: true }),
+    closeEmergencyFood: () => set({ emergencyFoodOpen: false }),
+    openDisasterModal: () => set({ disasterModalOpen: true }),
+    closeDisasterModal: () => set({ disasterModalOpen: false }),
+
+    buyEmergencyFoodAction: (): ActionResult => {
+      const { engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      let out: ActionResult = { ok: false, reason: 'Недоступно' };
+      engine.applySettlementTransform((s) => {
+        const res = buyEmergencyFood(s, day);
+        out = { ok: res.ok, reason: res.reason };
+        return res.ok ? res.settlement : s;
+      });
+      if (out.ok) syncAfter();
+      return out;
+    },
+
+    slaughterEmergencyLivestockAction: (): ActionResult => {
+      const { engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      let out: ActionResult = { ok: false, reason: 'Недоступно' };
+      engine.applySettlementTransform((s) => {
+        const res = slaughterEmergencyLivestock(s, day);
+        out = { ok: res.ok, reason: res.reason };
+        return res.ok ? res.settlement : s;
+      });
+      if (out.ok) syncAfter();
+      return out;
     },
 
     dismissAchievementToastAction: () => {

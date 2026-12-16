@@ -261,7 +261,7 @@ test('Dairy eats after offal & before fresh meat, spoils 25% vs 10% with cellar,
   const noCellar = processDailyEconomy(withDairy, 'spring', 10, false);
   assert.equal(noCellar.resources.offal, 0);
   assert.equal(noCellar.resources.dairy, 15);
-  assert.equal(noCellar.resources.meatFresh, 42.5); // 50 * 0.85 (no meat eaten)
+  assert.equal(noCellar.resources.meatFresh, 46); // 50 * 0.92 (no meat eaten)
 
   // With Cellar -> dairy spoilage drops 25% -> 10% (20 kg -> 18 kg left)
   const cellar = makeBuilding('cellar-1', 'cellar_smokehouse', 34, 52);

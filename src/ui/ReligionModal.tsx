@@ -262,7 +262,25 @@ export function ReligionModal() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {bishoprics.map(({ cfg, node, distance }) => (
+              {bishoprics.map(({ cfg, node, distance }) => {
+                const aidAvail = isChristian
+                  ? {
+                      ok:
+                        !excomm &&
+                        (settlement.dynasty?.piety ?? 0) >= RELIGION_RULES.bishopAidMinPiety &&
+                        node.relations >= RELIGION_RULES.bishopAidMinRelations &&
+                        calendar.totalDaysElapsed + 1 >= (settlement.bishopAidCooldownUntilDay ?? 0),
+                      reason: excomm
+                        ? 'Отлучение: сначала покаяние'
+                        : (settlement.dynasty?.piety ?? 0) < RELIGION_RULES.bishopAidMinPiety ||
+                            node.relations < RELIGION_RULES.bishopAidMinRelations
+                          ? `Нужно Благоч. ≥ ${RELIGION_RULES.bishopAidMinPiety} (сейчас ${Math.round(settlement.dynasty?.piety ?? 0)}) и отн. ≥ ${RELIGION_RULES.bishopAidMinRelations} (сейчас ${Math.round(node.relations)})`
+                          : calendar.totalDaysElapsed + 1 < (settlement.bishopAidCooldownUntilDay ?? 0)
+                            ? `Перезарядка ещё ${(settlement.bishopAidCooldownUntilDay ?? 0) - (calendar.totalDaysElapsed + 1)} дн.`
+                            : undefined,
+                    }
+                  : { ok: false, reason: 'Доступно только христианам' };
+                return (
                 <div key={cfg.id} className="inset-slot p-2 flex flex-col gap-1.5" data-testid={`bishopric-card-${cfg.id}`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-display font-bold text-[#f0cf88] truncate">⛪ {cfg.name}</span>
@@ -277,7 +295,7 @@ export function ReligionModal() {
                       data-testid={`bishop-donate-${cfg.id}`}
                       disabled={!isChristian}
                       onClick={() => run(donateToBishopric(cfg.id), `Дар в ${cfg.name}`)}
-                      className="btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45"
+                      className="btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       Дар −{RELIGION_RULES.bishopDonationCostPf} пф. (+15 Благоч.)
                     </button>
@@ -285,9 +303,10 @@ export function ReligionModal() {
                       type="button"
                       tabIndex={-1}
                       data-testid={`bishop-aid-${cfg.id}`}
-                      disabled={!isChristian}
+                      disabled={!aidAvail.ok}
+                      title={aidAvail.reason}
                       onClick={() => run(requestBishopAntiPaganAid(cfg.id), `Помощь от ${cfg.name}`)}
-                      className="btn-iron btn-iron-verdant px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45"
+                      className="btn-iron btn-iron-verdant px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       Помощь (+120 пф., +3 всад.)
                     </button>
@@ -298,14 +317,20 @@ export function ReligionModal() {
                         data-testid={`bishop-abbey-${cfg.id}`}
                         disabled={!isChristian}
                         onClick={() => run(sendYoungerSonToAbbey(cfg.id, chosenSonId), 'Сын стал аббатом')}
-                        className="btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45"
+                        className="btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         Сына в аббаты (+25 Благоч.)
                       </button>
                     )}
                   </div>
+                  {!aidAvail.ok && aidAvail.reason && (
+                    <div className="text-[10px] text-[#baa684] leading-tight" data-testid={`bishop-aid-reason-${cfg.id}`}>
+                      Помощь: {aidAvail.reason}
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>

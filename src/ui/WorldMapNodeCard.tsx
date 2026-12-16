@@ -24,6 +24,7 @@ import { useGameStore } from '../store/gameStore';
 import { isNodeAtAiWar } from '../sim/aiWars';
 import { getEffectiveNodeIntel } from '../sim/espionage';
 import { WorldMapBishopSection } from './WorldMapBishopSection';
+import { WorldMapCaravanButtons } from './WorldMapCaravanButtons';
 import { WorldMapEspionageSection } from './WorldMapEspionageSection';
 import { WorldMapVassalSection } from './WorldMapVassalSection';
 
@@ -219,26 +220,22 @@ export function WorldMapNodeCard({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              data-testid="wm-send-caravan"
-              onClick={() => runAction(sendWorldTradeAgent(nodeId, false, buyGood), `Обоз отправлен в ${cfg.name}`)}
-              className="btn-iron py-1 px-2 text-[11px] rounded"
-            >
-              Обоз ({landDays} дн.)
-            </button>
-            <button
-              type="button"
-              data-testid="wm-send-boat"
-              disabled={!riverReachable || isWinter}
-              onClick={() => runAction(sendWorldTradeAgent(nodeId, true, buyGood), `Речная ладья вышла к ${cfg.name}`)}
-              className="btn-iron py-1 px-2 text-[11px] rounded disabled:opacity-45"
-              title={isWinter ? 'Зимой реки скованы льдом' : '2.5× скорость, 3× груз'}
-            >
-              {isWinter ? 'Лёд на реках' : riverReachable ? `Ладья (${riverDays} дн., 3×)` : 'Нет реки'}
-            </button>
-          </div>
+          <WorldMapCaravanButtons
+            nodeId={nodeId}
+            settlement={settlement}
+            season={season}
+            buyGood={buyGood}
+            landDays={landDays}
+            riverDays={riverDays}
+            riverReachable={riverReachable}
+            isWinter={isWinter}
+            onDispatch={(viaRiver) =>
+              runAction(
+                sendWorldTradeAgent(nodeId, viaRiver, buyGood),
+                viaRiver ? `Речная ладья вышла к ${cfg.name}` : `Обоз отправлен в ${cfg.name}`,
+              )
+            }
+          />
         </div>
       )}
 

@@ -39,6 +39,7 @@ export function WarehouseModal() {
     return null;
   }
 
+  const openEmergencyFood = useGameStore((s) => s.openEmergencyFood);
   const demand = calculateDailyDemand(settlement, calendar.season);
   const stats = getSettlementStats(settlement);
   const seasonLabel = SEASON_PALETTES[calendar.season].label;
@@ -79,16 +80,30 @@ export function WarehouseModal() {
 
         {/* Daily seasonal balance & production flows */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-3 sm:px-4 py-2.5 bg-[#18120c] border-b border-[#3d3a37] text-xs shrink-0">
-          <div className="inset-slot px-3 py-2">
-            <div className="text-[11px] text-[#a99878]">Питание ({settlement.population} жит.)</div>
-            <div className="font-mono-num text-sm font-semibold text-[#e5be75] mt-0.5">
-              +{formatAmount(Math.max(0, settlement.dailyFlows.foodProducedKg))} / −{demand.foodKgPerDay} кг
+          <div className="inset-slot px-3 py-2 flex flex-col justify-between gap-1">
+            <div>
+              <div className="text-[11px] text-[#a99878]">Питание ({settlement.population} жит.)</div>
+              <div className="font-mono-num text-sm font-semibold text-[#e5be75] mt-0.5">
+                +{formatAmount(Math.max(0, settlement.dailyFlows.foodProducedKg))} / −{demand.foodKgPerDay} кг
+              </div>
+              <div className="text-[10px] text-[#958468] mt-0.5">
+                {stats.hasCellarSmokehouse
+                  ? 'Погреб: молоко 10%, мясо 3%, субпр. 20%'
+                  : 'Субпр. → молоко → свежее → солёное → мука → зерно'}
+              </div>
             </div>
-            <div className="text-[10px] text-[#958468] mt-0.5">
-              {stats.hasCellarSmokehouse
-                ? 'Погреб: молоко 10%, мясо 6%, субпр. 20%'
-                : 'Субпр. → молоко → свежее → солёное → мука → зерно'}
-            </div>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="warehouse-emergency-food-btn"
+              onClick={() => {
+                closeWarehouse();
+                openEmergencyFood();
+              }}
+              className="btn-iron btn-iron-crimson px-2 py-1 text-[10px] font-semibold cursor-pointer self-start"
+            >
+              Аварийные меры еды
+            </button>
           </div>
 
           <div className="inset-slot px-3 py-2">

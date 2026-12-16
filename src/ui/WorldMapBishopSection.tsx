@@ -1,6 +1,6 @@
 import { RELIGION_RULES } from '../data/religionConfig';
 import { getPrimaryHeir } from '../sim/dynastyTypes';
-import { isBishopricNodeConfig } from '../sim/bishops';
+import { getBishopAidAvailability, isBishopricNodeConfig } from '../sim/bishops';
 import { getSettlementReligion } from '../sim/religion';
 import type { SaxonyNodeConfig } from '../data/saxonyMapConfig';
 import type { SettlementState } from '../sim/settlement';
@@ -13,6 +13,7 @@ interface WorldMapBishopSectionProps {
 }
 
 export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapBishopSectionProps) {
+  const calendar = useGameStore((s) => s.calendar);
   const donateToBishopric = useGameStore((s) => s.donateToBishopric);
   const requestBishopAntiPaganAid = useGameStore((s) => s.requestBishopAntiPaganAid);
   const sendYoungerSonToAbbey = useGameStore((s) => s.sendYoungerSonToAbbey);
@@ -21,6 +22,7 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
   if (!isBishopricNodeConfig(cfg)) return null;
 
   const isChristian = getSettlementReligion(settlement) === 'christian';
+  const aidAvail = getBishopAidAvailability(settlement, cfg.id, calendar.totalDaysElapsed + 1);
   const d = settlement.dynasty;
   const excomm = Boolean(d?.excommunicated);
   const primaryHeir = d ? getPrimaryHeir(d) : null;
@@ -41,23 +43,26 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
         </span>
       </div>
       {isChristian ? (
-        <div className="grid grid-cols-2 gap-1">
-          <button
-            type="button"
-            data-testid={`wm-bishop-donate-${cfg.id}`}
-            onClick={() => run(donateToBishopric(cfg.id), 'Пожертвование передано')}
-            className="btn-iron py-1 px-1.5 text-[10px] rounded cursor-pointer"
-          >
-            Дар −{RELIGION_RULES.bishopDonationCostPf} пф.
-          </button>
-          <button
-            type="button"
-            data-testid={`wm-bishop-aid-${cfg.id}`}
-            onClick={() => run(requestBishopAntiPaganAid(cfg.id), 'Помощь получена')}
-            className="btn-iron btn-iron-verdant py-1 px-1.5 text-[10px] rounded cursor-pointer"
-          >
-            Помощь (+120 пф.)
-          </button>
+        <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              data-testid={`wm-bishop-donate-${cfg.id}`}
+              onClick={() => run(donateToBishopric(cfg.id), 'Пожертвование передано')}
+              className="btn-iron py-1 px-1.5 text-[10px] rounded cursor-pointer"
+            >
+              Дар −{RELIGION_RULES.bishopDonationCostPf} пф.
+            </button>
+            <button
+              type="button"
+              data-testid={`wm-bishop-aid-${cfg.id}`}
+              disabled={!aidAvail.ok}
+              title={aidAvail.reason}
+              onClick={() => run(requestBishopAntiPaganAid(cfg.id), 'Помощь получена')}
+              className="btn-iron btn-iron-verdant py-1 px-1.5 text-[10px] rounded cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              Помощь (+120 пф.)
+            </button>
           {son && (
             <button
               type="button"
@@ -77,6 +82,12 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
             >
               Покаяние (−{RELIGION_RULES.penanceCostPf} пф., −{RELIGION_RULES.penancePrestigeCost} Прест.)
             </button>
+          )}
+          </div>
+          {!aidAvail.ok && aidAvail.reason && (
+            <div className="text-[10px] text-[#baa684] leading-tight" data-testid={`wm-bishop-aid-reason-${cfg.id}`}>
+              Помощь: {aidAvail.reason}
+            </div>
           )}
         </div>
       ) : (

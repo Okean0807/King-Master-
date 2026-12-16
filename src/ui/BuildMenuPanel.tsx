@@ -19,6 +19,8 @@ export function BuildMenuPanel() {
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const settlement = useGameStore((s) => s.settlement);
   const instantBuild = useGameStore((s) => s.instantBuild);
+  const highlightedBuildId = useGameStore((s) => s.highlightedBuildId);
+  const setHighlightedBuildId = useGameStore((s) => s.setHighlightedBuildId);
   const closeMenu = useGameStore((s) => s.closeMenu);
   const startBuildingPlacement = useGameStore((s) => s.startBuildingPlacement);
   const upgradeToTier2 = useGameStore((s) => s.upgradeToTier2);
@@ -44,6 +46,7 @@ export function BuildMenuPanel() {
     const resCheck = hasEnoughResources(settlement.resources, effCost);
     const tierLocked = cfg.tier > settlement.settlementTier;
     const canBuild = biomeAllowed.ok && religionAllowed.ok && resCheck.ok && !tierLocked;
+    const isHighlighted = highlightedBuildId === cfg.id;
 
     return (
       <button
@@ -53,10 +56,13 @@ export function BuildMenuPanel() {
         disabled={!canBuild}
         data-testid={`build-card-${cfg.id}`}
         onClick={(e) => {
+          setHighlightedBuildId(null);
           startBuildingPlacement(cfg.id);
           e.currentTarget.blur();
         }}
         className={`inset-slot text-left p-2 flex flex-col gap-1 transition-colors ${
+          isHighlighted ? '!border-[#e8be63] bg-[#2d2112] ring-1 ring-[#e8be63]' : ''
+        } ${
           canBuild
             ? 'hover:border-[#c89b4b] hover:bg-[#231a12] active:translate-y-[1px] cursor-pointer'
             : 'opacity-55 cursor-not-allowed'
@@ -67,6 +73,14 @@ export function BuildMenuPanel() {
             <span className="font-display text-xs font-bold text-[#f0e2c6] leading-tight truncate">
               {cfg.name}
             </span>
+            {isHighlighted && (
+              <span
+                data-testid={`build-quest-badge-${cfg.id}`}
+                className="font-mono-num text-[9px] font-bold px-1 py-0.5 rounded-[2px] border border-[#e8be63] bg-[#3a2a12] text-[#ffe199] shrink-0"
+              >
+                Квест
+              </span>
+            )}
             {cfg.tier >= 2 && (
               <span
                 data-testid={`tier${cfg.tier}-badge-${cfg.id}`}
@@ -102,17 +116,17 @@ export function BuildMenuPanel() {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num pt-1 mt-auto border-t border-[#322b24] w-full">
           {effCost.logs > 0 && (
             <span className={resCheck.missing.logs > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
-              Брёвна: {effCost.logs} шт.
+              Брёвна: {Math.floor(settlement.resources.logs)}/{effCost.logs} шт.
             </span>
           )}
           {effCost.stone > 0 && (
             <span className={resCheck.missing.stone > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
-              Камень: {effCost.stone} кг
+              Камень: {Math.floor(settlement.resources.stone)}/{effCost.stone} кг
             </span>
           )}
           {effCost.clay > 0 && (
             <span className={resCheck.missing.clay > 0 ? 'text-[#df6a58] font-semibold' : 'text-[#e8dcc4]'}>
-              Глина: {effCost.clay} кг
+              Глина: {Math.floor(settlement.resources.clay)}/{effCost.clay} кг
             </span>
           )}
         </div>
