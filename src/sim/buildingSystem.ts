@@ -102,7 +102,7 @@ export function validateBuildingPlacement(
   if (!biomeCheck.ok) return { valid: false, reason: biomeCheck.reason };
   const { width, height } = getEffectiveFootprint(typeId, options?.orientation, options?.fieldSize);
 
-  if (x < 1 || y < 1 || x + width >= map.width - 1 || y + height >= map.height - 1) {
+  if (x < 1 || y < 1 || x + width > map.width - 1 || y + height > map.height - 1) {
     return { valid: false, reason: 'Слишком близко к краю карты' };
   }
 

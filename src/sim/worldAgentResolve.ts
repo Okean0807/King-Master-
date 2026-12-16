@@ -293,7 +293,9 @@ export function stepWorldAgentsDaily(
       remaining.push(resolved.agent);
       if (resolved.report) {
         lastReport = resolved.report;
-        logs.push({ id: `${agent.id}-arr-${dayNumber}`, day: dayNumber, kind: agent.type === 'expedition' ? 'warning' : 'trade', text: resolved.report });
+        if (agent.type !== 'trade_caravan' && agent.type !== 'river_boat') {
+          logs.push({ id: `${agent.id}-arr-${dayNumber}`, day: dayNumber, kind: agent.type === 'expedition' ? 'warning' : 'trade', text: resolved.report });
+        }
       }
       continue;
     }

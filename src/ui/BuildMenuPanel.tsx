@@ -332,6 +332,9 @@ export function BuildMenuPanel() {
             </div>
           );
         })()}
+        <p className="text-[10px] text-[#8f7e60] pt-1 border-t border-[#2d241b]">
+          Сокращения: пф. — пфенниги, чел.-дн. — человеко-дни.
+        </p>
       </div>
     </section>
   );

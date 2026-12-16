@@ -9,7 +9,7 @@ import { deserializeSavePayload, serializeSavePayload } from './persistence';
 import { createInitialSettlement } from './settlement';
 
 test('v0.3.4: generateMap(biomeId, seed) is strictly deterministic for identical inputs and varies by seed', () => {
-  assert.equal(APP_VERSION, 'v1.2.2');
+  assert.equal(APP_VERSION, 'v1.2.3');
 
   for (const biomeId of BIOME_ORDER) {
     const a = generateMap(biomeId, 123456);

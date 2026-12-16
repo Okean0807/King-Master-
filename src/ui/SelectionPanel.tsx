@@ -194,7 +194,7 @@ export function SelectionPanel() {
                   Неприкосновенный семенной запас
                 </div>
                 <div className="text-[10px] text-[#c2b294] leading-tight mt-0.5">
-                  {settlement.seedReserveKg} кг на {ECONOMY_RULES.seedReserveFieldsCount} поля
+                  {Math.min(settlement.seedReserveKg, Math.floor(settlement.resources.grain))} из {settlement.seedReserveKg} кг на {ECONOMY_RULES.seedReserveFieldsCount} поля
                 </div>
               </div>
               <span

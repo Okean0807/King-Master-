@@ -146,8 +146,8 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     hasHearth: false,
     hasRoof: false,
     allowedTerrains: ['meadow'],
-    shortEffect: 'Пашня 4×4: 60 кг семян → до 240 кг зерна',
-    description: 'Вспаханный надел 4×4 тайла на лугу для весеннего посева и осенней жатвы.',
+    shortEffect: 'Пашня 4×4: 60 кг семян, 10 чел.-дн. сева → до 240 кг зерна',
+    description: 'Вспаханный надел 4×4 тайла на лугу (сев — 10 чел.-дн.) для весеннего посева и осенней жатвы.',
   },
   river_pier: {
     id: 'river_pier',

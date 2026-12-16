@@ -66,6 +66,15 @@ export function clearSaveFromStorage(): void {
 const DEV_MODE_STORAGE_KEY = 'king-master-dev-mode-v1';
 
 export function readDevModeFromStorage(): boolean {
+  if (typeof window !== 'undefined') {
+    try {
+      if (new URLSearchParams(window.location.search).get('dev') === '1') {
+        return true;
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }
   const storage = getSafeStorage();
   if (!storage) return false;
   try {

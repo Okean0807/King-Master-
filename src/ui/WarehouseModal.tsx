@@ -127,8 +127,8 @@ export function WarehouseModal() {
               }`}
             >
               {settlement.seedReserveLocked
-                ? `Защищён (${settlement.seedReserveKg} кг)`
-                : `Открыт (${settlement.seedReserveKg} кг)`}
+                ? `Защищён (${Math.min(settlement.seedReserveKg, Math.floor(settlement.resources.grain))} из ${settlement.seedReserveKg} кг)`
+                : `Открыт (${Math.min(settlement.seedReserveKg, Math.floor(settlement.resources.grain))} кг)`}
             </div>
             <div className="text-[10px] text-[#958468] mt-0.5">
               Зерно: {settlement.dailyFlows.grainDeltaKg >= 0 ? '+' : ''}
@@ -284,6 +284,9 @@ export function WarehouseModal() {
               })}
             </div>
           </section>
+          <p className="text-[10px] text-[#8f7e60] pt-1">
+            Сокращения: пф. — пфенниги, чел.-дн. — человеко-дни.
+          </p>
         </div>
       </div>
     </div>

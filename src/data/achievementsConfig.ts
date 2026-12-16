@@ -43,7 +43,7 @@ export const ACHIEVEMENTS_CONFIG: Readonly<Record<AchievementId, AchievementConf
   marktrecht_charter: {
     id: 'marktrecht_charter',
     title: 'Право рынка',
-    description: 'Получить грамоту Marktrecht от герцога или епископа.',
+    description: 'Получить грамоту «Право рынка» (Marktrecht) от герцога или епископа.',
     icon: '📜',
   },
   shield_wall_victory: {
@@ -55,7 +55,7 @@ export const ACHIEVEMENTS_CONFIG: Readonly<Record<AchievementId, AchievementConf
   panzerreiter_charge: {
     id: 'panzerreiter_charge',
     title: 'Железный натиск',
-    description: 'Выездить боевого коня (warhorse) в Конюшне.',
+    description: 'Выездить боевого коня в Конюшне.',
     icon: '🐎',
   },
   three_generations: {
@@ -67,7 +67,7 @@ export const ACHIEVEMENTS_CONFIG: Readonly<Record<AchievementId, AchievementConf
   redeemed_deserter: {
     id: 'redeemed_deserter',
     title: 'Искупление кровью',
-    description: 'Снять клеймо deserter с бойца в трёх победных боях.',
+    description: 'Снять клеймо дезертира с бойца в трёх победных боях.',
     icon: '⚔',
   },
   spy_network: {

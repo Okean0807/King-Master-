@@ -220,7 +220,11 @@ export function DynastyModal() {
             </div>
 
             {d.children.filter((c) => c.alive).length === 0 ? (
-              <div className="inset-slot px-3 py-2 text-xs text-[#a99878]">Детей пока нет. Заключите брак, чтобы продолжить род.</div>
+              <div className="inset-slot px-3 py-2 text-xs text-[#a99878]">
+                {d.spouse?.alive
+                  ? 'Детей пока нет (ожидание наследника).'
+                  : 'Детей пока нет. Заключите брак, чтобы продолжить род.'}
+              </div>
             ) : (
               <div className="space-y-2" data-testid="dynasty-children-list">
                 {d.children.filter((c) => c.alive).map((child) => {

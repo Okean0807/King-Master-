@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { syncWorldAudioState, useAudioSettings } from '../audio/useAudioSettings';
 import { WEATHER_CONFIG, getWeatherHudTooltip } from '../data/disastersConfig';
 import { getNonGrainFoodKg } from '../data/resourcesConfig';
@@ -55,7 +55,6 @@ export function Hud() {
   const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
   const closeWorldMap = useGameStore((s) => s.closeWorldMap);
   const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
-  const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const toggleDevPanel = useGameStore((s) => s.toggleDevPanel);
   const openChronicleModal = useGameStore((s) => s.openChronicleModal);
   const { muted: audioMuted, toggleMuted: toggleAudioMuted } = useAudioSettings();
@@ -63,7 +62,6 @@ export function Hud() {
   const [showSavedToast, setShowSavedToast] = useState(false);
   const [activeHub, setActiveHub] = useState<CommandHubId | null>(null);
   const [economySubOpen, setEconomySubOpen] = useState(false);
-  const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const histDate = getHistoricalDateInfo(calendar.totalDaysElapsed, settlement.startYear ?? 919);
 
   const closeAllOverlays = () => {
@@ -111,19 +109,6 @@ export function Hud() {
   useEffect(() => {
     syncWorldAudioState(calendar, settlement);
   }, [calendar, settlement]);
-
-  const handleVersionBadgeTap = (target: HTMLButtonElement) => {
-    const now = Date.now();
-    const prev = versionTapRef.current;
-    const nextCount = now - prev.lastAt <= 700 ? prev.count + 1 : 1;
-    if (nextCount >= 3) {
-      versionTapRef.current = { count: 0, lastAt: 0 };
-      toggleDevMode();
-    } else {
-      versionTapRef.current = { count: nextCount, lastAt: now };
-    }
-    target.blur();
-  };
 
   const seasonPalette = SEASON_PALETTES[calendar.season];
   const dayNight = getDayNightState(calendar.season, calendar.dayProgress);
@@ -296,9 +281,13 @@ export function Hud() {
                   DEV
                 </button>
               )}
-              <button type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`} onClick={(e) => handleVersionBadgeTap(e.currentTarget)} className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer" data-testid="app-version-badge">
+              <span
+                aria-label={`Версия ${APP_VERSION}`}
+                className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none"
+                data-testid="app-version-badge"
+              >
                 {APP_VERSION}
-              </button>
+              </span>
             </div>
             <HudCameraControls />
           </div>
