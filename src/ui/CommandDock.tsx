@@ -1,49 +1,63 @@
+import {
+  NavBuildIcon,
+  NavChronicleIcon,
+  NavCourtIcon,
+  NavRealmsIcon,
+  NavWarPeaceIcon,
+} from './icons/MedievalNavIcons';
+
 export type CommandHubId =
-  | 'economy'
+  | 'build'
+  | 'court'
   | 'realms'
-  | 'politics'
-  | 'diplomacy'
-  | 'trade'
-  | 'army';
+  | 'war'
+  | 'chronicle';
 
 interface CommandDockProps {
   readonly activeHub: CommandHubId | null;
   readonly onSelectHub: (hub: CommandHubId) => void;
 }
 
-const HUBS: ReadonlyArray<{ readonly id: CommandHubId; readonly label: string; readonly icon: string }> = [
-  { id: 'economy', label: 'Хозяйство', icon: '⚒' },
-  { id: 'realms', label: 'Земли', icon: '🌾' },
-  { id: 'politics', label: 'Политика', icon: '👑' },
-  { id: 'diplomacy', label: 'Дипломатия', icon: '🧭' },
-  { id: 'trade', label: 'Торговля', icon: '⚖' },
-  { id: 'army', label: 'Армия', icon: '⚔' },
+const HUBS: ReadonlyArray<{
+  readonly id: CommandHubId;
+  readonly label: string;
+  readonly Icon: ({ className }: { readonly className?: string }) => React.JSX.Element;
+}> = [
+  { id: 'build', label: 'Стройка', Icon: NavBuildIcon },
+  { id: 'court', label: 'Люди', Icon: NavCourtIcon },
+  { id: 'realms', label: 'Владения', Icon: NavRealmsIcon },
+  { id: 'war', label: 'Война', Icon: NavWarPeaceIcon },
+  { id: 'chronicle', label: 'Хроника', Icon: NavChronicleIcon },
 ];
 
 export function CommandDock({ activeHub, onSelectHub }: CommandDockProps) {
   return (
-    <nav className="pointer-events-auto panel-wood frame-iron p-[3px] w-full sm:w-auto" aria-label="Командные центры" data-testid="command-dock">
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-[3px] bg-[#14110f] p-[1px] rounded-[1px]">
-        {HUBS.map((item) => {
-          const isOpen = activeHub === item.id;
+    <nav
+      className="pointer-events-auto surface-oak p-[3px] w-full sm:w-auto"
+      aria-label="Командные центры"
+      data-testid="command-dock"
+    >
+      <div className="grid grid-cols-5 gap-[3px] bg-[#14100c] p-[2px] rounded-[2px]">
+        {HUBS.map(({ id, label, Icon }) => {
+          const isOpen = activeHub === id;
           return (
             <button
-              key={item.id}
+              key={id}
               type="button"
               tabIndex={-1}
-              data-testid={`dock-btn-${item.id}`}
+              data-testid={`dock-btn-${id}`}
               aria-expanded={isOpen}
               onClick={(e) => {
-                onSelectHub(item.id);
+                onSelectHub(id);
                 e.currentTarget.blur();
               }}
-              className={`btn-iron min-h-[44px] sm:min-w-[74px] px-1.5 sm:px-2 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap min-w-0 cursor-pointer ${
-                isOpen ? 'btn-iron-active' : ''
+              className={`btn-iron-carved min-h-[44px] sm:min-w-[78px] px-1 sm:px-2 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap min-w-0 cursor-pointer ${
+                isOpen ? 'btn-iron-carved-active' : ''
               }`}
             >
-              <span className="text-sm leading-none" aria-hidden="true">{item.icon}</span>
-              <span className="text-[10px] sm:text-[11px] font-semibold leading-none truncate max-w-full">
-                {item.label}
+              <Icon className="w-4 h-4 text-[#e5be75]" />
+              <span className="font-display text-[10px] sm:text-[11px] font-bold leading-none truncate max-w-full">
+                {label}
               </span>
             </button>
           );

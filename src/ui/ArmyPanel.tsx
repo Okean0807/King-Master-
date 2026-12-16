@@ -23,7 +23,7 @@ export function ArmyPanel() {
 
   return (
     <section
-      className="pointer-events-auto w-full sm:w-[440px] max-w-lg max-h-[54vh] sm:max-h-[58vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
+      className="pointer-events-auto w-full sm:w-[440px] max-w-lg max-h-[54vh] sm:max-h-[58vh] flex flex-col surface-leather overflow-hidden"
       aria-label="Армия и отряды"
       data-testid="army-panel"
     >

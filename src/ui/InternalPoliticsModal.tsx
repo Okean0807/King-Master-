@@ -34,11 +34,11 @@ export function InternalPoliticsModal({ open, onClose }: InternalPoliticsModalPr
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-black/75 p-2 sm:p-4" data-testid="politics-modal">
-      <div className="panel-wood frame-iron w-full max-w-2xl max-h-[88dvh] rounded-md flex flex-col overflow-hidden text-[#efe2c4] text-xs">
-        <div className="panel-wood-header flex items-center justify-between px-3.5 py-2 shrink-0">
+      <div className="surface-parchment w-full max-w-2xl max-h-[88dvh] rounded-md flex flex-col overflow-hidden text-[#2a1c12] text-xs">
+        <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#8a6a42]/40 shrink-0">
           <div>
-            <h2 className="font-display font-bold text-sm sm:text-base text-[#f5d98e]">Внутренняя политика</h2>
-            <p className="text-[11px] text-[#baa684]">Ближний круг, сословия и сезонные указы</p>
+            <h2 className="font-display font-bold text-sm sm:text-base text-[#2a1c12]">Внутренняя политика</h2>
+            <p className="text-[11px] text-[#5d4327]">Ближний круг, сословия и сезонные указы</p>
           </div>
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => { onClose(); toggleReligionModal(); }} className="btn-iron px-2 py-1 text-[11px] cursor-pointer">Вера</button>

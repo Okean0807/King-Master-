@@ -26,11 +26,11 @@ export function ExternalDiplomacyModal({ open, onClose }: ExternalDiplomacyModal
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-black/75 p-2 sm:p-4" data-testid="diplomacy-modal">
-      <div className="panel-wood frame-iron w-full max-w-2xl max-h-[88dvh] rounded-md flex flex-col overflow-hidden text-[#efe2c4] text-xs">
-        <div className="panel-wood-header flex items-center justify-between px-3.5 py-2 shrink-0">
+      <div className="surface-parchment w-full max-w-2xl max-h-[88dvh] rounded-md flex flex-col overflow-hidden text-[#2a1c12] text-xs">
+        <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#8a6a42]/40 shrink-0">
           <div>
-            <h2 className="font-display font-bold text-sm sm:text-base text-[#f5d98e]">Внешняя дипломатия и Разведка</h2>
-            <p className="text-[11px] text-[#baa684]">Карта Саксонии, войны ИИ, епископства и лазутчики</p>
+            <h2 className="font-display font-bold text-sm sm:text-base text-[#2a1c12]">Внешняя дипломатия и Разведка</h2>
+            <p className="text-[11px] text-[#5d4327]">Карта Саксонии, войны ИИ, епископства и лазутчики</p>
           </div>
           <button type="button" onClick={onClose} className="btn-iron px-2.5 py-1 text-xs cursor-pointer" data-testid="diplomacy-close-btn">×</button>
         </div>

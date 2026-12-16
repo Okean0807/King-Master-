@@ -1,8 +1,8 @@
 import { AchievementToast } from './AchievementToast';
 import { BannerPlacementBar } from './BannerPlacementBar';
 import { BendKneeModal } from './BendKneeModal';
+import { ChronicleHubModal } from './ChronicleHubModal';
 import { ChronicleSummaryModal } from './ChronicleSummaryModal';
-import type { CommandHubId } from './CommandDock';
 import { CounterIntelEventModal } from './CounterIntelEventModal';
 import { CourtPlotModal } from './CourtPlotModal';
 import { DevPanel } from './DevPanel';
@@ -27,12 +27,14 @@ import { TriumphModal } from './TriumphModal';
 import { WarehouseModal } from './WarehouseModal';
 import { WorldMapModal } from './WorldMapModal';
 
+export type ActiveSubModalId = 'realms' | 'politics' | 'diplomacy' | 'chronicle' | null;
+
 export function HudModalsLayer({
-  activeHub,
-  onCloseHub,
+  activeModal,
+  onCloseModal,
 }: {
-  readonly activeHub: CommandHubId | null;
-  readonly onCloseHub: () => void;
+  readonly activeModal: ActiveSubModalId;
+  readonly onCloseModal: () => void;
 }) {
   return (
     <>
@@ -43,9 +45,10 @@ export function HudModalsLayer({
       <SettingsModal />
       <DynastyModal />
       <ReligionModal />
-      <RealmsModal open={activeHub === 'realms'} onClose={onCloseHub} />
-      <InternalPoliticsModal open={activeHub === 'politics'} onClose={onCloseHub} />
-      <ExternalDiplomacyModal open={activeHub === 'diplomacy'} onClose={onCloseHub} />
+      <RealmsModal open={activeModal === 'realms'} onClose={onCloseModal} />
+      <InternalPoliticsModal open={activeModal === 'politics'} onClose={onCloseModal} />
+      <ExternalDiplomacyModal open={activeModal === 'diplomacy'} onClose={onCloseModal} />
+      <ChronicleHubModal open={activeModal === 'chronicle'} onClose={onCloseModal} />
       <FamilyTreeModal />
       <ChronicleSummaryModal />
       <WorldMapModal />

@@ -56,7 +56,7 @@ export function TradePanel() {
 
   return (
     <section
-      className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[60vh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden"
+      className="pointer-events-auto w-full sm:w-[412px] max-w-md max-h-[68dvh] sm:max-h-[calc(100dvh-7.25rem)] lg:max-h-[60vh] flex flex-col surface-leather overflow-hidden"
       aria-label="Торговля поселения"
       data-testid="trade-panel"
     >
