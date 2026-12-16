@@ -5,6 +5,7 @@ export const VILLAGER_INK = '#1b140e';
 
 export function shouldCarryTimberLog(v: Villager, isMoving: boolean, isPortrait: boolean): boolean {
   if (isPortrait || !isMoving || v.isIndoors) return false;
+  if (v.workPhase === 'hauling') return true;
   if (v.activity === 'building') return true;
   if (v.role === 'woodcutter' && v.activity === 'working') return true;
   return false;

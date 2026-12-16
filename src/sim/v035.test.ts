@@ -13,7 +13,7 @@ import { computeWorkSpeedMultiplier } from './villagerNeeds';
 import { stepVillagersAndConstruction } from './villagers';
 
 test('v0.3.5: APP_VERSION, raid season rules (no Danes in winter), and Watchtower 1-day early warning', () => {
-  assert.equal(APP_VERSION, 'v1.2.1');
+  assert.equal(APP_VERSION, 'v1.2.2');
   assert.equal(RAIDS_CONFIG.danes.winterAllowed, false);
   for (let seed = 1; seed <= 20; seed += 1) {
     assert.notEqual(pickScheduledRaidType(3, 'winter', seed), 'danes');

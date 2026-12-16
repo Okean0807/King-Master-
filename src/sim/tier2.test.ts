@@ -188,6 +188,7 @@ test('Mill, Charcoal Pit, Smithy charcoal substitution, Tannery/Weaver, and leat
     ...base,
     settlementTier: 2 as const,
     buildings: [...base.buildings, makeCompletedBuilding('mill-1', 'mill', 36, 52)],
+    villagers: base.villagers.map((v) => ({ ...v, role: 'builder' as const })),
     resources: { ...base.resources, grain: 250, flour: 0, meatFresh: 0, offal: 0, meatSalted: 0 },
   };
   const afterMill = processDailyProduction(millState, 'summer', 50, 50);

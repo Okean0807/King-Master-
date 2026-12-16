@@ -180,7 +180,11 @@ export function normalizeVillager(raw: unknown): Villager | null {
     ...(isFiniteNum(raw.inbreedingCoeff) ? { inbreedingCoeff: raw.inbreedingCoeff } : {}),
     ...(typeof raw.spouseId === 'string' || raw.spouseId === null ? { spouseId: raw.spouseId } : {}),
     ...(typeof raw.loverId === 'string' || raw.loverId === null ? { loverId: raw.loverId } : {}),
-    ...(isFiniteNum(raw.griefDaysLeft) ? { griefDaysLeft: Math.max(0, Math.floor(raw.griefDaysLeft)) } : {}),
+    ...(typeof raw.griefDaysLeft !== 'undefined' && isFiniteNum(raw.griefDaysLeft) ? { griefDaysLeft: Math.max(0, Math.floor(raw.griefDaysLeft)) } : {}),
+    ...(raw.workPhase === 'to_site' || raw.workPhase === 'working' || raw.workPhase === 'hauling' || raw.workPhase === 'resting'
+      ? { workPhase: raw.workPhase }
+      : {}),
+    ...(isFiniteNum(raw.workPhaseTimer) ? { workPhaseTimer: Math.max(0, raw.workPhaseTimer) } : {}),
     ...(raw.religion === 'christian' || raw.religion === 'norse_pagan' || raw.religion === 'slavic_pagan'
       ? { religion: raw.religion as ReligionId }
       : {}),

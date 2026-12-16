@@ -11,6 +11,7 @@ import { findNearestValidPierPlacement, hasEnoughResources } from '../sim/buildi
 import { SimulationEngine } from '../sim/engine';
 import { getEffectiveBuildingCost } from '../sim/buildingBiomeRules';
 import { canAssignVillagerRole } from '../sim/estates';
+import { shouldStopFastForward } from '../sim/fastForward';
 import { generateMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
@@ -70,11 +71,11 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     pendingCenterTarget: null,
 
     startGame: () => set((s) => ({ phase: 'playing', pendingCenterTarget: s.map.landmarks.clearingCenter, cameraActionSeq: s.cameraActionSeq + 1 })),
-    setSpeed: (speed) => { const { engine } = get(); engine.setSpeed(speed); set({ speed: engine.getSpeed() }); },
-    togglePause: () => set({ speed: get().engine.togglePause() }),
+    setSpeed: (speed) => { const { engine } = get(); engine.setSpeed(speed); set({ speed: engine.getSpeed(), skipToEventActive: false }); },
+    togglePause: () => set({ speed: get().engine.togglePause(), skipToEventActive: false }),
 
     tickEngine: (dtSeconds) => {
-      const { engine, calendar, settlement, phase, speed } = get();
+      const { engine, calendar, settlement, phase, speed, skipToEventActive } = get();
       if (phase !== 'playing' || !engine.step(dtSeconds)) return;
 
       const nextCal = engine.getCalendar();
@@ -93,18 +94,24 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         nextSettlement.activeEvent !== settlement.activeEvent;
       const isAutumnDay35 = nextCal.season === 'autumn' && nextCal.dayInSeason === 35 && (calendar.season !== 'autumn' || calendar.dayInSeason !== 35);
       const autoOpenSlaughter = isAutumnDay35 && Object.values(nextSettlement.livestock).reduce((a, b) => a + b, 0) > 0;
-      if (autoOpenSlaughter) engine.setSpeed(0);
+      const ffCheck = skipToEventActive
+        ? shouldStopFastForward(calendar, nextCal, settlement, nextSettlement, prevCompleted, nextCompleted)
+        : { stop: false };
+      if (autoOpenSlaughter || ffCheck.stop) engine.setSpeed(0);
       playTickAudioCues(calendar, nextCal, settlement, nextSettlement, nextCompleted > prevCompleted, autoOpenSlaughter);
       const shouldAutosave = nextCal.season !== calendar.season || Math.floor(nextCal.totalDaysElapsed / 3) !== Math.floor(calendar.totalDaysElapsed / 3) || outcomeChanged;
       if (
         completionChanged || resourcesChanged || outcomeChanged || raidChanged || nextSpeed !== speed ||
         nextCal.totalDaysElapsed !== calendar.totalDaysElapsed || nextCal.season !== calendar.season ||
-        nextCal.year !== calendar.year || progressStepChanged || autoOpenSlaughter
+        nextCal.year !== calendar.year || progressStepChanged || autoOpenSlaughter || ffCheck.stop
       ) {
         let savedAt = get().lastSavedAt;
         if (shouldAutosave && writeSaveToStorage(engine.exportSaveState())) savedAt = Date.now();
         set({
-          calendar: nextCal, settlement: nextSettlement, speed: autoOpenSlaughter ? 0 : nextSpeed,
+          calendar: nextCal, settlement: nextSettlement,
+          speed: autoOpenSlaughter || ffCheck.stop ? 0 : nextSpeed,
+          skipToEventActive: ffCheck.stop ? false : skipToEventActive,
+          skipToEventNotice: ffCheck.stop ? (ffCheck.reason ?? 'Событие') : get().skipToEventNotice,
           stMartinsSlaughterOpen: autoOpenSlaughter ? true : get().stMartinsSlaughterOpen,
           lastSavedAt: savedAt, alerts: buildAllSettlementAlerts(nextSettlement, nextCal.season, nextCal.dayOfYear),
         });

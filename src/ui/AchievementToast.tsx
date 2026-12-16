@@ -11,7 +11,7 @@ export function AchievementToast() {
 
   return (
     <div
-      className="pointer-events-auto fixed top-14 right-2 z-40 max-w-xs panel-wood frame-iron rounded p-2.5 shadow-2xl flex items-start gap-2 text-xs text-[#efe2c4]"
+      className="pointer-events-none fixed bottom-28 sm:bottom-16 right-2 z-30 max-w-xs panel-wood frame-iron rounded p-2.5 shadow-2xl flex items-start gap-2 text-xs text-[#efe2c4]"
       data-testid="achievement-toast"
     >
       <span className="text-lg leading-none shrink-0" aria-hidden="true">{cfg.icon}</span>
@@ -25,7 +25,7 @@ export function AchievementToast() {
         aria-label="Скрыть уведомление"
         data-testid="achievement-toast-close"
         onClick={dismiss}
-        className="btn-iron px-1.5 py-0.5 text-xs leading-none cursor-pointer shrink-0"
+        className="pointer-events-auto btn-iron px-1.5 py-0.5 text-xs leading-none cursor-pointer shrink-0"
       >
         ×
       </button>

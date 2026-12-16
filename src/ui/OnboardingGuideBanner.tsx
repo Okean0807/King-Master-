@@ -4,6 +4,17 @@ import { useGameStore } from '../store/gameStore';
 export function OnboardingGuideBanner() {
   const visible = useGameStore((s) => s.onboardingVisible);
   const activeMenu = useGameStore((s) => s.activeMenu);
+  const warehouseOpen = useGameStore((s) => s.warehouseOpen);
+  const settingsOpen = useGameStore((s) => s.settingsOpen);
+  const newSettlementOpen = useGameStore((s) => s.newSettlementOpen);
+  const dynastyOpen = useGameStore((s) => s.dynastyOpen);
+  const religionOpen = useGameStore((s) => s.religionOpen);
+  const worldMapOpen = useGameStore((s) => s.worldMapOpen);
+  const chronicleOpen = useGameStore((s) => s.chronicleOpen);
+  const emergencyFoodOpen = useGameStore((s) => s.emergencyFoodOpen);
+  const disasterModalOpen = useGameStore((s) => s.disasterModalOpen);
+  const placingBuilding = useGameStore((s) => s.buildPlacement.typeId !== null);
+  const placingBanner = useGameStore((s) => s.bannerPlacementSquadId !== null);
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
   const setVisible = useGameStore((s) => s.setOnboardingVisible);
@@ -14,7 +25,20 @@ export function OnboardingGuideBanner() {
   const [collapsed, setCollapsed] = useState(() => calendar.totalDaysElapsed > 0);
 
   const day = calendar.totalDaysElapsed + 1;
-  if (!visible || day > 180 || activeMenu) return null;
+  const anyOverlayOpen =
+    Boolean(activeMenu) ||
+    warehouseOpen ||
+    settingsOpen ||
+    newSettlementOpen ||
+    dynastyOpen ||
+    religionOpen ||
+    worldMapOpen ||
+    chronicleOpen ||
+    emergencyFoodOpen ||
+    disasterModalOpen ||
+    placingBuilding ||
+    placingBanner;
+  if (!visible || day > 180 || anyOverlayOpen) return null;
 
   const built = settlement.buildings.filter((b) => b.status === 'completed');
   const hasHuntingCamp = built.some((b) => b.typeId === 'hunter_camp');

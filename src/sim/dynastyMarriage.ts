@@ -2,15 +2,12 @@ import {
   DYNASTY_RULES,
   SAXON_CLAN_NAMES,
   SAXON_NOBLE_FEMALE_NAMES,
-  SAXON_NOBLE_MALE_NAMES,
   type DynastyTraitId,
 } from '../data/dynastyConfig';
 import { APPEARANCE_PALETTES } from '../data/villagersConfig';
 import { appendEventLogs } from './economyHelpers';
 import {
-  createDeterministicRng,
   generateVillagerGenes,
-  inheritGenes,
   resolvePhenotypeFromGenes,
 } from './genetics';
 import type { SettlementState } from './settlement';
@@ -122,6 +119,24 @@ export function executeDynastyMarriage(
   if (!cand) return { ok: false, reason: 'Кандидатка не найдена', settlement };
 
   const isEqual = cand.estate === 'edeling';
+  const weddingCostPf = isEqual ? DYNASTY_RULES.equalMarriageCostPf : 0;
+  const weddingFoodKg = isEqual ? DYNASTY_RULES.equalMarriageCostFoodKg : 0;
+  if (isEqual && settlement.resources.pfennigs < weddingCostPf) {
+    return { ok: false, reason: `Для свадебного пира нужно ${weddingCostPf} пф.`, settlement };
+  }
+  const availFoodKg =
+    settlement.resources.offal +
+    settlement.resources.dairy +
+    settlement.resources.meatFresh +
+    settlement.resources.meatSalted +
+    settlement.resources.flour +
+    (settlement.seedReserveLocked
+      ? Math.max(0, settlement.resources.grain - settlement.seedReserveKg)
+      : settlement.resources.grain);
+  if (isEqual && availFoodKg < weddingFoodKg) {
+    return { ok: false, reason: `Для свадебного пира нужно ${weddingFoodKg} кг еды`, settlement };
+  }
+
   const spouseId = `spouse-${dayNumber}-${d.rngCounter}`;
   const spouseGenes = generateVillagerGenes(`spouse:${spouseId}:${cand.name}`, { hairColor: cand.hairColor });
   const spouse: DynastyMember = {
@@ -148,17 +163,38 @@ export function executeDynastyMarriage(
     genes: spouseGenes,
   };
 
+  const extraNobility = cand.traits.includes('noble_blood') || cand.traits.includes('charismatic') ? 8 : 0;
   const nextPrestige = Math.max(
     0,
     d.prestige + (isEqual ? DYNASTY_RULES.equalMarriagePrestigeGain : -DYNASTY_RULES.mesalliancePrestigeLoss),
   );
   const nextNobility = Math.max(
     0,
-    Math.min(100, d.nobilityRelations + (isEqual ? DYNASTY_RULES.equalMarriageNobilityGain : -DYNASTY_RULES.mesallianceNobilityLoss)),
+    Math.min(
+      100,
+      d.nobilityRelations +
+        (isEqual ? DYNASTY_RULES.equalMarriageNobilityGain + extraNobility : -DYNASTY_RULES.mesallianceNobilityLoss),
+    ),
   );
   const alliedClans = isEqual && !d.alliedClans.includes(cand.clanName) ? [...d.alliedClans, cand.clanName] : d.alliedClans;
 
-  const nextResources = { ...settlement.resources, pfennigs: settlement.resources.pfennigs + cand.dowryPfennigs };
+  const nextResources = {
+    ...settlement.resources,
+    pfennigs: Math.max(0, settlement.resources.pfennigs - weddingCostPf + cand.dowryPfennigs),
+  };
+  let foodLeft = weddingFoodKg;
+  for (const fk of ['offal', 'dairy', 'meatFresh', 'meatSalted', 'flour', 'grain'] as const) {
+    if (foodLeft <= 0) break;
+    const avail =
+      fk === 'grain' && settlement.seedReserveLocked
+        ? Math.max(0, nextResources.grain - settlement.seedReserveKg)
+        : nextResources[fk];
+    const take = Math.min(avail, foodLeft);
+    if (take > 0) {
+      nextResources[fk] = Math.round((nextResources[fk] - take) * 100) / 100;
+      foodLeft -= take;
+    }
+  }
   const nextLivestock = { ...settlement.livestock };
   if (cand.dowryLivestock === 'horse') nextLivestock.horse = (nextLivestock.horse ?? 0) + 1;
   if (cand.dowryLivestock === 'cow') nextLivestock.cow = (nextLivestock.cow ?? 0) + 1;
@@ -167,11 +203,26 @@ export function executeDynastyMarriage(
     ? `${cand.dowryPfennigs} пф. и ${cand.dowryLivestock === 'horse' ? 'конь' : 'корова'}`
     : `${cand.dowryPfennigs} пф.`;
   const text = isEqual
-    ? `Равный брак: ${d.ruler.name} взял в жёны ${spouse.name} (${cand.clanName}). Приданое: ${dowryText}, Престиж +${DYNASTY_RULES.equalMarriagePrestigeGain}.`
+    ? `Равный брак: ${d.ruler.name} взял в жёны ${spouse.name} (${cand.clanName}). Пир −${weddingCostPf} пф./−${weddingFoodKg} кг, приданое +${dowryText}, Престиж +${DYNASTY_RULES.equalMarriagePrestigeGain}.`
     : `Мезальянс по Lex Saxonum: брак с ${spouse.name} (${cand.estate === 'friling' ? 'фрилинг' : 'лат'}). Престиж −${DYNASTY_RULES.mesalliancePrestigeLoss}, знать −${DYNASTY_RULES.mesallianceNobilityLoss}.`;
+
+  const rulerStewBonus = isEqual && (cand.traits.includes('wise') || cand.traits.includes('thrifty')) ? 1 : 0;
+  const rulerCombatBonus = isEqual && cand.traits.includes('brave') ? 1 : 0;
+  const nextRuler =
+    rulerStewBonus > 0 || rulerCombatBonus > 0
+      ? {
+          ...d.ruler,
+          stats: {
+            ...d.ruler.stats,
+            stewardship: d.ruler.stats.stewardship + rulerStewBonus,
+            combat: d.ruler.stats.combat + rulerCombatBonus,
+          },
+        }
+      : d.ruler;
 
   const nextDynasty: DynastyState = {
     ...d,
+    ruler: nextRuler,
     spouse,
     prestige: nextPrestige,
     peakPrestige: Math.max(d.peakPrestige, nextPrestige),
@@ -287,61 +338,5 @@ export function marryVillageCommoner(
   };
 }
 
-export function createChildMember(
-  dynasty: DynastyState,
-  seed: number,
-  forceSon = false,
-): { readonly child: DynastyMember; readonly rngCounter: number } {
-  let c = dynasty.rngCounter;
-  const rGen = nextDynastyRand(seed + 13, c); c = rGen.nextCounter;
-  const gender: 'male' | 'female' = forceSon ? 'male' : (rGen.value < 0.62 ? 'male' : 'female');
-  const rName = nextDynastyRand(seed + 29, c); c = rName.nextCounter;
-  const pool = gender === 'male' ? SAXON_NOBLE_MALE_NAMES : SAXON_NOBLE_FEMALE_NAMES;
-  const existing = new Set([dynasty.ruler.name, ...dynasty.children.map((ch) => ch.name)]);
-  let name = pool[Math.floor(rName.value * pool.length)] ?? (gender === 'male' ? 'Герман' : 'Ида');
-  if (existing.has(name)) {
-    name = pool.find((n) => !existing.has(n)) ?? `${name} Младший`;
-  }
+export { createChildMember } from './dynastyChildren';
 
-  const isMesalliance = dynasty.spouse ? dynasty.spouse.estate !== 'edeling' : false;
-  const inheritedTraits: DynastyTraitId[] = [];
-  if (!isMesalliance) {
-    const parentPool = [...dynasty.ruler.traits, ...(dynasty.spouse?.traits ?? [])].filter((t) => t !== 'sickly');
-    const rTrait = nextDynastyRand(seed + 47, c); c = rTrait.nextCounter;
-    if (parentPool.length > 0 && rTrait.value < 0.65) {
-      inheritedTraits.push(parentPool[Math.floor(rTrait.value * parentPool.length)] ?? 'noble_blood');
-    }
-  }
-
-  const fatherGenes = dynasty.ruler.genes ?? generateVillagerGenes(`dyn:${dynasty.ruler.id}`);
-  const motherGenes = dynasty.spouse?.genes ?? generateVillagerGenes(`dyn-sp:${dynasty.spouse?.id ?? seed}`);
-  const childGenes = inheritGenes(fatherGenes, motherGenes, createDeterministicRng(`child:${seed}:${c}`));
-  const phenotype = resolvePhenotypeFromGenes(childGenes);
-
-  const child: DynastyMember = {
-    id: `child-${dynasty.generation}-${dynasty.children.length + 1}-${c}`,
-    name,
-    clanName: dynasty.houseName,
-    gender,
-    age: 0,
-    estate: 'edeling',
-    alive: true,
-    relation: 'child',
-    traits: inheritedTraits,
-    stats: { combat: 1, craft: 1, farming: 1, diplomacy: 1, stewardship: 1 },
-    mentorPath: null,
-    mentorCompleted: false,
-    illegitimate: isMesalliance,
-    inClergy: false,
-    retinueCommander: false,
-    hairColor: phenotype.hairColor,
-    tunicColor: '#5c402c',
-    cloakColor: '#6f2e28',
-    hasBeard: false,
-    clanId: dynasty.ruler.clanId,
-    fatherId: dynasty.ruler.id,
-    motherId: dynasty.spouse?.id ?? null,
-    genes: childGenes,
-  };
-  return { child, rngCounter: c };
-}

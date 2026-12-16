@@ -241,8 +241,8 @@ export const ECONOMY_RULES = {
   seedReserveKg: 180,
   seedReserveFieldsCount: 3,
   firewoodPerHouseKgPerDay: {
-    spring: 16,
-    summer: 8,
+    spring: 14,
+    summer: 12,
     autumn: 16,
     winter: 45,
   } as Record<SeasonId, number>,

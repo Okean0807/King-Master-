@@ -6,6 +6,7 @@ import {
   VILLAGER_ROLE_ORDER,
   type VillagerRoleId,
 } from '../data/villagersConfig';
+import { BIOMES_CONFIG, DEFAULT_BIOME_ID } from '../data/biomesConfig';
 import { getRetainerVillagers, getRetinueCapacity } from '../sim/army';
 import { canAssignVillagerRole } from '../sim/estates';
 import type { Villager } from '../sim/villagers';
@@ -14,25 +15,32 @@ import { useGameStore } from '../store/gameStore';
 import { VillagerPortrait } from './VillagerPortrait';
 
 function MiniNeedBar({
+  shortLabel,
   label,
   value,
   color,
 }: {
+  readonly shortLabel: string;
   readonly label: string;
   readonly value: number;
   readonly color: string;
 }) {
+  const rounded = Math.round(value);
   const low = value < 25;
   return (
     <div
-      className="flex flex-col gap-0.5 flex-1 min-w-[28px]"
-      title={`${label}: ${Math.round(value)}%`}
+      className="flex flex-col gap-0.5 flex-1 min-w-[44px]"
+      title={`${label}: ${rounded}%`}
     >
+      <div className="flex items-center justify-between text-[9px] leading-none font-mono-num">
+        <span className={low ? 'text-[#ff9c8a] font-semibold' : 'text-[#b7a587]'}>{shortLabel}</span>
+        <span className={low ? 'text-[#ff9c8a] font-bold' : 'text-[#e8dcc4]'}>{rounded}%</span>
+      </div>
       <div className="h-1.5 w-full bg-[#120d09] border border-[#322b24] rounded-[1px] overflow-hidden">
         <div
           className="h-full"
           style={{
-            width: `${Math.max(4, Math.round(value))}%`,
+            width: `${Math.max(4, rounded)}%`,
             backgroundColor: low ? '#c84b3a' : color,
           }}
         />
@@ -70,12 +78,14 @@ function VillagerRow({
   villager,
   isSelected,
   retinueFull,
+  hasWater,
   onSelect,
   onRoleChange,
 }: {
   readonly villager: Villager;
   readonly isSelected: boolean;
   readonly retinueFull: boolean;
+  readonly hasWater: boolean;
   readonly onSelect: () => void;
   readonly onRoleChange: (role: VillagerRoleId) => void;
 }) {
@@ -101,24 +111,24 @@ function VillagerRow({
           className="rounded-[2px] border border-[#4f4942] bg-[#140f0a] shrink-0"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-display text-xs font-bold text-[#f0e2c6] truncate">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="font-display text-xs font-bold text-[#f0e2c6] leading-tight">
               {villager.name}
             </span>
             <span className="text-[10px] text-[#baa684] shrink-0">
               · {SOCIAL_ESTATE_LABELS[villager.estate]}
             </span>
             {villager.currentFallbackTask && (
-              <span className="text-[10px] text-[#9de3ab] truncate" data-testid={`villager-fallback-${villager.id}`}>
+              <span className="text-[10px] text-[#9de3ab]" data-testid={`villager-fallback-${villager.id}`}>
                 · помогает: {FALLBACK_TASK_LABELS[villager.currentFallbackTask]}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 mt-1">
-            <MiniNeedBar label="Сытость" value={villager.needs.hunger} color="#6f9e4c" />
-            <MiniNeedBar label="Тепло" value={villager.needs.warmth} color="#df9c59" />
-            <MiniNeedBar label="Бодрость" value={villager.needs.energy} color="#7aa7c7" />
-            <MiniNeedBar label="Настрой" value={villager.needs.mood} color="#c89b4b" />
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 mt-1">
+            <MiniNeedBar shortLabel="Сыт." label="Сытость" value={villager.needs.hunger} color="#6f9e4c" />
+            <MiniNeedBar shortLabel="Тепло" label="Тепло" value={villager.needs.warmth} color="#df9c59" />
+            <MiniNeedBar shortLabel="Бодр." label="Бодрость" value={villager.needs.energy} color="#7aa7c7" />
+            <MiniNeedBar shortLabel="Настр." label="Настрой" value={villager.needs.mood} color="#c89b4b" />
           </div>
         </div>
       </button>
@@ -138,12 +148,14 @@ function VillagerRow({
           className="min-h-[34px] max-w-[116px] px-1.5 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-[11px] font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none"
         >
           {VILLAGER_ROLE_ORDER.map((roleId) => {
+            const noRiverFisher = roleId === 'fisher' && !hasWater;
             const allowed =
               canAssignVillagerRole(villager.estate, roleId).ok &&
+              !noRiverFisher &&
               !(roleId === 'retainer' && villager.role !== 'retainer' && retinueFull);
             return (
               <option key={roleId} value={roleId} disabled={!allowed}>
-                {VILLAGER_ROLES[roleId].label}
+                {VILLAGER_ROLES[roleId].label}{noRiverFisher ? ' (Нет реки)' : ''}
               </option>
             );
           })}
@@ -164,6 +176,8 @@ export function VillagersPanel() {
   const warmCount = settlement.villagers.filter((v) => v.hasWarmClothes || v.equipment.armor === 'gambeson').length;
   const retinueFull = getRetainerVillagers(settlement.villagers).length >= getRetinueCapacity(settlement.buildings);
   const activePriority = GLOBAL_PRIORITIES[settlement.globalPriority];
+  const biomeCfg = BIOMES_CONFIG[settlement.biomeId ?? DEFAULT_BIOME_ID];
+  const hasWater = biomeCfg.hasRiver || biomeCfg.hasCoast;
 
   return (
     <section
@@ -249,6 +263,7 @@ export function VillagersPanel() {
             villager={v}
             isSelected={selectedVillagerId === v.id}
             retinueFull={retinueFull}
+            hasWater={hasWater}
             onSelect={() => focusVillager(v.id)}
             onRoleChange={(role) => setVillagerRole(v.id, role)}
           />

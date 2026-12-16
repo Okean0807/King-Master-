@@ -21,7 +21,7 @@ import { deserializeSavePayload, serializeSavePayload } from './persistence';
 import { evaluateGameOutcome } from './survival';
 
 test('v0.4.1: APP_VERSION, founder stats, aging (+1 year/180d), age stages and feudal titles', () => {
-  assert.equal(APP_VERSION, 'v1.2.1');
+  assert.equal(APP_VERSION, 'v1.2.2');
   const engine = new SimulationEngine(1, generateWorldMap(842));
   const d0 = engine.getSettlement().dynasty!;
   assert.equal(d0.ruler.estate, 'edeling');
@@ -60,7 +60,10 @@ test('v0.4.1: Lex Saxonum equal marriage vs mesalliance (dowry, prestige, nobili
   const eq = executeDynastyMarriage(s0, equalCand.id, 1, 5);
   assert.equal(eq.ok, true);
   assert.equal(eq.settlement.dynasty!.prestige, 20 + DYNASTY_RULES.equalMarriagePrestigeGain);
-  assert.equal(eq.settlement.resources.pfennigs, s0.resources.pfennigs + equalCand.dowryPfennigs);
+  assert.equal(
+    eq.settlement.resources.pfennigs,
+    s0.resources.pfennigs - DYNASTY_RULES.equalMarriageCostPf + equalCand.dowryPfennigs,
+  );
   assert.ok(eq.settlement.dynasty!.alliedClans.includes(equalCand.clanName));
 
   // Mesalliance with a village female friling/lat
@@ -134,7 +137,11 @@ test('v0.4.1: succession (Realteilung & Regency) and Game Over when no legitimat
   // Case B: Minor heir (<16) + widow -> Regency until 16 + Realteilung split for 2nd son
   const equalCand = base.dynasty!.candidates.find((c) => c.estate === 'edeling')!;
   let s = executeDynastyMarriage(base, equalCand.id, 1, 5).settlement;
-  s = { ...s, resources: { ...s.resources, pfennigs: 200 } };
+  s = {
+    ...s,
+    resources: { ...s.resources, pfennigs: 200 },
+    dynasty: s.dynasty ? { ...s.dynasty, nobilityRelations: 50 } : s.dynasty,
+  };
   s = spawnDevHeirState(s, map.seed, 1, 10);
   s = spawnDevHeirState(s, map.seed, 1, 11);
   // Age sons to 15

@@ -16,6 +16,7 @@ import { Tier5UpgradeCard } from './Tier5UpgradeCard';
 
 export function BuildMenuPanel() {
   const [filter, setFilter] = useState<BuildingCategory | 'all'>('all');
+  const [showFutureTiers, setShowFutureTiers] = useState(false);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const settlement = useGameStore((s) => s.settlement);
   const instantBuild = useGameStore((s) => s.instantBuild);
@@ -165,17 +166,17 @@ export function BuildMenuPanel() {
         </button>
       </div>
 
-      {/* Category filter bar — forged iron tabs */}
-      <div className="flex items-center gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#18120c] overflow-x-auto hud-scroll-hide shrink-0">
+      {/* Category filter bar — forged iron tabs (wrap cleanly without clipping) */}
+      <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#18120c] shrink-0">
         <button
           type="button"
           tabIndex={-1}
           onClick={() => setFilter('all')}
-          className={`btn-iron min-h-[30px] px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
             filter === 'all' ? 'btn-iron-active' : ''
           }`}
         >
-          Все ({ALL_BUILDING_ORDER.length})
+          Все
         </button>
         {BUILDING_CATEGORIES.map((cat) => (
           <button
@@ -183,7 +184,7 @@ export function BuildMenuPanel() {
             type="button"
             tabIndex={-1}
             onClick={() => setFilter(cat.id)}
-            className={`btn-iron min-h-[30px] px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
               filter === cat.id ? 'btn-iron-active' : ''
             }`}
           >
@@ -192,7 +193,7 @@ export function BuildMenuPanel() {
         ))}
       </div>
 
-      {/* Scrollable grid of Tier 1 & Tier 2 buildings with inline Tier 1 -> Tier 2 upgrade block */}
+      {/* Scrollable grid of unlocked tiers + collapsible future tiers */}
       <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2 space-y-2">
         {tier1Ids.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
@@ -215,31 +216,19 @@ export function BuildMenuPanel() {
             <div className="space-y-1 text-[11px]">
               <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
                 <span className="text-[#c5b596]">Жители ≥ {tierStatus.populationRequired}</span>
-                <span
-                  className={`font-mono-num font-bold ${
-                    tierStatus.populationOk ? 'text-[#89be63]' : 'text-[#df6a58]'
-                  }`}
-                >
+                <span className={`font-mono-num font-bold ${tierStatus.populationOk ? 'text-[#89be63]' : 'text-[#df6a58]'}`}>
                   {tierStatus.populationCount}/{tierStatus.populationRequired}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
                 <span className="text-[#c5b596]">Кузница + Погреб или Пристань</span>
-                <span
-                  className={`font-mono-num font-bold shrink-0 ${
-                    tierStatus.buildingsOk ? 'text-[#89be63]' : 'text-[#df6a58]'
-                  }`}
-                >
+                <span className={`font-mono-num font-bold shrink-0 ${tierStatus.buildingsOk ? 'text-[#89be63]' : 'text-[#df6a58]'}`}>
                   {tierStatus.buildingsOk ? 'Готово' : 'Нет'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 bg-[#140f0a] border border-[#322b24] rounded-[2px] px-2 py-1">
                 <span className="text-[#c5b596]">Казна ≥ {tierStatus.treasuryRequired} пф.</span>
-                <span
-                  className={`font-mono-num font-bold ${
-                    tierStatus.treasuryOk ? 'text-[#89be63]' : 'text-[#df6a58]'
-                  }`}
-                >
+                <span className={`font-mono-num font-bold ${tierStatus.treasuryOk ? 'text-[#89be63]' : 'text-[#df6a58]'}`}>
                   {Math.round(tierStatus.treasuryPfennigs)} пф.
                 </span>
               </div>
@@ -260,9 +249,7 @@ export function BuildMenuPanel() {
                 e.currentTarget.blur();
               }}
               className={`btn-iron w-full min-h-[38px] px-2.5 text-xs font-bold ${
-                tierStatus.canUpgrade
-                  ? 'btn-iron-active cursor-pointer'
-                  : 'opacity-55 cursor-not-allowed'
+                tierStatus.canUpgrade ? 'btn-iron-active cursor-pointer' : 'opacity-55 cursor-not-allowed'
               }`}
             >
               Повысить до Укреплённого двора (−{tierStatus.upgradeCostPfennigs} пф.)
@@ -279,67 +266,72 @@ export function BuildMenuPanel() {
           </div>
         )}
 
-        {tier2Ids.length > 0 && (
+        {tierStatus.isTier2 && tier2Ids.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
-              <span>Постройки Тира 2</span>
-              <span className="font-mono-num text-[#9f8e71]">
-                {tierStatus.isTier2 ? 'Открыто' : 'Заблокировано'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-              {tier2Ids.map(renderCard)}
-            </div>
+            <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">Постройки Тира 2</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier2Ids.map(renderCard)}</div>
           </div>
         )}
-
         {tierStatus.isTier2 && !tier3Status.isTier3 && <Tier3UpgradeCard testIdPrefix="build" />}
-
-        {tier3Ids.length > 0 && (
+        {tier3Status.isTier3 && tier3Ids.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
-              <span>Постройки Тира 3</span>
-              <span className="font-mono-num text-[#9f8e71]">
-                {tier3Status.isTier3 ? 'Открыто' : 'Заблокировано'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-              {tier3Ids.map(renderCard)}
-            </div>
+            <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">Постройки Тира 3</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier3Ids.map(renderCard)}</div>
           </div>
         )}
-
         {tier3Status.isTier3 && !tier4Status.isTier4 && <Tier4UpgradeCard testIdPrefix="build" />}
-
-        {tier4Ids.length > 0 && (
+        {tier4Status.isTier4 && tier4Ids.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#f0cf88]">
-              <span>Постройки Тира 4 (Град)</span>
-              <span className="font-mono-num text-[#9f8e71]">
-                {tier4Status.isTier4 ? 'Открыто' : 'Заблокировано'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-              {tier4Ids.map(renderCard)}
-            </div>
+            <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#f0cf88]">Постройки Тира 4 (Град)</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier4Ids.map(renderCard)}</div>
           </div>
         )}
-
         {tier4Status.isTier4 && !tier5Status.isTier5 && <Tier5UpgradeCard testIdPrefix="build" />}
-
-        {tier5Ids.length > 0 && (
+        {tier5Status.isTier5 && tier5Ids.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#fae09b]">
-              <span>Постройки Тира 5 (Пфальц)</span>
-              <span className="font-mono-num text-[#9f8e71]">
-                {tier5Status.isTier5 ? 'Открыто' : 'Заблокировано'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-              {tier5Ids.map(renderCard)}
-            </div>
+            <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#fae09b]">Постройки Тира 5 (Пфальц)</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier5Ids.map(renderCard)}</div>
           </div>
         )}
+
+        {(() => {
+          const lockedCount =
+            (tierStatus.isTier2 ? 0 : tier2Ids.length) +
+            (tier3Status.isTier3 ? 0 : tier3Ids.length) +
+            (tier4Status.isTier4 ? 0 : tier4Ids.length) +
+            (tier5Status.isTier5 ? 0 : tier5Ids.length);
+          if (lockedCount === 0) return null;
+          return (
+            <div className="pt-1 border-t border-[#3b2f21] space-y-2">
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="build-future-tiers-toggle"
+                onClick={() => setShowFutureTiers((v) => !v)}
+                className="btn-iron w-full min-h-[32px] px-2.5 text-[11px] font-semibold text-[#cbb894] flex items-center justify-between cursor-pointer"
+              >
+                <span>Будущие тиры ({lockedCount})</span>
+                <span>{showFutureTiers ? '▲ Скрыть' : '▼ Показать'}</span>
+              </button>
+              {showFutureTiers && (
+                <div className="space-y-2">
+                  {!tierStatus.isTier2 && tier2Ids.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier2Ids.map(renderCard)}</div>
+                  )}
+                  {!tier3Status.isTier3 && tier3Ids.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier3Ids.map(renderCard)}</div>
+                  )}
+                  {!tier4Status.isTier4 && tier4Ids.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier4Ids.map(renderCard)}</div>
+                  )}
+                  {!tier5Status.isTier5 && tier5Ids.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier5Ids.map(renderCard)}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

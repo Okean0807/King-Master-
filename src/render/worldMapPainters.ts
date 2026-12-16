@@ -299,8 +299,10 @@ export function drawSmartLabels(
     const subW = item.subtext ? ctx.measureText(item.subtext).width * 0.84 : 0;
     const boxW = Math.max(mainW, subW) + (isRegion || isRiver ? 6 : 10);
     const boxH = fontSize + (item.subtext ? 13 : 5);
-    const x1 = item.x - boxW / 2;
-    const y1 = item.y;
+    const pad = 6;
+    const x1 = Math.max(pad, Math.min(viewW - boxW - pad, item.x - boxW / 2));
+    const y1 = Math.max(pad, Math.min(viewH - boxH - pad, item.y));
+    const centerX = x1 + boxW / 2;
     const x2 = x1 + boxW;
     const y2 = y1 + boxH;
 
@@ -313,10 +315,10 @@ export function drawSmartLabels(
     ctx.textBaseline = 'top';
     if (isRegion) {
       ctx.fillStyle = 'rgba(64, 44, 24, 0.34)';
-      ctx.fillText(item.text, item.x, y1);
+      ctx.fillText(item.text, centerX, y1);
     } else if (isRiver) {
       ctx.fillStyle = item.accentColor ?? '#1c445e';
-      ctx.fillText(item.text, item.x, y1);
+      ctx.fillText(item.text, centerX, y1);
     } else if (item.style === 'featured') {
       ctx.fillStyle = 'rgba(28, 19, 12, 0.85)';
       ctx.fillRect(x1, y1, boxW, boxH);
@@ -324,21 +326,21 @@ export function drawSmartLabels(
       ctx.lineWidth = 1;
       ctx.strokeRect(x1, y1, boxW, boxH);
       ctx.fillStyle = '#fae5a7';
-      ctx.fillText(item.text, item.x, y1 + 2.5);
+      ctx.fillText(item.text, centerX, y1 + 2.5);
       if (item.subtext) {
         ctx.font = '9px monospace';
         ctx.fillStyle = '#d3c4a2';
-        ctx.fillText(item.subtext, item.x, y1 + fontSize + 3.5);
+        ctx.fillText(item.subtext, centerX, y1 + fontSize + 3.5);
       }
     } else {
       ctx.fillStyle = 'rgba(240, 224, 190, 0.82)';
       ctx.fillRect(x1 + 1, y1, boxW - 2, boxH);
       ctx.fillStyle = '#24170d';
-      ctx.fillText(item.text, item.x, y1 + 2);
+      ctx.fillText(item.text, centerX, y1 + 2);
       if (item.subtext) {
         ctx.font = '9px monospace';
         ctx.fillStyle = '#4e3922';
-        ctx.fillText(item.subtext, item.x, y1 + fontSize + 2.5);
+        ctx.fillText(item.subtext, centerX, y1 + fontSize + 2.5);
       }
     }
   }

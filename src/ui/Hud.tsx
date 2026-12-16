@@ -13,39 +13,14 @@ import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
 import { AlertsColumn } from './AlertsColumn';
 import { ArmyPanel } from './ArmyPanel';
-import { BannerPlacementBar } from './BannerPlacementBar';
 import { BuildMenuPanel } from './BuildMenuPanel';
-import { ChronicleSummaryModal } from './ChronicleSummaryModal';
 import { CommandDock, type CommandHubId } from './CommandDock';
-import { DevPanel } from './DevPanel';
-import { DisasterInfoModal } from './DisasterInfoModal';
-import { DynastyModal } from './DynastyModal';
-import { EmergencyFoodModal } from './EmergencyFoodModal';
-import { EventModal } from './EventModal';
-import { ExternalDiplomacyModal } from './ExternalDiplomacyModal';
-import { FamilyTreeModal } from './FamilyTreeModal';
 import { GearGlyph, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
-import { InternalPoliticsModal } from './InternalPoliticsModal';
-import { NewSettlementModal } from './NewSettlementModal';
-import { OutcomeModal } from './OutcomeModal';
-import { PlacementConfirmBar } from './PlacementConfirmBar';
-import { AchievementToast } from './AchievementToast';
-import { BendKneeModal } from './BendKneeModal';
-import { CounterIntelEventModal } from './CounterIntelEventModal';
-import { EspionageModal } from './EspionageModal';
-import { ExpeditionBattleModal } from './ExpeditionBattleModal';
-import { NobleVisitModal } from './NobleVisitModal';
-import { OnboardingGuideBanner } from './OnboardingGuideBanner';
-import { RaidModals } from './RaidModals';
-import { RealmsModal } from './RealmsModal';
-import { ReligionModal } from './ReligionModal';
-import { TriumphModal } from './TriumphModal';
+import { HudCameraControls } from './HudCameraControls';
+import { HudModalsLayer } from './HudModalsLayer';
 import { SelectionPanel } from './SelectionPanel';
-import { SettingsModal } from './SettingsModal';
 import { TradePanel } from './TradePanel';
 import { VillagersPanel } from './VillagersPanel';
-import { WarehouseModal } from './WarehouseModal';
-import { WorldMapModal } from './WorldMapModal';
 import { WorldStubPanel } from './WorldStubPanel';
 
 export function Hud() {
@@ -61,13 +36,24 @@ export function Hud() {
   const religionOpen = useGameStore((s) => s.religionOpen);
   const worldMapOpen = useGameStore((s) => s.worldMapOpen);
   const lastSavedAt = useGameStore((s) => s.lastSavedAt);
+  const skipToEventActive = useGameStore((s) => s.skipToEventActive);
+  const skipToEventNotice = useGameStore((s) => s.skipToEventNotice);
   const setSpeed = useGameStore((s) => s.setSpeed);
+  const startSkipToEvent = useGameStore((s) => s.startSkipToEvent);
+  const cancelSkipToEvent = useGameStore((s) => s.cancelSkipToEvent);
+  const clearSkipToEventNotice = useGameStore((s) => s.clearSkipToEventNotice);
   const toggleMenu = useGameStore((s) => s.toggleMenu);
+  const closeMenu = useGameStore((s) => s.closeMenu);
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
+  const closeWarehouse = useGameStore((s) => s.closeWarehouse);
   const toggleSettings = useGameStore((s) => s.toggleSettings);
+  const closeSettings = useGameStore((s) => s.closeSettings);
   const toggleDynastyModal = useGameStore((s) => s.toggleDynastyModal);
+  const closeDynastyModal = useGameStore((s) => s.closeDynastyModal);
   const toggleReligionModal = useGameStore((s) => s.toggleReligionModal);
+  const closeReligionModal = useGameStore((s) => s.closeReligionModal);
   const toggleWorldMap = useGameStore((s) => s.toggleWorldMap);
+  const closeWorldMap = useGameStore((s) => s.closeWorldMap);
   const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const toggleDevPanel = useGameStore((s) => s.toggleDevPanel);
@@ -80,16 +66,38 @@ export function Hud() {
   const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const histDate = getHistoricalDateInfo(calendar.totalDaysElapsed, settlement.startYear ?? 919);
 
+  const closeAllOverlays = () => {
+    closeMenu();
+    closeWarehouse();
+    closeSettings();
+    closeDynastyModal();
+    closeReligionModal();
+    closeWorldMap();
+  };
+
   const handleSelectHub = (hub: CommandHubId) => {
     if (hub === 'economy') {
       const next = activeHub === 'economy' && economySubOpen ? null : 'economy';
-      setActiveHub(next); setEconomySubOpen(next === 'economy');
+      if (next) closeAllOverlays();
+      setActiveHub(next);
+      setEconomySubOpen(next === 'economy');
     } else if (hub === 'trade') {
-      setEconomySubOpen(false); setActiveHub(activeMenu === 'trade' ? null : 'trade'); toggleMenu('trade');
+      const wasOpen = activeMenu === 'trade';
+      closeAllOverlays();
+      setEconomySubOpen(false);
+      setActiveHub(wasOpen ? null : 'trade');
+      if (!wasOpen) toggleMenu('trade');
     } else if (hub === 'army') {
-      setEconomySubOpen(false); setActiveHub(activeMenu === 'world' ? null : 'army'); toggleMenu('world');
+      const wasOpen = activeMenu === 'world';
+      closeAllOverlays();
+      setEconomySubOpen(false);
+      setActiveHub(wasOpen ? null : 'army');
+      if (!wasOpen) toggleMenu('world');
     } else {
-      setEconomySubOpen(false); setActiveHub((prev) => (prev === hub ? null : hub));
+      const wasOpen = activeHub === hub;
+      closeAllOverlays();
+      setEconomySubOpen(false);
+      setActiveHub(wasOpen ? null : hub);
     }
   };
 
@@ -166,13 +174,29 @@ export function Hud() {
             <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <div className="flex items-center gap-0.5 sm:gap-1 shrink-0" role="group" aria-label="Скорость времени">
                 {SPEED_OPTIONS.map((opt) => {
-                  const isActive = speed === opt;
+                  const isActive = speed === opt && !skipToEventActive;
                   return (
-                    <button key={opt} type="button" tabIndex={-1} data-testid={`speed-${opt}`} aria-label={opt === 0 ? 'Пауза' : `Скорость ${opt}x`} aria-pressed={isActive} onClick={(e) => handleSpeedClick(opt, e.currentTarget)} className={`btn-iron min-w-[26px] h-[30px] sm:min-w-[36px] sm:h-[36px] px-0.5 sm:px-1.5 flex items-center justify-center text-[10px] sm:text-xs font-mono-num font-bold whitespace-nowrap shrink-0 cursor-pointer ${isActive ? 'btn-iron-active' : ''}`}>
+                    <button key={opt} type="button" tabIndex={-1} data-testid={`speed-${opt}`} aria-label={opt === 0 ? 'Пауза' : `Скорость ${opt}x`} aria-pressed={isActive} onClick={(e) => handleSpeedClick(opt, e.currentTarget)} className={`btn-iron min-w-[24px] h-[30px] sm:min-w-[32px] sm:h-[36px] px-0.5 sm:px-1 flex items-center justify-center text-[10px] sm:text-xs font-mono-num font-bold whitespace-nowrap shrink-0 cursor-pointer ${isActive ? 'btn-iron-active' : ''}`}>
                       {opt === 0 ? <PauseGlyph className="w-3 h-3 sm:w-4 sm:h-4" /> : `${opt}×`}
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="speed-skip-event"
+                  aria-label="Промотать до ближайшего события"
+                  aria-pressed={skipToEventActive}
+                  title={skipToEventActive ? 'Отменить перемотку до события' : 'До события (10× до важного события)'}
+                  onClick={(e) => {
+                    if (skipToEventActive) cancelSkipToEvent();
+                    else startSkipToEvent();
+                    e.currentTarget.blur();
+                  }}
+                  className={`btn-iron min-w-[26px] h-[30px] sm:min-w-[34px] sm:h-[36px] px-1 flex items-center justify-center text-[10px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${skipToEventActive ? 'btn-iron-active text-[#f5cb5c]' : ''}`}
+                >
+                  ⏭
+                </button>
               </div>
 
               <button type="button" tabIndex={-1} aria-label="Новое поселение: выбор биома и карты" title="Новая карта / Биом" data-testid="hud-new-settlement-btn" onClick={(e) => { openNewSettlementModal(); e.currentTarget.blur(); }} className="btn-iron min-w-[26px] h-[30px] sm:h-[36px] px-1 sm:px-2 flex items-center justify-center text-[11px] font-semibold shrink-0 cursor-pointer">
@@ -187,8 +211,8 @@ export function Hud() {
             </div>
           </div>
 
-          {/* Resource summary strip */}
-          <button type="button" tabIndex={-1} aria-label="Открыть склад и баланс поселения" aria-expanded={warehouseOpen} data-testid="resource-strip" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`order-2 sm:order-1 flex items-center gap-2.5 sm:gap-3 overflow-x-auto hud-scroll-hide min-h-[34px] sm:min-h-[38px] w-full sm:w-auto sm:flex-1 px-2 sm:px-2 border-t border-[#3d3a37] sm:border-t-0 sm:rounded-[2px] transition-colors min-w-0 cursor-pointer ${warehouseOpen ? 'bg-[#16100b]/85 shadow-[inset_0_1px_5px_rgba(0,0,0,0.75)]' : 'bg-[#16100b]/45 sm:bg-transparent hover:bg-[#16100b]/60'}`}>
+          {/* Resource summary strip: wraps cleanly on narrow phones so Salt & Iron stay visible */}
+          <button type="button" tabIndex={-1} aria-label="Открыть склад и баланс поселения" aria-expanded={warehouseOpen} data-testid="resource-strip" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`order-2 sm:order-1 flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1 sm:gap-3 sm:overflow-x-auto hud-scroll-hide min-h-[34px] sm:min-h-[38px] w-full sm:w-auto sm:flex-1 px-2 py-1 sm:py-0 border-t border-[#3d3a37] sm:border-t-0 sm:rounded-[2px] transition-colors min-w-0 cursor-pointer ${warehouseOpen ? 'bg-[#16100b]/85 shadow-[inset_0_1px_5px_rgba(0,0,0,0.75)]' : 'bg-[#16100b]/45 sm:bg-transparent hover:bg-[#16100b]/60'}`}>
             <span
               data-testid="hud-food-days"
               title="Оценка запаса доступной еды в днях"
@@ -226,43 +250,57 @@ export function Hud() {
       <div className="flex-1 flex flex-col justify-between p-1.5 sm:p-2 min-h-0">
         <div className="flex items-start justify-between gap-2">
           <AlertsColumn />
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap justify-end">
-            {showSavedToast && (
-              <span className="pointer-events-none text-[10px] font-semibold text-[#d7ecc6] bg-[#1e2d16]/95 border border-[#6f9e4c] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] select-none" data-testid="saved-toast">
-                Сохранено
-              </span>
-            )}
-            <button type="button" tabIndex={-1} data-testid="hud-chronicle-btn" aria-label="Летопись и Вехи рода" onClick={(e) => { openChronicleModal(); e.currentTarget.blur(); }} className="pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold text-[#f0d89e] cursor-pointer">
-              <span aria-hidden="true">📜</span><span className="hidden sm:inline">Вехи</span>
-            </button>
-            <button type="button" tabIndex={-1} data-testid="hud-world-map-btn" aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen} onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}>
-              <span aria-hidden="true">🧭</span>
-              <span>Карта мира</span>
-              {(settlement.worldMap?.agents.length ?? 0) > 0 && <span className="font-mono-num text-[#f5cb5c]">·{settlement.worldMap?.agents.length}</span>}
-            </button>
-            {settlement.dynasty && (
-              <button type="button" tabIndex={-1} data-testid="hud-dynasty-btn" aria-label="Династия: правитель, брак и наследование" aria-expanded={dynastyOpen} onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${dynastyOpen ? 'btn-iron-active' : 'text-[#f2ddb0]'}`}>
-                <span aria-hidden="true">⚜</span>
-                <span>Род</span>
-                <span className="font-mono-num text-[#d7ad5c]">{settlement.dynasty.ruler.age}л·★{settlement.dynasty.prestige}</span>
+          <div className="flex flex-col items-end gap-1 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap justify-end">
+              {showSavedToast && (
+                <span className="pointer-events-none text-[10px] font-semibold text-[#d7ecc6] bg-[#1e2d16]/95 border border-[#6f9e4c] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] select-none" data-testid="saved-toast">
+                  Сохранено
+                </span>
+              )}
+              {skipToEventNotice && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={clearSkipToEventNotice}
+                  data-testid="skip-event-notice"
+                  className="pointer-events-auto text-[10px] font-semibold text-[#f5cb5c] bg-[#2a2113]/95 border border-[#8c6223] rounded-[2px] px-2 py-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.65)] cursor-pointer"
+                >
+                  ⏭ {skipToEventNotice}
+                </button>
+              )}
+              <button type="button" tabIndex={-1} data-testid="hud-chronicle-btn" aria-label="Летопись и Вехи рода" onClick={(e) => { openChronicleModal(); e.currentTarget.blur(); }} className="pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold text-[#f0d89e] cursor-pointer">
+                <span aria-hidden="true">📜</span><span className="hidden sm:inline">Вехи</span>
               </button>
-            )}
-            <button type="button" tabIndex={-1} data-testid="hud-religion-btn" aria-label="Вера, десятина, благочестие и епископы" aria-expanded={religionOpen} onClick={(e) => { toggleReligionModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${isExcomm ? 'btn-iron-crimson text-[#ffc7bd]' : religionOpen ? 'btn-iron-active' : 'text-[#efe1bc]'}`}>
-              <span aria-hidden="true">{relMeta.icon}</span>
-              <span>Вера</span>
-              <span className="font-mono-num text-[#d7ad5c]">{isExcomm ? 'Отлучён!' : `🕊${piety}`}</span>
-            </button>
-            <button type="button" tabIndex={-1} data-testid="settlement-tier-badge" aria-label="Статус поселения и повышение Тира" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade || getTier4UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''}`}>
-              {SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel}
-            </button>
-            {devModeEnabled && (
-              <button type="button" tabIndex={-1} data-testid="hud-dev-btn" aria-label="Открыть панель разработчика" aria-expanded={devPanelOpen} onClick={(e) => { toggleDevPanel(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'}`}>
-                DEV
+              <button type="button" tabIndex={-1} data-testid="hud-world-map-btn" aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen} onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}>
+                <span aria-hidden="true">🧭</span>
+                <span>Карта мира</span>
+                {(settlement.worldMap?.agents.length ?? 0) > 0 && <span className="font-mono-num text-[#f5cb5c]">·{settlement.worldMap?.agents.length}</span>}
               </button>
-            )}
-            <button type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`} onClick={(e) => handleVersionBadgeTap(e.currentTarget)} className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer" data-testid="app-version-badge">
-              {APP_VERSION}
-            </button>
+              {settlement.dynasty && (
+                <button type="button" tabIndex={-1} data-testid="hud-dynasty-btn" aria-label="Династия: правитель, брак и наследование" aria-expanded={dynastyOpen} onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${dynastyOpen ? 'btn-iron-active' : 'text-[#f2ddb0]'}`}>
+                  <span aria-hidden="true">⚜</span>
+                  <span>Род</span>
+                  <span className="font-mono-num text-[#d7ad5c]">{settlement.dynasty.ruler.age}л·★{settlement.dynasty.prestige}</span>
+                </button>
+              )}
+              <button type="button" tabIndex={-1} data-testid="hud-religion-btn" aria-label="Вера, десятина, благочестие и епископы" aria-expanded={religionOpen} onClick={(e) => { toggleReligionModal(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${isExcomm ? 'btn-iron-crimson text-[#ffc7bd]' : religionOpen ? 'btn-iron-active' : 'text-[#efe1bc]'}`}>
+                <span aria-hidden="true">{relMeta.icon}</span>
+                <span>Вера</span>
+                <span className="font-mono-num text-[#d7ad5c]">{isExcomm ? 'Отлучён!' : `🕊${piety}`}</span>
+              </button>
+              <button type="button" tabIndex={-1} data-testid="settlement-tier-badge" aria-label="Статус поселения и повышение Тира" onClick={(e) => { toggleWarehouse(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-semibold tracking-wide cursor-pointer ${getTier2UpgradeStatus(settlement).canUpgrade || getTier3UpgradeStatus(settlement).canUpgrade || getTier4UpgradeStatus(settlement).canUpgrade ? 'btn-iron-active' : ''}`}>
+                {SETTLEMENT_TIER_META[settlement.settlementTier].shortLabel}
+              </button>
+              {devModeEnabled && (
+                <button type="button" tabIndex={-1} data-testid="hud-dev-btn" aria-label="Открыть панель разработчика" aria-expanded={devPanelOpen} onClick={(e) => { toggleDevPanel(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] text-[10px] font-mono-num font-bold tracking-wider cursor-pointer ${devPanelOpen ? 'btn-iron-active' : 'text-[#f0cf88]'}`}>
+                  DEV
+                </button>
+              )}
+              <button type="button" tabIndex={-1} aria-label={`Версия ${APP_VERSION} (тройной тап — режим разработчика)`} onClick={(e) => handleVersionBadgeTap(e.currentTarget)} className="pointer-events-auto plate-version font-mono-num text-[10px] font-semibold tracking-wider text-[#cfc0a2] select-none cursor-pointer" data-testid="app-version-badge">
+                {APP_VERSION}
+              </button>
+            </div>
+            <HudCameraControls />
           </div>
         </div>
 
@@ -288,33 +326,7 @@ export function Hud() {
         </div>
       </div>
 
-      <DevPanel />
-      <BannerPlacementBar />
-      <PlacementConfirmBar />
-      <WarehouseModal />
-      <SettingsModal />
-      <NewSettlementModal />
-      <DynastyModal />
-      <ReligionModal />
-      <RealmsModal open={activeHub === 'realms'} onClose={() => setActiveHub(null)} />
-      <InternalPoliticsModal open={activeHub === 'politics'} onClose={() => setActiveHub(null)} />
-      <ExternalDiplomacyModal open={activeHub === 'diplomacy'} onClose={() => setActiveHub(null)} />
-      <FamilyTreeModal />
-      <ChronicleSummaryModal />
-      <WorldMapModal />
-      <EventModal />
-      <RaidModals />
-      <ExpeditionBattleModal />
-      <EspionageModal />
-      <CounterIntelEventModal />
-      <NobleVisitModal />
-      <EmergencyFoodModal />
-      <DisasterInfoModal />
-      <BendKneeModal />
-      <TriumphModal />
-      <AchievementToast />
-      <OnboardingGuideBanner />
-      <OutcomeModal />
+      <HudModalsLayer activeHub={activeHub} onCloseHub={() => setActiveHub(null)} />
     </div>
   );
 }

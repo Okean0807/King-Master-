@@ -19,6 +19,7 @@ import {
 import { getTerrainAt, type WorldMap } from './mapGen';
 import type { VillagerGenes } from '../data/geneticsConfig';
 import { FALLBACK_TASK_LABELS, applyFallbackTasksProduction, selectWorkerFallbackTask, type FallbackTaskId } from './workerAi';
+import { advanceWorkCycleAfterMove, computeNextWorkCycleTarget, resolveDayOneOrFallbackDestination, type VillagerWorkPhase } from './villagerWorkCycle';
 import type { BackgroundId, BodyBuildId, HairStyleId, PerkId, VillagerInjuryRecord } from '../data/traitsPerksConfig';
 import { getVillagerInjuryMultipliers } from './combatAbilities';
 import { hasPerk } from './characterProgression';
@@ -98,6 +99,8 @@ export interface Villager {
   readonly loverId?: string | null;
   readonly griefDaysLeft?: number;
   readonly currentFallbackTask?: FallbackTaskId | null;
+  readonly workPhase?: VillagerWorkPhase;
+  readonly workPhaseTimer?: number;
 }
 
 export function stepVillagersAndConstruction(
@@ -149,6 +152,8 @@ export function stepVillagersAndConstruction(
     followers.forEach((m, i) => followerSlotByVillager.set(m.id, { index: i, total: followers.length }));
   }
 
+  const speicherB = settlement.buildings.find((b) => b.status === 'completed' && b.typeId === 'speicher');
+  const speicherSpot = speicherB ? buildingWorkSpot(speicherB, 0) : { x: map.landmarks.clearingCenter.x + 0.5, y: map.landmarks.clearingCenter.y + 0.5 };
   const buildContributionBySite = new Map<string, number>();
   let landslideWorkTotal = 0;
   const deaths: Array<{ readonly villager: Villager; readonly cause: 'starvation' | 'freezing' }> = [];
@@ -238,17 +243,24 @@ export function stepVillagersAndConstruction(
       activity = 'working'; activityLabel = 'Расчищает завал камней';
       targetX = landslideArea.x - 0.55; targetY = landslideArea.y + 0.5 + ((idx % landslideArea.height) * 0.85);
     } else {
-      const dest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob, isFloodForbidden);
+      const baseDest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob, isFloodForbidden);
+      const isIdleFb = baseDest.activity === 'idle' || baseDest.label === 'Готовит брёвна у амбара' || baseDest.label === 'Помогает по хозяйству';
+      const fb = isIdleFb ? selectWorkerFallbackTask(settlement, v, season) : null;
+      const dest = resolveDayOneOrFallbackDestination(map, settlement, v, baseDest, fb, idx, isFloodForbidden);
       activity = dest.activity; activityLabel = isInfant ? 'Младенец в доме' : dest.label;
       targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
     }
 
+    const isCycleJob = !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow && !mustSleep && !mustWarm && !watchtower && activity === 'working';
+    const cycleGoal = computeNextWorkCycleTarget(v, targetX, targetY, speicherSpot, isCycleJob);
     const floodWalkMult = inFloodWaterNow ? DISASTER_RULES.floodWalkSpeedMult : 1;
     const terrain = getTerrainAt(map, Math.floor(v.x), Math.floor(v.y));
     const terrainMult = (terrain === 'forest' && hasPerk(v, 'pathfinder') ? 1.25 : 1) * getCultureTerrainSpeedMult(getSettlementCulture(settlement), terrain);
-    const injurySpeedMult = getVillagerInjuryMultipliers(v).speedMult;
-    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * weatherWalkMult * floodWalkMult * terrainMult * injurySpeedMult * dtSimSeconds;
-    const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, targetX, targetY, walkStep, landslideArea);
+    const nightHurryMult = mustSleep ? 2.2 : 1;
+    const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * weatherWalkMult * floodWalkMult * terrainMult * nightHurryMult * getVillagerInjuryMultipliers(v).speedMult * dtSimSeconds;
+    const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, cycleGoal.targetX, cycleGoal.targetY, walkStep, landslideArea);
+    const cycleAfter = advanceWorkCycleAfterMove(cycleGoal.phase, v.workPhaseTimer ?? 0, moved.x, moved.y, cycleGoal.targetX, cycleGoal.targetY, dtSimSeconds, idx, isCycleJob);
+    if (cycleAfter.labelOverride) activityLabel = cycleAfter.labelOverride;
     const refugeBuilding = isSheltering ? (home ?? shelterHouse) : home;
     const atRefuge = refugeBuilding !== null && isNearBuilding(moved.x, moved.y, refugeBuilding, 0.35);
     const isIndoors = atRefuge && (activity === 'sleeping' || activity === 'warming' || isSheltering);
@@ -263,11 +275,8 @@ export function stepVillagersAndConstruction(
     if (clearingLandslide && landslideArea) {
       const cx = Math.max(landslideArea.x, Math.min(landslideArea.x + landslideArea.width, moved.x));
       const cy = Math.max(landslideArea.y, Math.min(landslideArea.y + landslideArea.height, moved.y));
-      if (Math.hypot(moved.x - cx, moved.y - cy) <= 1.8) {
-        landslideWorkTotal += deltaDays * computeWorkSpeedMultiplier(v, settlement.villagers, settlement.relationships, culture) * (settlement.eventWorkSpeedMult ?? 1);
-      } else {
-        activityLabel = 'Идёт расчищать завал';
-      }
+      if (Math.hypot(moved.x - cx, moved.y - cy) <= 1.8) landslideWorkTotal += deltaDays * computeWorkSpeedMultiplier(v, settlement.villagers, settlement.relationships, culture) * (settlement.eventWorkSpeedMult ?? 1);
+      else activityLabel = 'Идёт расчищать завал';
     } else if (!onMilitaryDuty && !isInfant && activity === 'building' && targetBuildingId) {
       const site = settlement.buildings.find((b) => b.id === targetBuildingId && b.status === 'under_construction');
       if (site && isNearBuilding(moved.x, moved.y, site, 1.35)) {
@@ -276,11 +285,11 @@ export function stepVillagersAndConstruction(
       } else if (site) activityLabel = `Идёт на стройку: ${BUILDINGS_CONFIG[site.typeId].name}`;
     }
 
-    const isFallbackEligible =
-      !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow &&
-      (activity === 'idle' || activityLabel === 'Готовит брёвна у амбара' || activityLabel === 'Помогает по хозяйству');
+    const isFallbackEligible = !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow && (activity === 'idle' || activityLabel === 'Готовит брёвна у амбара' || activityLabel === 'Помогает по хозяйству' || targetBuildingId === null);
     const nextFallbackTask: FallbackTaskId | null = isFallbackEligible ? selectWorkerFallbackTask(settlement, v, season) : null;
-    if (nextFallbackTask) { activity = 'working'; activityLabel = `Помогает: ${FALLBACK_TASK_LABELS[nextFallbackTask]}`; }
+    if (nextFallbackTask && cycleAfter.workPhase !== 'hauling' && targetBuildingId === null && activity === 'idle') {
+      activity = 'working'; activityLabel = `Помогает: ${FALLBACK_TASK_LABELS[nextFallbackTask]}`;
+    }
 
     const nextNeeds = stepSingleVillagerNeeds(
       v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays,
@@ -288,11 +297,12 @@ export function stepVillagersAndConstruction(
     );
     const healthCheck = updateVillagerHealth(v, nextNeeds.hunger, nextNeeds.warmth, deltaDays, weather, isIndoors, inFloodWaterNow);
     const updatedVillager: Villager = {
-      ...v, x: moved.x, y: moved.y, targetX, targetY, facing: moved.facing,
+      ...v, x: moved.x, y: moved.y, targetX: cycleGoal.targetX, targetY: cycleGoal.targetY, facing: moved.facing,
       walkPhase: moved.moved > 0.005 ? v.walkPhase + moved.moved * 3.8 : v.walkPhase,
       activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health,
       injuredDays: healthCheck.caughtCold ? Math.max(v.injuredDays ?? 0, 2) : v.injuredDays,
       needs: nextNeeds, currentFallbackTask: nextFallbackTask,
+      workPhase: cycleAfter.workPhase, workPhaseTimer: cycleAfter.workPhaseTimer,
     };
     if (healthCheck.fatalCause) deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
     else nextVillagers.push(updatedVillager);

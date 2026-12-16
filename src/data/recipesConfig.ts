@@ -102,8 +102,8 @@ export const PRODUCTION_RULES = {
   },
 
   woodcutting: {
-    logsPerDayNoTool: 4,
-    logsPerDayWithTool: 6,
+    logsPerDayNoTool: 3,
+    logsPerDayWithTool: 4,
     winterMultiplier: 0.75,
     chopFirewoodNoToolKg: 200,
     chopLogsNoTool: 2,

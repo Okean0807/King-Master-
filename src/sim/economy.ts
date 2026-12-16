@@ -140,13 +140,18 @@ export function processDailyProduction(
     }
 
     if (v.role === 'fisher') {
-      if (hasRiverPier) {
+      const hasShoreWater = biomeCfg.hasRiver || biomeCfg.hasCoast;
+      if (hasRiverPier || hasShoreWater) {
         if (usesTool && !isWinter) toolWorkerDays += wearFactor;
-        const fishKg = (isWinter
-          ? rules.fishing.winterIceFishKg
-          : (usesTool ? rules.fishing.fishKgWithTool : rules.fishing.fishKgNoTool) * baseMult) * (biomeCfg.hasCoast ? 1.25 : 1);
+        const pierMult = hasRiverPier ? 1 : 0.5;
+        const fishKg =
+          (isWinter
+            ? rules.fishing.winterIceFishKg
+            : (usesTool ? rules.fishing.fishKgWithTool : rules.fishing.fishKgNoTool) * baseMult) *
+          (biomeCfg.hasCoast ? 1.25 : 1) *
+          pierMult;
         res.meatFresh = round2(res.meatFresh + fishKg);
-        if (biomeCfg.hasCoast) res.salt = round2(res.salt + 0.5);
+        if (hasRiverPier && biomeCfg.hasCoast) res.salt = round2(res.salt + 0.5);
       }
       continue;
     }

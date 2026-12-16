@@ -12,7 +12,7 @@ import { stepVillagersAndConstruction } from './villagers';
 import { selectWorkerFallbackTask } from './workerAi';
 
 test('v1.1.0: APP_VERSION and 180-day historical calendar (12 months x 15 days + year rollover)', () => {
-  assert.equal(APP_VERSION, 'v1.2.1');
+  assert.equal(APP_VERSION, 'v1.2.2');
   assert.equal(HISTORICAL_MONTHS.length, 12);
 
   // Day 0 -> 1 марта 919 г.

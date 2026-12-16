@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DYNASTY_TRAITS } from '../data/dynastyConfig';
+import { DYNASTY_RULES, DYNASTY_TRAITS } from '../data/dynastyConfig';
 import type { MarriageCandidate } from '../sim/dynastyTypes';
 import type { Villager } from '../sim/villagers';
 import { ConfirmActionModal } from './ConfirmActionModal';
@@ -34,12 +34,17 @@ export function DynastyMatchmakingBox({
     const c = pending.cand;
     const isEqual = c.estate === 'edeling';
     lines.push(`Невеста: ${c.name} (${CANDIDATE_ESTATE_LABEL[c.estate]}, ${c.clanName})`);
+    if (isEqual) {
+      lines.push(
+        `Свадебный пир и дары: −${DYNASTY_RULES.equalMarriageCostPf} пф. и −${DYNASTY_RULES.equalMarriageCostFoodKg} кг еды`,
+      );
+    }
     lines.push(
-      `Приданое: ${c.dowryPfennigs} пф.${c.dowryLivestock ? ` + ${c.dowryLivestock === 'horse' ? 'конь' : 'корова'}` : ''}`,
+      `Приданое: +${c.dowryPfennigs} пф.${c.dowryLivestock ? ` + ${c.dowryLivestock === 'horse' ? 'конь' : 'корова'}` : ''}`,
     );
     lines.push(
       isEqual
-        ? 'Эффекты: +15 Престижа, +15 отношений со знатью, союз с кланом'
+        ? 'Эффекты: +15 Престижа, +10..18 отношений со знатью, союз с кланом'
         : 'Эффекты (мезальянс): −30 Престижа, −25 отношений со знатью',
     );
   } else if (pending?.kind === 'commoner') {

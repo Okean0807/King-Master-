@@ -8,6 +8,7 @@ import {
   VILLAGER_ROLE_ORDER,
   type VillagerRoleId,
 } from '../data/villagersConfig';
+import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { getVillagerEnvironmentStatus } from '../data/disastersConfig';
 import { RELIGIONS_CONFIG } from '../data/religionConfig';
 import { SOCIAL_RULES } from '../data/socialConfig';
@@ -72,6 +73,8 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
 
   const retinueFull =
     getRetainerVillagers(settlement.villagers).length >= getRetinueCapacity(settlement.buildings);
+  const biomeCfg = BIOMES_CONFIG[settlement.biomeId ?? 'river_valley'];
+  const hasWater = biomeCfg.hasRiver || biomeCfg.hasCoast;
   const workPct = Math.round(computeWorkSpeedMultiplier(villager, settlement.villagers, settlement.relationships) * 100);
   const isInfant = villager.age <= SOCIAL_RULES.infantMaxAge;
   const isMinor = villager.age < SOCIAL_RULES.adultMinAge;
@@ -163,10 +166,10 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
       <div className="flex-1 min-h-0 overflow-y-auto iron-scroll px-3 pt-2 pb-2.5">
       {/* 4 Needs */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-        <NeedMeter label="Сытость" value={villager.needs.hunger} barColor="#6f9e4c" />
+        <NeedMeter label="Сыт." value={villager.needs.hunger} barColor="#6f9e4c" />
         <NeedMeter label="Тепло" value={villager.needs.warmth} barColor="#df9c59" />
-        <NeedMeter label="Бодрость" value={villager.needs.energy} barColor="#7aa7c7" />
-        <NeedMeter label="Настрой" value={villager.needs.mood} barColor="#c89b4b" />
+        <NeedMeter label="Бодр." value={villager.needs.energy} barColor="#7aa7c7" />
+        <NeedMeter label="Настр." value={villager.needs.mood} barColor="#c89b4b" />
       </div>
 
       {/* 5 Skills (0-10) in recessed slots */}
@@ -215,13 +218,15 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
             className="flex-1 min-h-[36px] px-2 rounded-[2px] border border-[#4d4843] border-t-[#6b645c] bg-[#221d19] text-xs font-medium text-[#e8dcc4] cursor-pointer focus:border-[#c89b4b] focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
           >
             {VILLAGER_ROLE_ORDER.map((roleId) => {
+              const noRiverFisher = roleId === 'fisher' && !hasWater;
               const allowed =
                 !isInfant &&
+                !noRiverFisher &&
                 canAssignVillagerRole(villager.estate, roleId).ok &&
                 !(roleId === 'retainer' && (isMinor || (villager.role !== 'retainer' && retinueFull)));
               return (
                 <option key={roleId} value={roleId} disabled={!allowed}>
-                  Роль: {VILLAGER_ROLES[roleId].label}{isInfant ? ' (младенец не работает)' : !allowed ? ' (недоступно)' : ''}
+                  Роль: {VILLAGER_ROLES[roleId].label}{noRiverFisher ? ' (Нет реки)' : isInfant ? ' (младенец не работает)' : !allowed ? ' (недоступно)' : ''}
                 </option>
               );
             })}

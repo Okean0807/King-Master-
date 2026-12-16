@@ -309,7 +309,7 @@ export const VILLAGER_NEEDS_RULES = {
   hungerGainPerMeal: 42,
   hungerDrainPerDay: 72,
   energyDrainPerDayAwake: 88,
-  energyGainPerDaySleep: 560,
+  energyGainPerDaySleep: 650,
   sleepTriggerEnergy: 20,
   sleepWakeEnergy: 88,
   warmthGainIndoorPerDay: 180,

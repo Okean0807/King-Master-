@@ -59,7 +59,7 @@ export function DynastyModal() {
       <div className="w-full max-w-3xl max-h-[90dvh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden">
         <div className="panel-wood-header flex items-center justify-between gap-2 px-3.5 py-2.5 shrink-0">
           <div className="min-w-0">
-            <h2 className="font-display text-sm sm:text-lg font-bold text-[#f0e2c6] truncate">
+            <h2 className="font-display text-sm sm:text-lg font-bold text-[#f0e2c6] leading-snug break-words">
               Род {d.houseName} · {titleLabel}
             </h2>
             <p className="text-[11px] text-[#baa98a] font-mono-num flex flex-wrap items-center gap-x-1.5">

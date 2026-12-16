@@ -21,6 +21,8 @@ export interface ReleaseSlice {
   readonly highlightedBuildId: BuildingTypeId | null;
   readonly emergencyFoodOpen: boolean;
   readonly disasterModalOpen: boolean;
+  readonly skipToEventActive: boolean;
+  readonly skipToEventNotice: string | null;
   readonly setOnboardingVisible: (visible: boolean) => void;
   readonly setHighlightedBuildId: (id: BuildingTypeId | null) => void;
   readonly openBuildMenuForBuilding: (id: BuildingTypeId) => void;
@@ -28,6 +30,9 @@ export interface ReleaseSlice {
   readonly closeEmergencyFood: () => void;
   readonly openDisasterModal: () => void;
   readonly closeDisasterModal: () => void;
+  readonly startSkipToEvent: () => void;
+  readonly cancelSkipToEvent: () => void;
+  readonly clearSkipToEventNotice: () => void;
   readonly buyEmergencyFoodAction: () => ActionResult;
   readonly slaughterEmergencyLivestockAction: () => ActionResult;
   readonly dismissAchievementToastAction: () => void;
@@ -55,6 +60,8 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
     highlightedBuildId: null,
     emergencyFoodOpen: false,
     disasterModalOpen: false,
+    skipToEventActive: false,
+    skipToEventNotice: null,
 
     setOnboardingVisible: (visible) => {
       writeOnboardingVisibleToStorage(visible);
@@ -70,6 +77,17 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
     closeEmergencyFood: () => set({ emergencyFoodOpen: false }),
     openDisasterModal: () => set({ disasterModalOpen: true }),
     closeDisasterModal: () => set({ disasterModalOpen: false }),
+    startSkipToEvent: () => {
+      const { engine } = get();
+      engine.setSpeed(10);
+      set({ speed: 10, skipToEventActive: true, skipToEventNotice: null });
+    },
+    cancelSkipToEvent: () => {
+      const { engine } = get();
+      engine.setSpeed(0);
+      set({ speed: 0, skipToEventActive: false });
+    },
+    clearSkipToEventNotice: () => set({ skipToEventNotice: null }),
 
     buyEmergencyFoodAction: (): ActionResult => {
       const { engine } = get();
