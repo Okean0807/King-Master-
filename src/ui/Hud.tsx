@@ -22,13 +22,16 @@ import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './Hud
 import { NewSettlementModal } from './NewSettlementModal';
 import { OutcomeModal } from './OutcomeModal';
 import { PlacementConfirmBar } from './PlacementConfirmBar';
+import { AchievementToast } from './AchievementToast';
 import { BendKneeModal } from './BendKneeModal';
 import { CounterIntelEventModal } from './CounterIntelEventModal';
 import { EspionageModal } from './EspionageModal';
 import { ExpeditionBattleModal } from './ExpeditionBattleModal';
 import { NobleVisitModal } from './NobleVisitModal';
+import { OnboardingGuideBanner } from './OnboardingGuideBanner';
 import { RaidModals } from './RaidModals';
 import { ReligionModal } from './ReligionModal';
+import { TriumphModal } from './TriumphModal';
 import { SelectionPanel } from './SelectionPanel';
 import { SettingsModal } from './SettingsModal';
 import { TradePanel } from './TradePanel';
@@ -260,6 +263,9 @@ export function Hud() {
       <CounterIntelEventModal />
       <NobleVisitModal />
       <BendKneeModal />
+      <TriumphModal />
+      <AchievementToast />
+      <OnboardingGuideBanner />
       <OutcomeModal />
     </div>
   );

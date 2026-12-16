@@ -4,6 +4,7 @@ import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { APP_VERSION } from '../data/worldConfig';
 import { useSpriteAtlas } from '../render/useSpriteAtlas';
 import { useGameStore } from '../store/gameStore';
+import { SettingsSaveTransferSection } from './SettingsSaveTransferSection';
 
 const SURVIVAL_TIPS: ReadonlyArray<{ readonly title: string; readonly detail: string }> = [
   {
@@ -190,6 +191,7 @@ export function SettingsModal() {
                 </div>
               </div>
             )}
+            <SettingsSaveTransferSection onFeedback={setSaveFeedback} />
           </div>
 
           <div className="divider-iron my-1" />

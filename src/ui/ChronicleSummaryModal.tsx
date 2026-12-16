@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { SAXONY_NODE_BY_ID } from '../data/saxonyMapConfig';
 import { APP_VERSION, DAYS_PER_YEAR } from '../data/worldConfig';
@@ -6,6 +6,7 @@ import { getFeudalTitle } from '../sim/dynasty';
 import { SETTLEMENT_TIER_META } from '../sim/progression';
 import { getVassalLoyalty } from '../sim/vassals';
 import { useGameStore } from '../store/gameStore';
+import { AchievementsTab } from './AchievementsTab';
 
 export function ChronicleSummaryModal() {
   const open = useGameStore((s) => s.chronicleOpen);
@@ -14,6 +15,7 @@ export function ChronicleSummaryModal() {
   const calendar = useGameStore((s) => s.calendar);
   const biomeId = useGameStore((s) => s.biomeId);
   const mapSeed = useGameStore((s) => s.mapSeed);
+  const [tab, setTab] = useState<'summary' | 'achievements'>('summary');
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +84,16 @@ export function ChronicleSummaryModal() {
           </button>
         </div>
 
+        <div className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#19120c] border-b border-[#4a3723] shrink-0">
+          <button type="button" data-testid="chronicle-tab-summary" onClick={() => setTab('summary')} className={`btn-iron px-2.5 py-1 text-xs cursor-pointer ${tab === 'summary' ? 'btn-iron-active' : ''}`}>Итоги и Летопись</button>
+          <button type="button" data-testid="chronicle-tab-achievements" onClick={() => setTab('achievements')} className={`btn-iron px-2.5 py-1 text-xs cursor-pointer ${tab === 'achievements' ? 'btn-iron-active' : ''}`}>Вехи и Достижения</button>
+        </div>
+
         <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-3 space-y-2.5">
+          {tab === 'achievements' ? (
+            <AchievementsTab settlement={settlement} />
+          ) : (
+            <>
           {/* 6 Key Chronicle KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <div className="inset-slot p-2">
@@ -185,6 +196,8 @@ export function ChronicleSummaryModal() {
               )}
             </div>
           </section>
+            </>
+          )}
 
           <div className="flex justify-end pt-1">
             <button

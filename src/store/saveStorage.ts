@@ -84,3 +84,26 @@ export function writeDevModeToStorage(enabled: boolean): void {
     // Ignore storage access errors in restricted iframe or private contexts
   }
 }
+
+const ONBOARDING_STORAGE_KEY = 'king-master-onboarding-v1';
+
+export function readOnboardingVisibleFromStorage(): boolean {
+  const storage = getSafeStorage();
+  if (!storage) return true;
+  try {
+    const val = storage.getItem(ONBOARDING_STORAGE_KEY);
+    return val !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function writeOnboardingVisibleToStorage(visible: boolean): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(ONBOARDING_STORAGE_KEY, visible ? '1' : '0');
+  } catch {
+    // Ignore storage access errors
+  }
+}

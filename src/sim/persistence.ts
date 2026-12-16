@@ -36,6 +36,7 @@ import type { BuildingInstance, SettlementState } from './settlement';
 import { INITIAL_OUTCOME, INITIAL_YEAR_STATS } from './survival';
 import { createInitialTradeChannels } from './trade';
 import {
+  normalizeAchievementsState,
   normalizeCapturedSpies,
   normalizeCounterIntelState,
   normalizeCourtState,
@@ -299,6 +300,7 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       court: normalizeCourtState(s.court),
       nobleVisits: normalizeNobleVisitsState(s.nobleVisits),
       playerVassal: normalizePlayerVassalState(s.playerVassal),
+      achievements: normalizeAchievementsState(s.achievements),
       pendingExpeditionEncounter: null,
       activeExpeditionBattle: null,
       stats,

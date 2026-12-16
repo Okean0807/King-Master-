@@ -158,7 +158,7 @@ export interface SettlementState {
   readonly deepTrade?: DeepTradeState;
   readonly prisoners?: readonly PrisonerRecord[]; readonly capturedSpies?: readonly import('./espionage').CapturedSpyRecord[];
   readonly counterIntel?: import('./counterIntel').CounterIntelState; readonly court?: import('./court').CourtState;
-  readonly nobleVisits?: import('./nobleVisits').NobleVisitsState; readonly playerVassal?: import('./vassalPlayer').PlayerVassalState;
+  readonly nobleVisits?: import('./nobleVisits').NobleVisitsState; readonly playerVassal?: import('./vassalPlayer').PlayerVassalState; readonly achievements?: import('./achievements').AchievementsState;
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }

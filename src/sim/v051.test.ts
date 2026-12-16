@@ -24,7 +24,7 @@ import {
 import { computeOneWayDays, stepWorldMapDaily } from './worldTick';
 
 test('v0.5.1.1: APP_VERSION and Saxony expanded tiered nodes on 1600x1600 map with daily worldTick', () => {
-  assert.equal(APP_VERSION, 'v0.9.3');
+  assert.equal(APP_VERSION, 'v1.0.0');
   assert.equal(SAXONY_WORLD_SIZE, 1600);
   assert.equal(SAXONY_NODES.length, 71);
   assert.equal(SAXONY_RIVERS.length, 4);

@@ -138,3 +138,21 @@ export function normalizeAiWars(raw: unknown): readonly import('./aiWars').AiWar
     .filter((w): w is import('./aiWars').AiWarRecord => isRec(w) && typeof w.id === 'string' && typeof w.attackerNodeId === 'string' && typeof w.defenderNodeId === 'string')
     .slice(0, 4);
 }
+
+export function normalizeAchievementsState(raw: unknown): import('./achievements').AchievementsState {
+  if (!isRec(raw)) {
+    return { unlocked: {}, recentToastId: null, triumphOffered: false, triumphDismissed: false };
+  }
+  const unlocked: Record<string, number> = {};
+  if (isRec(raw.unlocked)) {
+    for (const [k, v] of Object.entries(raw.unlocked)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 1) unlocked[k] = Math.floor(v);
+    }
+  }
+  return {
+    unlocked,
+    recentToastId: null,
+    triumphOffered: false,
+    triumphDismissed: Boolean(raw.triumphDismissed),
+  };
+}

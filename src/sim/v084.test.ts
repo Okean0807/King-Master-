@@ -32,7 +32,7 @@ import {
 } from './tradeFairs';
 
 test('v0.8.4: APP_VERSION, 4 rare goods, and Ulfberht blade +30% combat damage', () => {
-  assert.equal(APP_VERSION, 'v0.9.3');
+  assert.equal(APP_VERSION, 'v1.0.0');
   assert.equal(RARE_GOOD_ORDER.length, 4);
   assert.equal(RARE_GOODS_CONFIG.wine.unit, 'л');
   assert.equal(RARE_GOODS_CONFIG.frisian_cloth.unit, 'шт.');
