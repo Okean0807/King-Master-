@@ -1,10 +1,16 @@
 import type { SeasonId } from '../data/worldConfig';
 
-export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+export type DayPhase =
+  | 'dawn'
+  | 'morning_shift'
+  | 'midday_rest'
+  | 'afternoon_shift'
+  | 'evening_night';
 
 export interface SeasonalDaySchedule {
   readonly dawnEnd: number;
-  readonly duskStart: number;
+  readonly morningEnd: number;
+  readonly middayEnd: number;
   readonly nightStart: number;
   readonly daylightFraction: number;
   readonly nightFraction: number;
@@ -13,8 +19,10 @@ export interface SeasonalDaySchedule {
 export interface DayNightState {
   readonly phase: DayPhase;
   readonly label: string;
+  readonly shortLabel: string;
   readonly icon: '🌅' | '☀️' | '🌙';
   readonly isNight: boolean;
+  readonly isMiddayRest: boolean;
   readonly daylightFraction: number;
   readonly nightFraction: number;
   readonly darkness: number;
@@ -25,40 +33,38 @@ export interface DayNightState {
   readonly nightSleepRecoveryMultiplier: number;
 }
 
-/**
- * Seasonal daylight schedules for Northern Saxony (52°N):
- * - Summer: short night (~22% of day), long daylight (~78%).
- * - Spring / Autumn: balanced (~26% night, ~74% daylight — matches baseline sleep schedule).
- * - Winter: long night (~45% of day), short daylight (~55%).
- */
 export const SEASON_DAYLIGHT_SCHEDULE: Record<SeasonId, SeasonalDaySchedule> = {
   spring: {
-    dawnEnd: 0.08,
-    duskStart: 0.68,
-    nightStart: 0.74,
-    daylightFraction: 0.74,
-    nightFraction: 0.26,
+    dawnEnd: 0.14,
+    morningEnd: 0.45,
+    middayEnd: 0.56,
+    nightStart: 0.81,
+    daylightFraction: 0.81,
+    nightFraction: 0.19,
   },
   summer: {
-    dawnEnd: 0.06,
-    duskStart: 0.72,
-    nightStart: 0.78,
-    daylightFraction: 0.78,
-    nightFraction: 0.22,
+    dawnEnd: 0.14,
+    morningEnd: 0.45,
+    middayEnd: 0.56,
+    nightStart: 0.81,
+    daylightFraction: 0.81,
+    nightFraction: 0.19,
   },
   autumn: {
-    dawnEnd: 0.08,
-    duskStart: 0.68,
-    nightStart: 0.74,
-    daylightFraction: 0.74,
-    nightFraction: 0.26,
+    dawnEnd: 0.14,
+    morningEnd: 0.45,
+    middayEnd: 0.56,
+    nightStart: 0.81,
+    daylightFraction: 0.81,
+    nightFraction: 0.19,
   },
   winter: {
-    dawnEnd: 0.1,
-    duskStart: 0.47,
-    nightStart: 0.55,
-    daylightFraction: 0.55,
-    nightFraction: 0.45,
+    dawnEnd: 0.14,
+    morningEnd: 0.45,
+    middayEnd: 0.56,
+    nightStart: 0.62,
+    daylightFraction: 0.62,
+    nightFraction: 0.38,
   },
 };
 
@@ -72,53 +78,72 @@ export function getDayNightState(season: SeasonId, dayProgress: number): DayNigh
 
   let phase: DayPhase;
   let label: string;
+  let shortLabel: string;
   let icon: '🌅' | '☀️' | '🌙';
   let darkness = 0;
   let warmTintAlpha = 0;
 
-  if (p < sched.dawnEnd) {
+  if (p < 0.14) {
     phase = 'dawn';
     label = 'Рассвет';
+    shortLabel = 'Рассвет';
     icon = '🌅';
-    const t = p / Math.max(0.01, sched.dawnEnd);
+    const t = p / 0.14;
     darkness = (1 - t) * 0.55;
     warmTintAlpha = Math.sin(t * Math.PI) * 0.18;
-  } else if (p < sched.duskStart) {
-    phase = 'day';
-    label = 'День';
+  } else if (p < 0.45) {
+    phase = 'morning_shift';
+    label = 'Утренняя смена';
+    shortLabel = 'Утро';
     icon = '☀️';
     darkness = 0;
     warmTintAlpha = 0;
-  } else if (p < sched.nightStart) {
-    phase = 'dusk';
-    label = 'Закат';
-    icon = '🌅';
-    const t = (p - sched.duskStart) / Math.max(0.01, sched.nightStart - sched.duskStart);
-    darkness = t * 0.65;
-    warmTintAlpha = Math.sin(t * Math.PI) * 0.22;
-  } else {
-    phase = 'night';
-    label = 'Ночь';
-    icon = '🌙';
-    const nightLen = Math.max(0.05, 1 - sched.nightStart);
-    const t = (p - sched.nightStart) / nightLen;
-    // Deepest twilight in mid-night, easing slightly near dawn
-    const arch = Math.sin(t * Math.PI);
-    darkness = 0.65 + arch * 0.35;
+  } else if (p < 0.56) {
+    phase = 'midday_rest';
+    label = 'Полдень';
+    shortLabel = 'Полдень';
+    icon = '☀️';
+    darkness = 0;
     warmTintAlpha = 0;
+  } else if (p < 0.81) {
+    phase = 'afternoon_shift';
+    label = 'Дневная смена';
+    shortLabel = 'День';
+    icon = '☀️';
+    if (p >= sched.nightStart) {
+      const t = (p - sched.nightStart) / Math.max(0.05, 1 - sched.nightStart);
+      darkness = 0.55 + Math.sin(t * Math.PI) * 0.35;
+      icon = '🌙';
+    } else if (p >= 0.74) {
+      const t = (p - 0.74) / 0.07;
+      darkness = t * 0.42;
+      warmTintAlpha = Math.sin(t * Math.PI) * 0.18;
+      icon = '🌅';
+    }
+  } else {
+    phase = 'evening_night';
+    label = 'Вечер и ночь';
+    shortLabel = 'Ночь';
+    icon = '🌙';
+    const t = (p - 0.81) / 0.19;
+    darkness = 0.58 + Math.sin(t * Math.PI) * 0.38;
+    warmTintAlpha = p < 0.86 ? (1 - (p - 0.81) / 0.05) * 0.14 : 0;
   }
 
-  const isNight = phase === 'night';
-  const hearthGlowIntensity = isNight ? 1 : phase === 'dusk' || phase === 'dawn' ? clamp01(darkness * 1.1) : 0;
-  const outdoorColdMultiplier = isNight ? 1.35 : phase === 'dawn' || phase === 'dusk' ? 1.12 : 1;
+  const isNight = phase === 'evening_night' || p >= sched.nightStart;
+  const isMiddayRest = phase === 'midday_rest';
+  const hearthGlowIntensity = isNight ? 1 : phase === 'dawn' ? clamp01(darkness * 1.1) : 0;
+  const outdoorColdMultiplier = isNight ? 1.35 : phase === 'dawn' ? 1.12 : 1;
   const winterNightFirewoodMultiplier = season === 'winter' && isNight ? 1.25 : 1;
   const nightSleepRecoveryMultiplier = isNight ? 1.25 : 1;
 
   return {
     phase,
     label,
+    shortLabel,
     icon,
     isNight,
+    isMiddayRest,
     daylightFraction: sched.daylightFraction,
     nightFraction: sched.nightFraction,
     darkness: Math.round(darkness * 1000) / 1000,
@@ -130,10 +155,6 @@ export function getDayNightState(season: SeasonId, dayProgress: number): DayNigh
   };
 }
 
-export function getTargetDayProgressForPhase(season: SeasonId, target: 'day' | 'night'): number {
-  const sched = SEASON_DAYLIGHT_SCHEDULE[season];
-  if (target === 'day') {
-    return Math.round(((sched.dawnEnd + sched.duskStart) * 0.5) * 1000) / 1000;
-  }
-  return Math.round(((sched.nightStart + 1) * 0.5) * 1000) / 1000;
+export function getTargetDayProgressForPhase(_season: SeasonId, target: 'day' | 'night'): number {
+  return target === 'day' ? 0.3 : 0.88;
 }

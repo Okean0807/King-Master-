@@ -101,6 +101,7 @@ export interface Villager {
   readonly currentFallbackTask?: FallbackTaskId | null;
   readonly workPhase?: VillagerWorkPhase;
   readonly workPhaseTimer?: number;
+  readonly carriedBatch?: number;
 }
 
 export function stepVillagersAndConstruction(
@@ -242,6 +243,11 @@ export function stepVillagersAndConstruction(
       clearingLandslide = true;
       activity = 'working'; activityLabel = 'Расчищает завал камней';
       targetX = landslideArea.x - 0.55; targetY = landslideArea.y + 0.5 + ((idx % landslideArea.height) * 0.85);
+    } else if (dayNight.isMiddayRest && v.age >= SOCIAL_RULES.adultMinAge) {
+      const restHub = shelterHouse ?? settlement.buildings.find((b) => b.status === 'completed' && (b.typeId === 'well' || b.typeId === 'hearth_shrine' || b.typeId === 'speicher'));
+      const spot = restHub ? { x: restHub.x + restHub.width * 0.5, y: restHub.y + restHub.height + 0.55 } : speicherSpot;
+      activity = 'idle'; activityLabel = 'Полдень — обед и отдых';
+      targetX = spot.x; targetY = spot.y; targetBuildingId = restHub?.id ?? null;
     } else {
       const baseDest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob, isFloodForbidden);
       const isIdleFb = baseDest.activity === 'idle' || baseDest.label === 'Готовит брёвна у амбара' || baseDest.label === 'Помогает по хозяйству';
@@ -251,15 +257,15 @@ export function stepVillagersAndConstruction(
       targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
     }
 
-    const isCycleJob = !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow && !mustSleep && !mustWarm && !watchtower && activity === 'working';
+    const isCycleJob = !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow && !mustSleep && !mustWarm && !watchtower && !dayNight.isMiddayRest && activity === 'working';
     const cycleGoal = computeNextWorkCycleTarget(v, targetX, targetY, speicherSpot, isCycleJob);
     const floodWalkMult = inFloodWaterNow ? DISASTER_RULES.floodWalkSpeedMult : 1;
     const terrain = getTerrainAt(map, Math.floor(v.x), Math.floor(v.y));
     const terrainMult = (terrain === 'forest' && hasPerk(v, 'pathfinder') ? 1.25 : 1) * getCultureTerrainSpeedMult(getSettlementCulture(settlement), terrain);
-    const nightHurryMult = mustSleep ? 1.18 : 1;
+    const nightHurryMult = mustSleep ? 1.3125 : 1;
     const walkStep = VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec * horseWalkMult * stanceSpeedMult * weatherWalkMult * floodWalkMult * terrainMult * nightHurryMult * getVillagerInjuryMultipliers(v).speedMult * dtSimSeconds;
     const moved = steerTowardPoint(map, settlement.buildings, v.x, v.y, cycleGoal.targetX, cycleGoal.targetY, walkStep, landslideArea);
-    const cycleAfter = advanceWorkCycleAfterMove(cycleGoal.phase, v.workPhaseTimer ?? 0, moved.x, moved.y, cycleGoal.targetX, cycleGoal.targetY, dtSimSeconds, idx, isCycleJob);
+    const cycleAfter = advanceWorkCycleAfterMove(cycleGoal.phase, v.workPhaseTimer ?? 0, v.carriedBatch ?? 0, moved.x, moved.y, cycleGoal.targetX, cycleGoal.targetY, dtSimSeconds, idx, isCycleJob);
     if (cycleAfter.labelOverride) activityLabel = cycleAfter.labelOverride;
     const refugeBuilding = isSheltering ? (home ?? shelterHouse) : home;
     const atRefuge = refugeBuilding !== null && isNearBuilding(moved.x, moved.y, refugeBuilding, 0.35);
@@ -302,7 +308,7 @@ export function stepVillagersAndConstruction(
       activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health,
       injuredDays: healthCheck.caughtCold ? Math.max(v.injuredDays ?? 0, 2) : v.injuredDays,
       needs: nextNeeds, currentFallbackTask: nextFallbackTask,
-      workPhase: cycleAfter.workPhase, workPhaseTimer: cycleAfter.workPhaseTimer,
+      workPhase: cycleAfter.workPhase, workPhaseTimer: cycleAfter.workPhaseTimer, carriedBatch: cycleAfter.carriedBatch,
     };
     if (healthCheck.fatalCause) deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
     else nextVillagers.push(updatedVillager);

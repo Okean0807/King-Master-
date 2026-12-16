@@ -5,7 +5,7 @@ import { hasEnoughResources, validateBuildingPlacement } from '../sim/buildingSy
 import type { WorldMap } from '../sim/mapGen';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import type { BuildPlacementState } from '../store/gameStore';
-import { drawLanghaus, drawSpeicher } from './buildingPainters';
+import { drawCottage, drawLanghaus, drawSpeicher } from './buildingPainters';
 import { drawGate, drawHearthShrine, drawPalisade, drawSmithy, drawWell, drawWoodchopper } from './civicBuildingPainters';
 import { drawCellarSmokehouse, drawField, drawHunterCamp, drawWoodshed } from './economyBuildingPainters';
 import { drawRiverPier, drawRiverPierGhostOverlay } from './pierPainter';
@@ -223,6 +223,7 @@ export class BuildingRenderer {
     }
     switch (b.typeId) {
       case 'langhaus': drawLanghaus(ctx, paintB, roofAlpha, season, elapsedSec); break;
+      case 'cottage': drawCottage(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'speicher': drawSpeicher(ctx, paintB, settlement, roofAlpha, season); break;
       case 'cellar_smokehouse': drawCellarSmokehouse(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'woodshed': drawWoodshed(ctx, paintB, roofAlpha, season); break;

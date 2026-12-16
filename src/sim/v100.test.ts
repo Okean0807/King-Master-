@@ -31,7 +31,7 @@ function assertFiniteResources(s: ReturnType<SimulationEngine['getSettlement']>)
 }
 
 test('v1.0.0: 540-day (3-year) headless stress test stability & bounded logs', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
   const map = generateMap('river_valley', 1000);
   const engine = new SimulationEngine(1, map);
   engine.applySettlementTransform((s) => ({
@@ -39,9 +39,9 @@ test('v1.0.0: 540-day (3-year) headless stress test stability & bounded logs', (
     resources: { ...s.resources, grain: 800, firewood: 1800, meatSalted: 300, pfennigs: 500 },
   }));
 
-  for (let tick = 0; tick < 80000; tick += 1) {
+  for (let tick = 0; tick < 120000; tick += 1) {
     if (engine.getCalendar().totalDaysElapsed >= 540) break;
-    if (engine.getSpeed() === 0) engine.setSpeed(5);
+    if (engine.getSpeed() === 0) engine.setSpeed(16);
     engine.step(0.1);
   }
 
@@ -56,10 +56,10 @@ test('v1.0.0: 60-day run for all 4 cultures (saxon, dane, slav, frank) and river
   const cultures: readonly CultureId[] = ['saxon', 'dane', 'slav', 'frank'];
   for (let i = 0; i < cultures.length; i += 1) {
     const map = generateMap(i === 1 ? 'dry_heath' : 'river_valley', 2000 + i);
-    const engine = new SimulationEngine(5, map, { culture: cultures[i] });
+    const engine = new SimulationEngine(16, map, { culture: cultures[i] });
     for (let tick = 0; tick < 10000; tick += 1) {
       if (engine.getCalendar().totalDaysElapsed >= 60) break;
-      if (engine.getSpeed() === 0) engine.setSpeed(5);
+      if (engine.getSpeed() === 0) engine.setSpeed(16);
       engine.step(0.1);
     }
     assert.ok(engine.getCalendar().totalDaysElapsed >= 60);

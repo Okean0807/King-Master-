@@ -37,7 +37,7 @@ import { computeWorkSpeedMultiplier, stepSingleVillagerNeeds } from './villagerN
 import type { Villager } from './villagers';
 
 test('v0.7.2: APP_VERSION is v0.7.2 and all starting + immigrant villagers get deterministic appearance, background, bio & perk points', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
   const map = generateWorldMap(DEFAULT_MAP_SEED);
   const settlement = createInitialSettlement(map);
 

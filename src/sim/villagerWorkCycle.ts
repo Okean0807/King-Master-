@@ -105,6 +105,7 @@ export function resolveDayOneOrFallbackDestination(
 export interface WorkCycleStepResult {
   readonly workPhase: VillagerWorkPhase;
   readonly workPhaseTimer: number;
+  readonly carriedBatch: number;
   readonly nextTargetX: number;
   readonly nextTargetY: number;
   readonly labelOverride: string | null;
@@ -131,6 +132,7 @@ export function computeNextWorkCycleTarget(
 export function advanceWorkCycleAfterMove(
   curPhase: VillagerWorkPhase,
   curTimer: number,
+  curBatch: number,
   movedX: number,
   movedY: number,
   targetX: number,
@@ -138,27 +140,34 @@ export function advanceWorkCycleAfterMove(
   dtSimSeconds: number,
   slotIdx: number,
   isCycleJob: boolean,
-): { readonly workPhase: VillagerWorkPhase; readonly workPhaseTimer: number; readonly labelOverride: string | null } {
+): {
+  readonly workPhase: VillagerWorkPhase;
+  readonly workPhaseTimer: number;
+  readonly carriedBatch: number;
+  readonly labelOverride: string | null;
+} {
   if (!isCycleJob) {
-    return { workPhase: 'resting', workPhaseTimer: 0, labelOverride: null };
+    return { workPhase: 'resting', workPhaseTimer: 0, carriedBatch: curBatch, labelOverride: null };
   }
   const dist = Math.hypot(movedX - targetX, movedY - targetY);
   if (curPhase === 'hauling') {
-    if (dist <= 0.9) {
-      return { workPhase: 'to_site', workPhaseTimer: 0, labelOverride: null };
+    if (dist <= 1.1) {
+      return { workPhase: 'to_site', workPhaseTimer: 0, carriedBatch: 0, labelOverride: null };
     }
-    return { workPhase: 'hauling', workPhaseTimer: 0, labelOverride: 'Несёт добычу к амбару' };
+    return { workPhase: 'hauling', workPhaseTimer: 0, carriedBatch: curBatch, labelOverride: 'Несёт партию добычи на склад' };
   }
   if (curPhase === 'working') {
     const nextTimer = curTimer - dtSimSeconds;
+    const nextBatch = Math.min(100, curBatch + dtSimSeconds * 3.4);
     if (nextTimer <= 0) {
-      return { workPhase: 'hauling', workPhaseTimer: 0, labelOverride: 'Несёт добычу к амбару' };
+      return { workPhase: 'hauling', workPhaseTimer: 0, carriedBatch: Math.max(25, Math.round(nextBatch)), labelOverride: 'Несёт партию добычи на склад' };
     }
-    return { workPhase: 'working', workPhaseTimer: nextTimer, labelOverride: null };
+    return { workPhase: 'working', workPhaseTimer: nextTimer, carriedBatch: nextBatch, labelOverride: null };
   }
-  // curPhase === 'to_site'
-  if (dist <= 0.85) {
-    return { workPhase: 'working', workPhaseTimer: 5.5 + ((slotIdx * 7) % 5) * 0.5, labelOverride: null };
+  // curPhase === 'to_site' -> start long 24..38s work shift
+  if (dist <= 1.0) {
+    const shiftSec = 24 + ((slotIdx * 5) % 15);
+    return { workPhase: 'working', workPhaseTimer: shiftSec, carriedBatch: 0, labelOverride: null };
   }
-  return { workPhase: 'to_site', workPhaseTimer: 0, labelOverride: null };
+  return { workPhase: 'to_site', workPhaseTimer: 0, carriedBatch: curBatch, labelOverride: null };
 }

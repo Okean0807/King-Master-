@@ -197,18 +197,22 @@ export class VillagerRenderer {
       }
 
       const moving = Math.hypot(v.targetX - v.x, v.targetY - v.y) > 0.14;
-      const bob = moving ? -Math.abs(Math.sin(v.walkPhase)) * 2.0 : 0;
+      const bob = moving ? -Math.abs(Math.sin(v.walkPhase)) * 1.8 : 0;
+      const cappedElapsed = elapsedSec * 1.0;
       const swing =
         v.activity === 'building' || v.activity === 'working'
-          ? Math.sin(elapsedSec * 7.5 + v.homeSlot) * 0.36
+          ? Math.sin(cappedElapsed * 5.2 + v.homeSlot) * 0.34
           : moving
-            ? Math.sin(v.walkPhase) * 0.16
+            ? Math.sin(v.walkPhase) * 0.15
             : 0;
+
+      const isChild = v.age < 14;
+      const figureScale = isChild ? 0.58 : 0.86;
 
       ctx.save();
       ctx.translate(px, py);
       drawBattleBrothersFigure(ctx, v, {
-        scale: 0.94,
+        scale: figureScale,
         showShadow: !v.isIndoors && !inFlood,
         bobOffset: bob,
         toolSwing: swing,

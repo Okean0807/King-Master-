@@ -356,7 +356,7 @@ export function bootInitialSession() {
   try {
     const saved = readSaveFromStorage();
     if (saved) {
-      const map = generateMap(saved.biomeId ?? DEFAULT_BIOME_ID, saved.mapSeed);
+      const map = generateMap(saved.biomeId ?? DEFAULT_BIOME_ID, saved.mapSeed, saved.mapSize, saved.mapSize);
       const engine = new SimulationEngine(shouldAutoStart() ? saved.speed : 0, map);
       engine.loadSaveState(saved);
       if (!shouldAutoStart()) engine.setSpeed(0);

@@ -86,7 +86,7 @@ test('Prolonged starvation/frostbite kills villagers, logs death alert, and trig
 
 test('Reaching Spring Day 1 Year 2 triggers Victory, pauses game, and allows Year 2+ sandbox continuation', () => {
   const map = generateWorldMap(842);
-  const engine = new SimulationEngine(3, map);
+  const engine = new SimulationEngine(4, map);
   // Provision enough salted meat & firewood so villagers survive through Day 180 and into Year 2
   const stocked = engine.exportSaveState();
   engine.loadSaveState({

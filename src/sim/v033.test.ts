@@ -47,8 +47,8 @@ test('Building rotation swaps non-square dimensions, validation, placement, and 
 
   const h = getEffectiveFootprint('langhaus', 'horizontal');
   const v = getEffectiveFootprint('langhaus', 'vertical');
-  assert.deepEqual({ w: h.width, h: h.height }, { w: 5, h: 3 });
-  assert.deepEqual({ w: v.width, h: v.height }, { w: 3, h: 5 });
+  assert.deepEqual({ w: h.width, h: h.height }, { w: 10, h: 6 });
+  assert.deepEqual({ w: v.width, h: v.height }, { w: 6, h: 10 });
 
   const map = generateWorldMap(842);
   const base = createInitialSettlement(map);
@@ -59,10 +59,10 @@ test('Building rotation swaps non-square dimensions, validation, placement, and 
   assert.equal(placed.ok, true);
   if (!placed.ok) return;
   assert.equal(placed.building.orientation, 'vertical');
-  assert.equal(placed.building.width, 3);
-  assert.equal(placed.building.height, 5);
-  assert.equal(getBuildingAtTile(placed.settlement.buildings, spot.x + 2, spot.y + 4)?.id, placed.building.id);
-  assert.equal(getBuildingAtTile(placed.settlement.buildings, spot.x + 3, spot.y), null);
+  assert.equal(placed.building.width, 6);
+  assert.equal(placed.building.height, 10);
+  assert.equal(getBuildingAtTile(placed.settlement.buildings, spot.x + 5, spot.y + 9)?.id, placed.building.id);
+  assert.equal(getBuildingAtTile(placed.settlement.buildings, spot.x + 6, spot.y), null);
 });
 
 test('Configurable field size (2x2..6x6) scales seeds, sow/harvest labor, and grain yield', () => {

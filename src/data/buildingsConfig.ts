@@ -9,7 +9,7 @@ export { TIER2_BUILDING_ORDER, TIER3_BUILDING_ORDER, TIER4_BUILDING_ORDER, TIER5
 export type BuildingCategory = 'housing' | 'food' | 'craft' | 'defense';
 
 export type BuildingTypeId =
-  | 'langhaus' | 'speicher' | 'cellar_smokehouse' | 'woodshed' | 'field' | 'river_pier'
+  | 'langhaus' | 'cottage' | 'speicher' | 'cellar_smokehouse' | 'woodshed' | 'field' | 'river_pier'
   | 'hunter_camp' | 'woodchopper' | 'well' | 'smithy' | 'palisade' | 'gate' | 'hearth_shrine'
   | 'chapel' | 'sacred_grove'
   | Tier2BuildingTypeId | Tier3BuildingTypeId | Tier4BuildingTypeId | Tier5BuildingTypeId;
@@ -44,7 +44,7 @@ export const BUILDING_CATEGORIES: ReadonlyArray<{ readonly id: BuildingCategory;
 ];
 
 export const TIER1_BUILDING_ORDER: readonly BuildingTypeId[] = [
-  'langhaus', 'speicher', 'cellar_smokehouse', 'woodshed', 'field', 'river_pier',
+  'langhaus', 'cottage', 'speicher', 'cellar_smokehouse', 'woodshed', 'field', 'river_pier',
   'hunter_camp', 'woodchopper', 'well', 'smithy', 'palisade', 'gate',
   'hearth_shrine', 'chapel', 'sacred_grove',
 ];
@@ -55,42 +55,25 @@ export const ALL_BUILDING_ORDER: readonly BuildingTypeId[] = [
 
 export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
   langhaus: {
-    id: 'langhaus',
-    name: 'Длинный дом',
-    historicalName: 'Langhaus',
-    category: 'housing',
-    tier: 1,
-    width: 5,
-    height: 3,
-    cost: { logs: 10, stone: 140, clay: 120 },
-    laborDays: 2.0,
-    housingCapacity: 6,
-    grainCapacityKg: 0,
-    workerSlots: 0,
-    hasHearth: true,
-    hasRoof: true,
-    allowedTerrains: ['meadow'],
+    id: 'langhaus', name: 'Длинный дом', historicalName: 'Langhaus', category: 'housing', tier: 1,
+    width: 10, height: 6, cost: { logs: 10, stone: 140, clay: 120 }, laborDays: 2.0,
+    housingCapacity: 6, grainCapacityKg: 0, workerSlots: 0, hasHearth: true, hasRoof: true, allowedTerrains: ['meadow'],
     shortEffect: '+6 мест жилья, очаг (расход дров по сезону)',
-    description: 'Саксонский каркасно-бревенчатый дом на 6 жителей со встроенным очагом.',
+    description: 'Саксонский каркасно-бревенчатый дом 10×6 на 6 жителей с очагом, кроватями и хозяйственным отсеком.',
+  },
+  cottage: {
+    id: 'cottage', name: 'Крестьянская изба', historicalName: 'Kotten', category: 'housing', tier: 1,
+    width: 7, height: 5, cost: { logs: 6, stone: 80, clay: 70 }, laborDays: 1.3,
+    housingCapacity: 3, grainCapacityKg: 0, workerSlots: 0, hasHearth: true, hasRoof: true, allowedTerrains: ['meadow'],
+    shortEffect: '+3 места жилья, очаг (малый дом 7×5)',
+    description: 'Небольшая срубная изба 7×5 с каменным очагом и тремя спальными лавками для малой семьи.',
   },
   speicher: {
-    id: 'speicher',
-    name: 'Амбар',
-    historicalName: 'Speicher',
-    category: 'housing',
-    tier: 1,
-    width: 4,
-    height: 3,
-    cost: { logs: 9, stone: 100, clay: 80 },
-    laborDays: 1.8,
-    housingCapacity: 0,
-    grainCapacityKg: 2000,
-    workerSlots: 0,
-    hasHearth: false,
-    hasRoof: true,
-    allowedTerrains: ['meadow'],
+    id: 'speicher', name: 'Амбар', historicalName: 'Speicher', category: 'housing', tier: 1,
+    width: 7, height: 5, cost: { logs: 9, stone: 100, clay: 80 }, laborDays: 1.8,
+    housingCapacity: 0, grainCapacityKg: 2000, workerSlots: 0, hasHearth: false, hasRoof: true, allowedTerrains: ['meadow'],
     shortEffect: 'До 2000 кг зерна (0% порчи), семенной резерв',
-    description: 'Сухой свайный амбар до 2000 кг зерна (0% порчи) с охраной семенного фонда.',
+    description: 'Сухой свайный амбар 7×5 до 2000 кг зерна (0% порчи) с охраной семенного фонда.',
   },
   cellar_smokehouse: {
     id: 'cellar_smokehouse',
@@ -112,23 +95,11 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     description: 'Каменный ледник и коптильня: резко снижают суточную порчу свежего мяса и субпродуктов.',
   },
   woodshed: {
-    id: 'woodshed',
-    name: 'Склад / Дровяник',
-    historicalName: 'Holzschuppen',
-    category: 'housing',
-    tier: 1,
-    width: 4,
-    height: 2,
-    cost: { logs: 6, stone: 40, clay: 0 },
-    laborDays: 1.0,
-    housingCapacity: 0,
-    grainCapacityKg: 0,
-    workerSlots: 0,
-    hasHearth: false,
-    hasRoof: true,
-    allowedTerrains: ['meadow'],
+    id: 'woodshed', name: 'Склад / Дровяник', historicalName: 'Holzschuppen', category: 'housing', tier: 1,
+    width: 7, height: 5, cost: { logs: 6, stone: 40, clay: 0 }, laborDays: 1.0,
+    housingCapacity: 0, grainCapacityKg: 0, workerSlots: 0, hasHearth: false, hasRoof: true, allowedTerrains: ['meadow'],
     shortEffect: 'Сухое хранение штабелей брёвен и дров',
-    description: 'Крытый бревенчатый навес для просушки строительных брёвен и зимних дров.',
+    description: 'Крытый бревенчатый навес 7×5 для просушки строительных брёвен и зимних дров.',
   },
   field: {
     id: 'field',
@@ -232,8 +203,8 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     historicalName: 'Schmiede',
     category: 'craft',
     tier: 1,
-    width: 3,
-    height: 3,
+    width: 6,
+    height: 5,
     cost: { logs: 6, stone: 140, clay: 120 },
     laborDays: 1.6,
     housingCapacity: 0,

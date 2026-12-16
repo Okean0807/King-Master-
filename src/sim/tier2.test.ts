@@ -47,7 +47,7 @@ test('Tier 2 upgrade validates population, buildings, treasury (>=100), spends 6
   const base = createInitialSettlement(map);
 
   assert.equal(TIER2_BUILDING_ORDER.length, 6);
-  assert.equal(ALL_BUILDING_ORDER.length, 35);
+  assert.equal(ALL_BUILDING_ORDER.length, 36);
   assert.equal(RESOURCE_META.cloth.unit, 'м');
   assert.equal(base.settlementTier, 1);
 

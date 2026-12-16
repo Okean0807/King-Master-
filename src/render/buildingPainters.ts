@@ -48,21 +48,21 @@ function drawBerth(
   w: number,
   h: number,
   blanketColor: string,
-  pillowRight: boolean,
+  pillowTop: boolean,
 ): void {
   ctx.fillStyle = '#4a3320';
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#bca169';
-  ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
   ctx.fillStyle = blanketColor;
-  if (pillowRight) {
-    ctx.fillRect(x + 2, y + 2, w - 9, h - 4);
+  if (pillowTop) {
+    ctx.fillRect(x + 3, y + 12, w - 6, h - 15);
     ctx.fillStyle = '#d9cfb8';
-    ctx.fillRect(x + w - 6, y + 3, 4, h - 6);
+    ctx.fillRect(x + 5, y + 3, w - 10, 7);
   } else {
-    ctx.fillRect(x + 7, y + 2, w - 9, h - 4);
+    ctx.fillRect(x + 3, y + 3, w - 6, h - 15);
     ctx.fillStyle = '#d9cfb8';
-    ctx.fillRect(x + 2, y + 3, 4, h - 6);
+    ctx.fillRect(x + 5, y + h - 10, w - 10, 7);
   }
 }
 
@@ -87,6 +87,54 @@ function drawGrainSack(
   ctx.moveTo(cx - 4, cy - 1);
   ctx.lineTo(cx + 4, cy - 1);
   ctx.stroke();
+}
+
+function drawStoneHearthAndTable(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  elapsedSec: number,
+  seedOffset: number,
+): void {
+  const flicker = 0.88 + Math.sin(elapsedSec * 9.5 + seedOffset) * 0.12;
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 38 * flicker);
+  glow.addColorStop(0, 'rgba(255, 174, 66, 0.45)');
+  glow.addColorStop(0.5, 'rgba(230, 112, 34, 0.18)');
+  glow.addColorStop(1, 'rgba(230, 112, 34, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38 * flicker, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2;
+    ctx.fillStyle = i % 2 === 0 ? '#787772' : '#63625d';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(angle) * 11, cy + Math.sin(angle) * 9.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#2d1e15';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 8.2, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e05b24';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 5.2 * flicker, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffcb57';
+  ctx.beginPath();
+  ctx.arc(cx + Math.sin(elapsedSec * 13) * 0.8, cy - 0.5, 2.8 * flicker, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Oak dining table & benches beside hearth
+  ctx.fillStyle = '#6e4b2c';
+  ctx.strokeStyle = '#362212';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(cx + 22, cy - 11, 34, 22);
+  ctx.strokeRect(cx + 22, cy - 11, 34, 22);
+  ctx.fillStyle = '#855d3a';
+  ctx.fillRect(cx + 24, cy - 17, 30, 4);
+  ctx.fillRect(cx + 24, cy + 13, 30, 4);
 }
 
 export function drawLanghaus(
@@ -119,72 +167,84 @@ export function drawLanghaus(
 
   ctx.fillStyle = '#5c4734';
   ctx.fillRect(ix, iy, iw, ih);
-
   ctx.strokeStyle = 'rgba(34, 23, 14, 0.35)';
   ctx.lineWidth = 1;
-  for (let py = iy + 10; py < iy + ih - 4; py += 10) {
+  for (let py = iy + 12; py < iy + ih - 4; py += 12) {
     ctx.beginPath();
     ctx.moveTo(ix + 4, py);
     ctx.lineTo(ix + iw - 4, py);
     ctx.stroke();
   }
 
-  // 6 sleeping berths (3 west, 3 east)
-  const berthW = 24;
-  const berthH = 14;
-  const leftX = ix + 10;
-  const rightX = ix + iw - 10 - berthW;
-  for (let row = 0; row < 3; row += 1) {
-    const by = iy + 10 + row * 24;
-    drawBerth(ctx, leftX, by, berthW, berthH, BLANKET_COLORS[row], false);
-    drawBerth(ctx, rightX, by, berthW, berthH, BLANKET_COLORS[row + 3], true);
+  // 6 sleeping berths (~1 x 1.6 tiles = 32 x 51 px) in living half with >1 tile central aisle
+  const berthW = TILE_SIZE;
+  const berthH = Math.round(TILE_SIZE * 1.6);
+  for (let col = 0; col < 3; col += 1) {
+    const bx = ix + 10 + col * 58;
+    drawBerth(ctx, bx, iy + 6, berthW, berthH, BLANKET_COLORS[col], true);
+    drawBerth(ctx, bx, iy + ih - 6 - berthH, berthW, berthH, BLANKET_COLORS[col + 3], false);
   }
 
-  // Wooden benches flanking the stone hearth
-  const cx = ix + iw * 0.5;
+  // Storage & utility partition on right side
+  const divX = ix + Math.round(iw * 0.62);
+  ctx.strokeStyle = '#3f2c1c';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(divX, iy + 6);
+  ctx.lineTo(divX, iy + ih * 0.38);
+  ctx.moveTo(divX, iy + ih * 0.65);
+  ctx.lineTo(divX, iy + ih - 6);
+  ctx.stroke();
+
+  ctx.fillStyle = '#735334';
+  ctx.fillRect(divX + 14, iy + 14, 24, 16);
+  ctx.fillStyle = '#4e3b25';
+  ctx.beginPath();
+  ctx.arc(divX + 52, iy + 24, 9, 0, Math.PI * 2);
+  ctx.arc(divX + 52, iy + ih - 24, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  const cx = ix + iw * 0.33;
   const cy = iy + ih * 0.5;
-  ctx.fillStyle = '#7b5535';
-  ctx.strokeStyle = '#382516';
-  ctx.lineWidth = 1;
-  ctx.fillRect(cx - 20, cy - 23, 40, 7);
-  ctx.strokeRect(cx - 20, cy - 23, 40, 7);
-  ctx.fillRect(cx - 20, cy + 16, 40, 7);
-  ctx.strokeRect(cx - 20, cy + 16, 40, 7);
+  drawStoneHearthAndTable(ctx, cx, cy, elapsedSec, b.x);
+  drawTimberWalls(ctx, ix, iy, iw, ih, 36);
+  drawLanghausRoof(ctx, ix, iy, iw, ih, ix + iw * 0.5, roofAlpha, isWinter);
+}
 
-  // Central stone hearth + animated fire
-  const flicker = 0.88 + Math.sin(elapsedSec * 9.5 + b.x) * 0.12;
-  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 32 * flicker);
-  glow.addColorStop(0, 'rgba(255, 174, 66, 0.45)');
-  glow.addColorStop(0.5, 'rgba(230, 112, 34, 0.18)');
-  glow.addColorStop(1, 'rgba(230, 112, 34, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 32 * flicker, 0, Math.PI * 2);
-  ctx.fill();
+export function drawCottage(
+  ctx: CanvasRenderingContext2D,
+  b: BuildingInstance,
+  roofAlpha: number,
+  season: SeasonId,
+  elapsedSec: number,
+): void {
+  const isWinter = season === 'winter';
+  const x = b.x * TILE_SIZE;
+  const y = b.y * TILE_SIZE;
+  const w = b.width * TILE_SIZE;
+  const h = b.height * TILE_SIZE;
+  const pad = 4;
+  const ix = x + pad;
+  const iy = y + pad;
+  const iw = w - pad * 2;
+  const ih = h - pad * 2;
 
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i / 8) * Math.PI * 2;
-    ctx.fillStyle = i % 2 === 0 ? '#787772' : '#63625d';
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(angle) * 9.5, cy + Math.sin(angle) * 8.5, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#2d1e15';
+  ctx.fillStyle = 'rgba(16, 11, 7, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 7.2, 6.2, 0, 0, Math.PI * 2);
+  ctx.roundRect(ix + 4, iy + 5, iw, ih, 4);
   ctx.fill();
+  ctx.fillStyle = '#5c4734';
+  ctx.fillRect(ix, iy, iw, ih);
 
-  ctx.fillStyle = '#e05b24';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 4.6 * flicker, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffcb57';
-  ctx.beginPath();
-  ctx.arc(cx + Math.sin(elapsedSec * 13) * 0.8, cy - 0.5, 2.6 * flicker, 0, Math.PI * 2);
-  ctx.fill();
+  const berthW = TILE_SIZE;
+  const berthH = Math.round(TILE_SIZE * 1.6);
+  drawBerth(ctx, ix + 10, iy + 6, berthW, berthH, BLANKET_COLORS[0], true);
+  drawBerth(ctx, ix + 68, iy + 6, berthW, berthH, BLANKET_COLORS[1], true);
+  drawBerth(ctx, ix + 10, iy + ih - 6 - berthH, berthW, berthH, BLANKET_COLORS[2], false);
 
-  drawTimberWalls(ctx, ix, iy, iw, ih, 22);
-  drawLanghausRoof(ctx, ix, iy, iw, ih, cx, roofAlpha, isWinter);
+  drawStoneHearthAndTable(ctx, ix + iw * 0.62, iy + ih * 0.58, elapsedSec, b.x + 3);
+  drawTimberWalls(ctx, ix, iy, iw, ih, 34);
+  drawLanghausRoof(ctx, ix, iy, iw, ih, ix + iw * 0.5, roofAlpha, isWinter);
 }
 
 export function drawSpeicher(

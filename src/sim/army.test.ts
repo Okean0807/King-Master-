@@ -247,7 +247,7 @@ test('callMilitia auto-assigns squad-4 & village rallyPoint, issues spare spears
     ...base,
     equipmentStock: { ...base.equipmentStock, spear: 3, roundShield: 2 },
     villagers: base.villagers.map((v, idx) =>
-      idx === 1 ? { ...v, role: 'woodcutter' as const, x: map.landmarks.clearingCenter.x - 10, y: map.landmarks.clearingCenter.y - 6 } : v,
+      idx === 1 ? { ...v, role: 'woodcutter' as const, x: map.landmarks.clearingCenter.x - 13, y: map.landmarks.clearingCenter.y + 1 } : v,
     ),
   };
 
@@ -271,7 +271,7 @@ test('callMilitia auto-assigns squad-4 & village rallyPoint, issues spare spears
   // Step simulation ticks -> villager marches directly toward rally formation slot
   const distStart = Math.hypot(tracked.x - sq4.rallyPoint.x, tracked.y - sq4.rallyPoint.y);
   let simState = mustered.settlement;
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 10; i += 1) {
     simState = stepVillagersAndConstruction(map, simState, 'spring', 0.4, 0.5, 5);
   }
   const movedTracked = simState.villagers.find((v) => v.id === tracked.id)!;

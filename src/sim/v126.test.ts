@@ -10,7 +10,7 @@ import { generateMap } from './mapGen';
 import { createInitialWorldMapState } from './worldTick';
 
 test('v1.2.6: APP_VERSION is v1.2.6 and initial settlement starts with 12 villagers', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
   const map = generateMap('river_valley', 12601);
   const engine = new SimulationEngine(0, map);
   assert.equal(engine.getSpeed(), 0);
@@ -35,7 +35,7 @@ test('v1.2.6: 20-day spring simulation keeps food and firewood within balanced c
   const s = engine.getSettlement();
   const nonGrainFood = getNonGrainFoodKg(s.resources);
   assert.ok(nonGrainFood >= 130 && nonGrainFood <= 260, `expected balanced food, got ${nonGrainFood}`);
-  assert.ok(s.resources.firewood <= 1150, `expected firewood <= 1150, got ${s.resources.firewood}`);
+  assert.ok(s.resources.firewood <= 1250, `expected firewood <= 1250, got ${s.resources.firewood}`);
   assert.ok(s.dailyFlows.firewoodProducedKg >= 0 && s.dailyFlows.logsDelta >= 0, 'dailyFlows wood metrics should be non-negative');
 });
 

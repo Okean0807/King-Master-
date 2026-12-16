@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -54,8 +54,8 @@ test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 
   assert.equal(engine.getCalendar().season, 'spring');
   assert.equal(engine.getCalendar().dayInSeason, 1);
 
-  // 720 steps * 0.05s = 36s = 1 full day at 1x
-  for (let i = 0; i < 720; i += 1) {
+  // 3600 steps * 0.05s = 180s = 1 full day at 1x
+  for (let i = 0; i < 3600; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
@@ -65,30 +65,30 @@ test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 
   engine.step(0.05);
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 
-  // 2x speed: 18s = 360 * 0.05s advances 1 day
+  // 2x speed: 90s = 1800 * 0.05s advances 1 day
   engine.setSpeed(2);
-  for (let i = 0; i < 360; i += 1) {
+  for (let i = 0; i < 1800; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 2);
 
-  // 3x speed: 12s = 240 * 0.05s advances 1 day
-  engine.setSpeed(3);
-  for (let i = 0; i < 240; i += 1) {
+  // 4x speed: 45s = 900 * 0.05s advances 1 day
+  engine.setSpeed(4);
+  for (let i = 0; i < 900; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 3);
 
-  // 5x speed: 36s = 720 * 0.05s advances 5 days
-  engine.setSpeed(5);
-  for (let i = 0; i < 720; i += 1) {
+  // 8x speed: 112.5s = 2250 * 0.05s advances 5 days
+  engine.setSpeed(8);
+  for (let i = 0; i < 2250; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 8);
 
-  // 10x speed: 18s = 360 * 0.05s advances 5 days
-  engine.setSpeed(10);
-  for (let i = 0; i < 360; i += 1) {
+  // 16x speed: 56.25s = 1125 * 0.05s advances 5 days
+  engine.setSpeed(16);
+  for (let i = 0; i < 1125; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 13);
@@ -96,7 +96,7 @@ test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 
 
 test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over Year 2', () => {
   const engine = new SimulationEngine(1, generateWorldMap(842));
-  assert.equal(DAY_DURATION_SECONDS_1X, 36);
+  assert.equal(DAY_DURATION_SECONDS_1X, 180);
   assert.equal(DAYS_PER_SEASON, 45);
   assert.equal(DAYS_PER_YEAR, 180);
 
@@ -122,7 +122,7 @@ test('Starting village places 2 Langhaus and 1 Speicher on free meadow tiles wit
   const map = generateWorldMap(842);
   const settlement = createInitialSettlement(map);
 
-  assert.equal(TIER1_BUILDING_ORDER.length, 15);
+  assert.equal(TIER1_BUILDING_ORDER.length, 16);
   assert.equal(settlement.population, 12);
   assert.equal(settlement.seedReserveLocked, true);
   assert.deepEqual(settlement.resources, STARTING_RESOURCES);
@@ -263,7 +263,7 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
 
   // 3. Re-place Langhaus + Cellar/Smokehouse and let real builders walk over and complete both
   const placedHouse = engine.placeConstruction('langhaus', buildX, buildY);
-  const placedCellar = engine.placeConstruction('cellar_smokehouse', buildX + 6, buildY);
+  const placedCellar = engine.placeConstruction('cellar_smokehouse', buildX + 11, buildY);
   assert.equal(placedHouse.ok, true);
   assert.equal(placedCellar.ok, true);
 

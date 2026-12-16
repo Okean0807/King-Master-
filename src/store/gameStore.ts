@@ -176,7 +176,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       clearTerrainCache();
       clearVillagePathsCache();
       clearWorldMapBordersCache();
-      const map = generateMap(biomeId, seed);
+      const mapSize = typeof startOrId === 'object' ? startOrId.mapSize : undefined;
+      const map = generateMap(biomeId, seed, mapSize, mapSize);
       const engine = new SimulationEngine(0, map, startOrId);
       const cal = engine.getCalendar();
       const nextSettlement = engine.getSettlement();

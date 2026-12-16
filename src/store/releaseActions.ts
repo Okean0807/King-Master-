@@ -79,11 +79,11 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
     closeDisasterModal: () => set({ disasterModalOpen: false }),
     startSkipToEvent: () => {
       const { engine } = get();
-      engine.setSpeed(10);
+      engine.setSpeed(16);
       set({
         settlement: engine.getSettlement(),
         calendar: engine.getCalendar(),
-        speed: 10,
+        speed: 16,
         skipToEventActive: true,
         skipToEventNotice: null,
       });
@@ -136,7 +136,7 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
     importSaveJsonAction: (rawJson): ActionResult => {
       const payload = deserializeSavePayload(rawJson);
       if (!payload) return { ok: false, reason: 'Некорректный или повреждённый JSON сохранения' };
-      const map = generateMap(payload.biomeId, payload.mapSeed);
+      const map = generateMap(payload.biomeId, payload.mapSeed, payload.mapSize, payload.mapSize);
       const engine = new SimulationEngine(payload.speed, map);
       engine.loadSaveState(payload);
       const cal = engine.getCalendar();

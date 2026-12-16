@@ -10,7 +10,7 @@ import { drawDayNightAndWeatherOverlay, drawFloodWaterOverlay, drawWorldDisaster
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
 import { spriteAtlas } from './spriteLoader';
-import { getOrBakeTerrainCanvas } from './terrainBaker';
+import { drawVisibleTerrainChunks } from './ChunkTerrainCache';
 import { drawCachedVillagePaths } from './villagePathsPainter';
 import { VillagerRenderer } from './VillagerRenderer';
 import { drawGroundLandmarks, drawRiverRipples, drawTacticalGrid, drawTileSelection } from './worldPropsPainter';
@@ -301,7 +301,6 @@ export class CanvasRenderer implements CameraInputTarget {
     const { map, calendar, engine, selectedTile, selectedBuildingId, selectedVillagerId, buildPlacement } = state;
     const settlement = engine.getSettlement();
     const palette = SEASON_PALETTES[calendar.season];
-    const terrainSurface = getOrBakeTerrainCanvas(map, calendar.season);
     const ctx = this.ctx;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -323,18 +322,14 @@ export class CanvasRenderer implements CameraInputTarget {
     const sy = Math.max(0, Math.floor(this.camY - halfH));
     const ex = Math.min(worldW, Math.ceil(this.camX + halfW));
     const ey = Math.min(worldH, Math.ceil(this.camY + halfH));
-    const sw = ex - sx;
-    const sh = ey - sy;
-
-    if (sw > 0 && sh > 0) {
-      ctx.drawImage(terrainSurface, sx, sy, sw, sh, sx, sy, sw, sh);
-    }
-    drawCachedVillagePaths(ctx, map, settlement.buildings, calendar.season);
 
     const minTx = Math.max(0, Math.floor(sx / TILE_SIZE));
     const maxTx = Math.min(map.width - 1, Math.ceil(ex / TILE_SIZE));
     const minTy = Math.max(0, Math.floor(sy / TILE_SIZE));
     const maxTy = Math.min(map.height - 1, Math.ceil(ey / TILE_SIZE));
+
+    drawVisibleTerrainChunks(ctx, map, calendar.season, minTx, maxTx, minTy, maxTy);
+    drawCachedVillagePaths(ctx, map, settlement.buildings, calendar.season);
 
     const liveCal = engine.getCalendar();
     const simTimeSec = (liveCal.totalDaysElapsed + liveCal.dayProgress) * DAY_DURATION_SECONDS_1X;

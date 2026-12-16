@@ -59,6 +59,7 @@ export interface SavePayload {
   readonly version: number;
   readonly savedAtIso: string;
   readonly mapSeed: number;
+  readonly mapSize?: number;
   readonly biomeId?: BiomeId;
   readonly totalTicks: number;
   readonly lastProcessedDay: number;
@@ -324,6 +325,7 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       version: SAVE_SCHEMA_VERSION,
       savedAtIso: typeof parsed.savedAtIso === 'string' ? parsed.savedAtIso : new Date(0).toISOString(),
       mapSeed,
+      mapSize: isFiniteNum(parsed.mapSize) && parsed.mapSize >= 96 ? Math.floor(parsed.mapSize) : 96,
       biomeId,
       totalTicks: Math.floor(parsed.totalTicks),
       lastProcessedDay: Math.floor(parsed.lastProcessedDay),

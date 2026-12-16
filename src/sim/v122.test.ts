@@ -14,9 +14,9 @@ import { createInitialSettlement } from './settlement';
 import { stepVillagersAndConstruction } from './villagers';
 
 test('v1.2.2 pace config: 18s per day at 1x, 10x speed available, and skip-to-event stops on triggers', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
   assert.ok(DAY_DURATION_SECONDS_1X >= 18);
-  assert.ok(SPEED_OPTIONS.includes(10));
+  assert.ok(SPEED_OPTIONS.includes(16));
 
   const map = generateMap('river_valley', 42);
   const engine = new SimulationEngine(undefined, map);

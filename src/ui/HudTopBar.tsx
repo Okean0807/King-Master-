@@ -67,15 +67,22 @@ export function HudTopBar({
         <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
           <div className="flex items-center gap-1.5" data-testid="calendar-readout" title={weatherTooltip}>
             {/* SVG Sun/Moon Dial */}
-            <svg viewBox="0 0 40 18" className="w-9 h-4 shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 40 18" className="w-7 sm:w-9 h-4 shrink-0" aria-hidden="true">
               <path d="M4 14 Q20 2 36 14" fill="none" stroke="#6e5a3b" strokeWidth="1.2" strokeDasharray="2 2" />
               <circle cx={arcX} cy={arcY} r="3.2" fill={dayNight.isNight ? '#c8d6f5' : '#f0c869'} />
             </svg>
             {dayNight.isNight ? <MoonSvgIcon className="w-3.5 h-3.5 shrink-0" /> : <SunSvgIcon className="w-3.5 h-3.5 shrink-0" />}
             <WeatherSvgIcon weather={weather} className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-display font-bold text-[11px] sm:text-xs text-[#f2ddb0] whitespace-nowrap">
+            <span className="font-display font-bold text-[10.5px] sm:text-xs text-[#f2ddb0] whitespace-nowrap">
               <span className="sm:hidden">{formatShortDate(calendar.totalDaysElapsed, settlement.startYear ?? 919)}</span>
               <span className="hidden sm:inline">{formatGameDate(calendar.totalDaysElapsed, settlement.startYear ?? 919)}</span>
+            </span>
+            <span
+              data-testid="day-phase-label"
+              className="text-[9.5px] sm:text-[11px] px-1 sm:px-1.5 py-0.5 bg-[#1b140e]/85 border border-[#5a4a37] rounded-[2px] text-[#e6c478] whitespace-nowrap"
+            >
+              <span className="sm:hidden">{dayNight.shortLabel}</span>
+              <span className="hidden sm:inline">{dayNight.label}</span>
             </span>
           </div>
 
@@ -90,7 +97,7 @@ export function HudTopBar({
                   data-testid={`speed-btn-${opt}`}
                   aria-pressed={active}
                   onClick={(e) => { setSpeed(opt); e.currentTarget.blur(); }}
-                  className={`btn-iron-carved min-w-[26px] sm:min-w-[28px] min-h-[26px] px-1 flex items-center justify-center font-mono-num text-[10px] font-bold cursor-pointer ${
+                  className={`btn-iron-carved min-w-[23px] sm:min-w-[28px] min-h-[26px] px-0.5 sm:px-1 flex items-center justify-center font-mono-num text-[10px] font-bold cursor-pointer ${
                     active ? 'btn-iron-carved-active' : ''
                   }`}
                 >
@@ -108,7 +115,7 @@ export function HudTopBar({
                 else startSkipToEvent();
                 e.currentTarget.blur();
               }}
-              className={`btn-iron-carved min-w-[26px] min-h-[26px] px-1 flex items-center justify-center font-mono-num text-[10px] font-bold cursor-pointer ${
+              className={`btn-iron-carved min-w-[23px] sm:min-w-[26px] min-h-[26px] px-0.5 sm:px-1 flex items-center justify-center font-mono-num text-[10px] font-bold cursor-pointer ${
                 skipToEventActive ? 'btn-iron-carved-active' : ''
               }`}
             >

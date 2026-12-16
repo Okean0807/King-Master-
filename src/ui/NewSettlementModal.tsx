@@ -8,13 +8,13 @@ import {
 import { DEFAULT_CULTURE_ID, type CultureId } from '../data/culturesConfig';
 import { DEFAULT_START_YEAR, START_YEAR_OPTIONS, type StartYearOption } from '../data/calendarConfig';
 import { DEFAULT_START_SITE_ID } from '../data/saxonyStartSites';
-import { APP_VERSION, TERRAIN_LIST, type TerrainType } from '../data/worldConfig';
+import { APP_VERSION, MAP_SIZE_PRESETS, MAP_WIDTH, TERRAIN_LIST, type MapSizePresetId, type TerrainType } from '../data/worldConfig';
 import { countTerrainTypes, generateMap, normalizeMapSeed } from '../sim/mapGen';
 import { useGameStore } from '../store/gameStore';
 import { CultureSelector } from './CultureSelector';
 import { SaxonyStartPicker } from './SaxonyStartPicker';
 
-const MINIMAP_SCALE = 2;
+const MINIMAP_SCALE = 1;
 
 const LEGEND_ITEMS: ReadonlyArray<{ readonly id: TerrainType; readonly label: string }> = [
   { id: 'meadow', label: 'Луг' },
@@ -44,8 +44,10 @@ export function NewSettlementModal() {
   const [selectedBiome, setSelectedBiome] = useState<BiomeId>(currentBiomeId);
   const [selectedCulture, setSelectedCulture] = useState<CultureId>(currentCulture);
   const [selectedStartYear, setSelectedStartYear] = useState<StartYearOption>(DEFAULT_START_YEAR);
+  const [selectedMapPreset, setSelectedMapPreset] = useState<MapSizePresetId>('normal');
   const [seedInput, setSeedInput] = useState<string>(String(currentMapSeed));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const selectedMapSize = MAP_SIZE_PRESETS[selectedMapPreset]?.size ?? MAP_WIDTH;
 
   useEffect(() => {
     if (isOpen) {
@@ -66,8 +68,8 @@ export function NewSettlementModal() {
   }, [seedInput, currentMapSeed]);
 
   const previewMap = useMemo(
-    () => (isOpen ? generateMap(selectedBiome, parsedSeed) : null),
-    [isOpen, selectedBiome, parsedSeed],
+    () => (isOpen ? generateMap(selectedBiome, parsedSeed, selectedMapSize, selectedMapSize) : null),
+    [isOpen, selectedBiome, parsedSeed, selectedMapSize],
   );
 
   const terrainStats = useMemo(() => {
@@ -90,7 +92,7 @@ export function NewSettlementModal() {
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    const { width, height, tiles, landmarks } = previewMap;
+    const { width, height, tiles, landmarks, castleHillBounds } = previewMap;
     const colorById = TERRAIN_LIST.map((t) => MINIMAP_TERRAIN_COLORS[t]);
     for (let y = 0; y < height; y += 1) {
       const row = y * width;
@@ -100,10 +102,16 @@ export function NewSettlementModal() {
       }
     }
 
+    if (castleHillBounds) {
+      ctx.strokeStyle = 'rgba(220, 198, 138, 0.78)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(castleHillBounds.x, castleHillBounds.y, castleHillBounds.width, castleHillBounds.height);
+    }
+
     ctx.strokeStyle = '#f5d27a';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(landmarks.clearingCenter.x * MINIMAP_SCALE + 1, landmarks.clearingCenter.y * MINIMAP_SCALE + 1, 8, 0, Math.PI * 2);
+    ctx.arc(landmarks.clearingCenter.x * MINIMAP_SCALE + 1, landmarks.clearingCenter.y * MINIMAP_SCALE + 1, 9, 0, Math.PI * 2);
     ctx.stroke();
 
     if (BIOMES_CONFIG[selectedBiome].hasRiver || BIOMES_CONFIG[selectedBiome].hasCoast) {
@@ -123,9 +131,14 @@ export function NewSettlementModal() {
         customCoords: customCoords ?? undefined,
         culture: selectedCulture,
         startYear: selectedStartYear,
+        mapSize: selectedMapSize,
       });
     } else {
-      foundNewSettlement(selectedBiome, parsedSeed, { culture: selectedCulture, startYear: selectedStartYear });
+      foundNewSettlement(selectedBiome, parsedSeed, {
+        culture: selectedCulture,
+        startYear: selectedStartYear,
+        mapSize: selectedMapSize,
+      });
     }
   };
 
@@ -148,7 +161,7 @@ export function NewSettlementModal() {
               Новое поселение — Народ, Биом и Карта
             </h2>
             <p className="text-[10px] sm:text-[11px] text-[#baa98a] font-mono-num truncate">
-              King-Master {APP_VERSION} · Саксония и пограничье 96×96 · Seed {parsedSeed}
+              King-Master {APP_VERSION} · Саксония и пограничье {selectedMapSize}×{selectedMapSize} · Seed {parsedSeed}
             </p>
           </div>
           <button
@@ -178,17 +191,27 @@ export function NewSettlementModal() {
 
         <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 inset-slot px-2.5 py-1.5 text-xs">
-            <span className="font-semibold text-[#d7ba78]">Год основания (эпоха):</span>
+            <span className="font-semibold text-[#d7ba78]">Год основания:</span>
             <div className="flex gap-1.5">
               {START_YEAR_OPTIONS.map((yr) => (
                 <button
-                  key={yr}
-                  type="button"
-                  data-testid={`start-year-${yr}`}
+                  key={yr} type="button" data-testid={`start-year-${yr}`}
                   onClick={() => setSelectedStartYear(yr)}
                   className={`btn-iron px-2 py-0.5 text-[11px] font-mono-num cursor-pointer ${selectedStartYear === yr ? 'btn-iron-active' : ''}`}
                 >
                   {yr} г.
+                </button>
+              ))}
+            </div>
+            <span className="font-semibold text-[#d7ba78]">Карта:</span>
+            <div className="flex gap-1">
+              {(['small', 'normal', 'large'] as const).map((pid) => (
+                <button
+                  key={pid} type="button" data-testid={`map-size-${pid}`}
+                  onClick={() => setSelectedMapPreset(pid)}
+                  className={`btn-iron px-2 py-0.5 text-[11px] font-mono-num cursor-pointer ${selectedMapPreset === pid ? 'btn-iron-active' : ''}`}
+                >
+                  {MAP_SIZE_PRESETS[pid].size}×{MAP_SIZE_PRESETS[pid].size}
                 </button>
               ))}
             </div>
@@ -256,11 +279,11 @@ export function NewSettlementModal() {
                     <span className="font-display font-bold uppercase tracking-wider text-[#c89b4b]">
                       Превью: {activeBiome.shortName}
                     </span>
-                    <span className="font-mono-num text-[#baa98a]">96×96</span>
+                    <span className="font-mono-num text-[#baa98a]">{selectedMapSize}×{selectedMapSize}</span>
                   </div>
 
                   <canvas
-                    ref={canvasRef} width={96 * MINIMAP_SCALE} height={96 * MINIMAP_SCALE}
+                    ref={canvasRef} width={selectedMapSize * MINIMAP_SCALE} height={selectedMapSize * MINIMAP_SCALE}
                     data-testid="minimap-preview-canvas"
                     className="w-[184px] h-[184px] border border-[#564c42] bg-[#14110e] [image-rendering:pixelated]"
                   />

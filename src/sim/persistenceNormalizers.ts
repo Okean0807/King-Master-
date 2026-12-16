@@ -184,6 +184,7 @@ export function normalizeVillager(raw: unknown): Villager | null {
     ...(raw.workPhase === 'to_site' || raw.workPhase === 'working' || raw.workPhase === 'hauling' || raw.workPhase === 'resting'
       ? { workPhase: raw.workPhase }
       : {}),
+    ...(isFiniteNum(raw.carriedBatch) ? { carriedBatch: Math.max(0, raw.carriedBatch) } : {}),
     ...(isFiniteNum(raw.workPhaseTimer) ? { workPhaseTimer: Math.max(0, raw.workPhaseTimer) } : {}),
     ...(raw.religion === 'christian' || raw.religion === 'norse_pagan' || raw.religion === 'slavic_pagan'
       ? { religion: raw.religion as ReligionId }

@@ -1,17 +1,23 @@
-export const APP_VERSION = 'v2.0.1';
+export const APP_VERSION = 'v2.1.0';
 
-export const MAP_WIDTH = 96;
-export const MAP_HEIGHT = 96;
+export const MAP_WIDTH = 160;
+export const MAP_HEIGHT = 160;
+export type MapSizePresetId = 'small' | 'normal' | 'large';
+export const MAP_SIZE_PRESETS: Record<MapSizePresetId, { readonly label: string; readonly size: number }> = {
+  small: { label: 'Малая (128×128)', size: 128 },
+  normal: { label: 'Обычная (160×160)', size: 160 },
+  large: { label: 'Большая (200×200)', size: 200 },
+};
 export const TILE_SIZE = 32;
 export const DEFAULT_MAP_SEED = 842;
 
 export const DAYS_PER_SEASON = 45;
 export const SEASONS_PER_YEAR = 4;
 export const DAYS_PER_YEAR = DAYS_PER_SEASON * SEASONS_PER_YEAR;
-export const DAY_DURATION_SECONDS_1X = 36;
+export const DAY_DURATION_SECONDS_1X = 180;
 export const FIXED_DT = 1 / 60;
 
-export const SPEED_OPTIONS = [0, 1, 2, 3, 5, 10] as const;
+export const SPEED_OPTIONS = [0, 1, 2, 4, 8, 16] as const;
 export type SimSpeed = (typeof SPEED_OPTIONS)[number];
 
 export const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'] as const;

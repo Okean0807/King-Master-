@@ -94,9 +94,15 @@ export function buildingWorkSpot(b: BuildingInstance, slotIdx: number): WorldPoi
     const col = slotIdx % 3;
     const row = Math.floor(slotIdx / 3) % 2;
     return {
-      x: b.x + 1.1 + col * 1.4,
-      y: b.y + (row === 0 ? 0.95 : b.height - 0.9),
+      x: b.x + 0.94 + col * 1.8125,
+      y: row === 0 ? b.y + 1.11 : b.y + b.height - 1.11,
     };
+  }
+  if (b.typeId === 'cottage') {
+    const idx = slotIdx % 3;
+    return idx < 2
+      ? { x: b.x + 0.94 + idx * 1.8125, y: b.y + 1.11 }
+      : { x: b.x + 0.94, y: b.y + b.height - 1.11 };
   }
   const sideAngle = ((slotIdx * 137) % 360) * (Math.PI / 180);
   const cx = b.x + b.width * 0.5;

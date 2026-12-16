@@ -6,30 +6,30 @@ import { SimulationEngine } from './engine';
 import { shouldAutoPauseOnEvent } from './fastForward';
 import { generateMap } from './mapGen';
 
-test('v1.2.4: calm 36s/day pace at 1x, 10x = 3.6s/day, and 2.2 tiles/sec human walk speed', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
-  assert.equal(DAY_DURATION_SECONDS_1X, 36);
-  assert.ok(SPEED_OPTIONS.includes(10));
-  assert.ok(VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec >= 2.1 && VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec <= 2.3);
+test('v1.2.4: calm pace at 1x (180s/day), 16x speed, and human walk speed', () => {
+  assert.equal(APP_VERSION, 'v2.1.0');
+  assert.equal(DAY_DURATION_SECONDS_1X, 180);
+  assert.ok(SPEED_OPTIONS.includes(16));
+  assert.ok(VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec >= 1.5 && VILLAGER_NEEDS_RULES.baseWalkSpeedTilesPerSec <= 2.3);
 
   const map = generateMap('river_valley', 842);
-  const engine = new SimulationEngine(10, map);
-  // 10x speed: 3.6s = 72 * 0.05s = 1 full day
-  for (let i = 0; i < 72; i += 1) {
+  const engine = new SimulationEngine(16, map);
+  // 16x speed: 11.25s = 225 * 0.05s = 1 full day
+  for (let i = 0; i < 225; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 });
 
-test('v1.2.4: over 1 full 36s day at 1x, villagers run work cycles, return home at night, and daily food/firewood stay normal', () => {
+test('v1.2.4: over 1 full 180s day at 1x, villagers run work cycles, return home at night, and daily food/firewood stay normal', () => {
   const map = generateMap('river_valley', 842);
   const engine = new SimulationEngine(1, map);
   const startRes = { ...engine.getSettlement().resources };
 
   let sawWorking = false;
   let sawHauling = false;
-  // Simulate 32 seconds (daytime + dusk) in 0.1s steps (within MAX_FRAME_DT)
-  for (let s = 0; s < 320; s += 1) {
+  // Simulate 148 seconds (daytime shifts) in 0.1s steps
+  for (let s = 0; s < 1480; s += 1) {
     engine.step(0.1);
     const vs = engine.getSettlement().villagers;
     if (vs.some((v) => v.workPhase === 'working')) sawWorking = true;
@@ -38,8 +38,8 @@ test('v1.2.4: over 1 full 36s day at 1x, villagers run work cycles, return home 
   assert.equal(sawWorking, true, 'Villagers should enter working phase');
   assert.equal(sawHauling, true, 'Villagers should enter hauling phase');
 
-  // Finish the remaining 4s of night -> dawn of Day 2
-  for (let s = 0; s < 40; s += 1) {
+  // Finish the remaining 32s of night -> dawn of Day 2
+  for (let s = 0; s < 320; s += 1) {
     engine.step(0.1);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);

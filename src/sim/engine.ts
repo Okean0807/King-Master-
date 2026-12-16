@@ -214,7 +214,7 @@ export class SimulationEngine {
   }
 
   public exportSaveState(savedAtIso = new Date().toISOString()): SavePayload {
-    return { version: SAVE_SCHEMA_VERSION, savedAtIso, mapSeed: this.map.seed, biomeId: this.map.biomeId, totalTicks: this.totalTicks, lastProcessedDay: this.lastProcessedDay, lastMealSlot: this.lastMealSlot, speed: this.speed, settlement: this.settlement };
+    return { version: SAVE_SCHEMA_VERSION, savedAtIso, mapSeed: this.map.seed, mapSize: this.map.width, biomeId: this.map.biomeId, totalTicks: this.totalTicks, lastProcessedDay: this.lastProcessedDay, lastMealSlot: this.lastMealSlot, speed: this.speed, settlement: this.settlement };
   }
   public loadSaveState(payload: SavePayload): void {
     this.accumulator = 0; this.totalTicks = payload.totalTicks; this.lastProcessedDay = payload.lastProcessedDay;

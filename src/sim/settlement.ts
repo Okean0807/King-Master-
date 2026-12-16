@@ -86,7 +86,7 @@ export interface SettlementEventLogEntry {
 export interface SettlementStartOptions {
   readonly startSiteId?: string;
   readonly customCoords?: { readonly x: number; readonly y: number };
-  readonly culture?: CultureId; readonly startYear?: number;
+  readonly culture?: CultureId; readonly startYear?: number; readonly mapSize?: number;
 }
 
 export interface SettlementState {
@@ -212,11 +212,11 @@ export function placeStartingVillage(map: WorldMap): readonly BuildingInstance[]
   const placed: BuildingInstance[] = [];
   const lang = BUILDINGS_CONFIG.langhaus;
   const spCfg = BUILDINGS_CONFIG.speicher;
-  const h1 = findSpotNear(map, placed, c.x - 6, c.y - 4, lang.width, lang.height);
+  const h1 = findSpotNear(map, placed, c.x - 11, c.y - 7, lang.width, lang.height);
   placed.push({ id: 'langhaus-1', typeId: 'langhaus', x: h1.x, y: h1.y, width: lang.width, height: lang.height, label: 'Длинный дом I', occupants: 6, status: 'completed', progress: 1 });
-  const h2 = findSpotNear(map, placed, c.x + 2, c.y - 4, lang.width, lang.height);
+  const h2 = findSpotNear(map, placed, c.x + 1, c.y - 7, lang.width, lang.height);
   placed.push({ id: 'langhaus-2', typeId: 'langhaus', x: h2.x, y: h2.y, width: lang.width, height: lang.height, label: 'Длинный дом II', occupants: 6, status: 'completed', progress: 1 });
-  const sp = findSpotNear(map, placed, c.x - 2, c.y + 2, spCfg.width, spCfg.height);
+  const sp = findSpotNear(map, placed, c.x - 4, c.y + 2, spCfg.width, spCfg.height);
   placed.push({ id: 'speicher-1', typeId: 'speicher', x: sp.x, y: sp.y, width: spCfg.width, height: spCfg.height, label: 'Амбар', occupants: 0, status: 'completed', progress: 1 });
   return placed;
 }

@@ -36,14 +36,14 @@ function makeBuilding(id: string, typeId: BuildingInstance['typeId'], x: number,
 }
 
 test('v0.7.1.2: APP_VERSION is v0.7.1.2 and seasonal daylight is longer in summer than winter', () => {
-  assert.equal(APP_VERSION, 'v2.0.1');
+  assert.equal(APP_VERSION, 'v2.1.0');
 
   const summerMid = getDayNightState('summer', 0.65);
   const winterMid = getDayNightState('winter', 0.65);
-  assert.equal(summerMid.phase, 'day');
-  assert.equal(winterMid.phase, 'night');
+  assert.equal(summerMid.phase, 'afternoon_shift');
+  assert.equal(winterMid.isNight, true);
   assert.ok(summerMid.daylightFraction > winterMid.daylightFraction, 'Summer daylight must exceed winter daylight');
-  assert.ok(summerMid.nightFraction <= 0.25 && winterMid.nightFraction >= 0.42, 'Summer night ~22%, winter night ~45%');
+  assert.ok(summerMid.nightFraction <= 0.25 && winterMid.nightFraction >= 0.35, 'Summer night ~19%, winter night ~38%');
   assert.equal(winterMid.winterNightFirewoodMultiplier, 1.25);
   assert.equal(summerMid.winterNightFirewoodMultiplier, 1);
 
@@ -252,7 +252,7 @@ test('v0.7.1.1: Landslide spawns 4x4-5x5 rubble on ANY biome, blocks path, and b
   }));
   slideState = { ...slideState, villagers: crew };
   for (let i = 0; i < 12; i += 1) {
-    slideState = stepVillagersAndConstruction(rockyMap, slideState, 'autumn', 0.35, 10, 100);
+    slideState = stepVillagersAndConstruction(rockyMap, slideState, 'autumn', 0.35, 40, 100);
   }
   assert.equal(isStoneMiningBlocked(slideState), false, 'Builders/laborers must clear the landslide');
   assert.equal(slideState.resources.stone, s0.resources.stone + 220);

@@ -30,8 +30,8 @@ test('Dev tier & construction tools unlock Tier 2 without cost, finish all sites
 
   // 2. Give building resources and place two sites normally, then finishAllConstructions
   engine.applySettlementTransform((s, cal) => addBuildingResourcesState(s, cal.totalDaysElapsed + 1));
-  const p1 = engine.placeConstruction('smithy', cx - 10, cy + 7, false);
-  const p2 = engine.placeConstruction('barn', cx - 4, cy + 7, false);
+  const p1 = engine.placeConstruction('smithy', cx - 12, cy + 8, false);
+  const p2 = engine.placeConstruction('barn', cx + 2, cy + 8, false);
   assert.equal(p1.ok, true);
   assert.equal(p2.ok, true);
   assert.equal(
@@ -52,7 +52,7 @@ test('Dev tier & construction tools unlock Tier 2 without cost, finish all sites
   );
 
   // 3. instantBuild completes a newly placed field immediately and registers its field plot
-  const instantField = engine.placeConstruction('field', cx + 3, cy + 7, true);
+  const instantField = engine.placeConstruction('field', cx - 12, cy + 2, true);
   assert.equal(instantField.ok, true);
   if (!instantField.ok) return;
   assert.equal(instantField.building.status, 'completed');

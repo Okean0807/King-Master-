@@ -320,7 +320,7 @@ export const VILLAGER_NEEDS_RULES = {
     winter: 58,
   },
   winterNoWarmClothesMultiplier: 2.5,
-  baseWalkSpeedTilesPerSec: 2.2,
+  baseWalkSpeedTilesPerSec: 1.6,
   nightStartProgress: 0.74,
   nightEndProgress: 0.0,
 } as const;
