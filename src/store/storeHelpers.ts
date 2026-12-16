@@ -1,4 +1,5 @@
 import type { SquadStanceId } from '../data/armyConfig';
+import type { CourtSlice } from './courtActions';
 import type { EspionageSlice } from './espionageActions';
 import { DEFAULT_BIOME_ID, type BiomeId } from '../data/biomesConfig';
 import type { BuildingTypeId } from '../data/buildingsConfig';
@@ -44,7 +45,7 @@ export interface BuildPlacementState {
   readonly fieldHeight: number;
 }
 
-export interface GameStoreState extends EspionageSlice {
+export interface GameStoreState extends EspionageSlice, CourtSlice {
   readonly phase: GamePhase;
   readonly map: WorldMap;
   readonly mapSeed: number;

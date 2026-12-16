@@ -3,7 +3,7 @@ import { SAXONY_FACTIONS, SAXONY_NODES, SAXONY_NODE_BY_ID, WORLD_AGENT_RULES, ty
 import { getCapitalNodeCoords, getStartSiteById } from '../data/saxonyStartSites';
 import type { SeasonId } from '../data/worldConfig';
 import { getCultureBoatSpeedMult, getCultureFactionRelationOffset } from './cultureModifiers';
-import { normalizeIntelByNode } from './deepTradePersistence';
+import { normalizeAiWars, normalizeIntelByNode } from './deepTradePersistence';
 import { buildInitialIntelByNode } from './espionage';
 import type { SettlementState } from './settlement';
 import { stepVassalsSeasonal, type VassalGovernor, type VassalTributeRate } from './vassals';
@@ -80,6 +80,8 @@ export interface WorldMapState {
   readonly weatherFronts?: readonly WeatherFront[];
   readonly nextDeserterWaveDay?: number;
   readonly intelByNode?: Readonly<Record<string, import('./espionage').NodeIntelState>>;
+  readonly aiWars?: readonly import('./aiWars').AiWarRecord[];
+  readonly nextAiWarCheckDay?: number;
 }
 
 function clamp(v: number, min: number, max: number): number { return Math.max(min, Math.min(max, v)); }
@@ -338,5 +340,7 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
     weatherFronts: normalizeWeatherFronts(raw.weatherFronts, seed),
     nextDeserterWaveDay: Math.max(1, Math.floor(num(raw.nextDeserterWaveDay, 12))),
     intelByNode: normalizeIntelByNode(raw.intelByNode, buildInitialIntelByNode(nodes, capCoords, 1)),
+    aiWars: normalizeAiWars(raw.aiWars),
+    nextAiWarCheckDay: Math.max(1, Math.floor(num(raw.nextAiWarCheckDay, 20))),
   };
 }

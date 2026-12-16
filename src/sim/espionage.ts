@@ -5,7 +5,7 @@ import {
   type SpyMissionId,
 } from '../data/espionageConfig';
 import { SAXONY_NODES, SAXONY_NODE_BY_ID } from '../data/saxonyMapConfig';
-import { appendEventLogs, round2 } from './economyHelpers';
+import { getCourtBonuses } from './court'; import { appendEventLogs, round2 } from './economyHelpers';
 import type { SettlementState } from './settlement';
 import type { Villager } from './villagers';
 import {
@@ -135,12 +135,10 @@ export function revealNodeAndNeighbors(
 }
 
 export function computeSpyMissionChance(
-  villager: Villager | undefined,
-  missionId: SpyMissionId,
-  isInfiltrated: boolean,
+  villager: Villager | undefined, missionId: SpyMissionId, isInfiltrated: boolean, courtBonus = 0,
 ): number {
   const cfg = SPY_MISSIONS[missionId];
-  let bonus = 0;
+  let bonus = courtBonus;
   if (villager) {
     bonus += (villager.skills.hunting - 2) * 0.025;
     bonus += (villager.skills.craft - 2) * 0.015;
@@ -248,7 +246,7 @@ export function resolveSpyMissionArrival(
   const mCfg = SPY_MISSIONS[missionId];
   const spy = agent.spyVillagerId ? settlement.villagers.find((v) => v.id === agent.spyVillagerId) : undefined;
   const curIntel = intelByNode[cfg.id] ?? { level: 'unknown', lastUpdatedDay: 0, scoutedUntilDay: 0, infiltratedUntilDay: 0, sabotageBonusUntilDay: 0 };
-  const chance = computeSpyMissionChance(spy, missionId, curIntel.infiltratedUntilDay >= dayNumber);
+  const chance = computeSpyMissionChance(spy, missionId, curIntel.infiltratedUntilDay >= dayNumber, getCourtBonuses(settlement).spymasterMissionBonus);
   const roll = detRoll(seed + dayNumber * 31, cfg.x + cfg.y + missionId.length);
 
   if (roll <= chance) {

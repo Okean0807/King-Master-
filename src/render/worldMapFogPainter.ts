@@ -38,4 +38,42 @@ export function drawWorldMapFogOfWar(
   ctx.fillStyle = 'rgba(0,0,0,0)';
   ctx.fillRect(cap.x, cap.y, 0, 0);
   ctx.restore();
+  drawAiWarCrossedSwords(ctx, worldMap);
+}
+
+export function drawAiWarCrossedSwords(
+  ctx: CanvasRenderingContext2D,
+  worldMap: WorldMapState,
+): void {
+  const wars = worldMap.aiWars ?? [];
+  if (wars.length === 0) return;
+  ctx.save();
+  for (const w of wars) {
+    const a = SAXONY_NODES.find((c) => c.id === w.attackerNodeId);
+    const d = SAXONY_NODES.find((c) => c.id === w.defenderNodeId);
+    if (!a || !d) continue;
+    ctx.strokeStyle = 'rgba(184, 56, 44, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(d.x, d.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const pt of [a, d]) {
+      ctx.fillStyle = '#3b1512';
+      ctx.strokeStyle = '#e67864';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(pt.x + 14, pt.y - 14, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd5c8';
+      ctx.font = 'bold 10px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚔', pt.x + 14, pt.y - 14);
+    }
+  }
+  ctx.restore();
 }

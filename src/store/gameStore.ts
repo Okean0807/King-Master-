@@ -16,7 +16,7 @@ import type { SettlementState } from '../sim/settlement';
 import { createDevActions } from './devActions';
 import { createDeepTradeActions } from './deepTradeActions';
 import { createDynastyActions } from './dynastyActions';
-import { createEspionageActions } from './espionageActions';
+import { createCourtActions } from './courtActions'; import { createEspionageActions } from './espionageActions';
 import { createExpeditionBattleActions } from './expeditionBattleActions';
 import { createRaidActions } from './raidActions';
 import { createReligionActions } from './religionActions';
@@ -344,6 +344,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     ...createWorldMapActions(set, get),
     ...createReligionActions(set, get, applyEngineResult),
     ...createDeepTradeActions(set, get),
-    ...createExpeditionBattleActions(set, get), ...createEspionageActions(set, get),
+    ...createExpeditionBattleActions(set, get), ...createEspionageActions(set, get), ...createCourtActions(set, get),
   };
 });

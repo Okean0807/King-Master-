@@ -19,7 +19,7 @@ import {
 } from './worldWeather';
 
 test('v0.7.1.3: APP_VERSION is v0.7.1.3, rain front raises soilMoisture to regional flood (>=82) & spring snowmelt boosts moisture', () => {
-  assert.equal(APP_VERSION, 'v0.9.2');
+  assert.equal(APP_VERSION, 'v0.9.3');
   const map = generateMap('river_valley', 842);
   const engine = new SimulationEngine(1, map);
   const s0 = engine.getSettlement();

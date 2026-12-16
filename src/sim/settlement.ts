@@ -156,13 +156,11 @@ export interface SettlementState {
   readonly religionUnrestUntilDay?: number;
   readonly bishopPunitiveRaidDay?: number;
   readonly deepTrade?: DeepTradeState;
-  readonly prisoners?: readonly PrisonerRecord[];
-  readonly capturedSpies?: readonly import('./espionage').CapturedSpyRecord[];
-  readonly counterIntel?: import('./counterIntel').CounterIntelState;
-  readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null;
-  readonly activeExpeditionBattle?: ExpeditionBattleState | null;
-  readonly stats: SettlementYearStats;
-  readonly outcome: GameOutcomeState;
+  readonly prisoners?: readonly PrisonerRecord[]; readonly capturedSpies?: readonly import('./espionage').CapturedSpyRecord[];
+  readonly counterIntel?: import('./counterIntel').CounterIntelState; readonly court?: import('./court').CourtState;
+  readonly nobleVisits?: import('./nobleVisits').NobleVisitsState; readonly playerVassal?: import('./vassalPlayer').PlayerVassalState;
+  readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
+  readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }
 
 function round2(value: number): number {

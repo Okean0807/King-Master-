@@ -38,7 +38,10 @@ import { createInitialTradeChannels } from './trade';
 import {
   normalizeCapturedSpies,
   normalizeCounterIntelState,
+  normalizeCourtState,
   normalizeDeepTradeState,
+  normalizeNobleVisitsState,
+  normalizePlayerVassalState,
   normalizePrisoners,
 } from './deepTradePersistence';
 import { normalizeWorldMapState } from './worldTick';
@@ -293,6 +296,9 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       prisoners: normalizePrisoners(s.prisoners),
       capturedSpies: normalizeCapturedSpies(s.capturedSpies),
       counterIntel: normalizeCounterIntelState(s.counterIntel),
+      court: normalizeCourtState(s.court),
+      nobleVisits: normalizeNobleVisitsState(s.nobleVisits),
+      playerVassal: normalizePlayerVassalState(s.playerVassal),
       pendingExpeditionEncounter: null,
       activeExpeditionBattle: null,
       stats,

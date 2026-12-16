@@ -8,6 +8,7 @@ import { getAgeStageMeta, getPrimaryHeir, getRulerModifiers } from '../sim/dynas
 import { getSettlementReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
 import { DynastyPortrait } from './DynastyPortrait';
+import { CourtTab } from './CourtTab';
 
 const MENTOR_ORDER: readonly MentorPathId[] = ['voevoda', 'master', 'cleric'];
 
@@ -26,6 +27,7 @@ export function DynastyModal() {
   const toggleReligionModal = useGameStore((s) => s.toggleReligionModal);
 
   const [matchmakingOpen, setMatchmakingOpen] = useState(false);
+  const [tab, setTab] = useState<'dynasty' | 'court'>('dynasty');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   if (!open || !settlement.dynasty) return null;
@@ -78,6 +80,11 @@ export function DynastyModal() {
           </div>
         </div>
 
+        <div className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#19120c] border-b border-[#4a3723] shrink-0">
+          <button type="button" data-testid="dynasty-tab-dynasty" onClick={() => setTab('dynasty')} className={`btn-iron px-2.5 py-1 text-xs cursor-pointer ${tab === 'dynasty' ? 'btn-iron-active' : ''}`}>Династия и Наследники</button>
+          <button type="button" data-testid="dynasty-tab-court" onClick={() => setTab('court')} className={`btn-iron px-2.5 py-1 text-xs cursor-pointer ${tab === 'court' ? 'btn-iron-active' : ''}`}>Ближний круг (Двор)</button>
+        </div>
+
         <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-3 sm:p-4 space-y-3">
           {feedback && (
             <div className="inset-slot !border-[#8c6223] bg-[#241b11] px-2.5 py-1.5 text-xs text-[#f0d9a3]" data-testid="dynasty-feedback">
@@ -85,6 +92,10 @@ export function DynastyModal() {
             </div>
           )}
 
+          {tab === 'court' ? (
+            <CourtTab settlement={settlement} onFeedback={setFeedback} />
+          ) : (
+            <>
           {/* Block 1: Ruler, Regent & Spouse */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-display font-bold uppercase tracking-wider text-[#c89b4b]">
@@ -322,6 +333,8 @@ export function DynastyModal() {
               ))}
             </div>
           </section>
+            </>
+          )}
         </div>
       </div>
     </div>

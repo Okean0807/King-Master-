@@ -41,7 +41,7 @@ import { stepDynamicPricesDaily } from './deepTrade';
 import { stepTradeFairsDaily } from './tradeFairs';
 import { stepWorldAgentsDaily } from './worldAgents';
 import { stepWorldMapDaily } from './worldTick';
-import { stepCounterIntelDaily } from './counterIntel';
+import { stepCounterIntelDaily } from './counterIntel'; import { stepV093SystemsDaily } from './courtDailyStep';
 
 export interface CalendarState {
   readonly year: number;
@@ -318,8 +318,8 @@ export class SimulationEngine {
       const afterWorld = stepWorldMapDaily(evtStep.settlement, seasonOfDay, this.lastProcessedDay, this.map.seed);
       const afterEnv = stepEnvironmentDaily(this.map, afterWorld, seasonOfDay, this.lastProcessedDay);
       const afterTrade = stepCaravanEscortDaily(stepTradeFairsDaily(stepDynamicPricesDaily(afterEnv), seasonOfDay, dayOfYear, this.lastProcessedDay, isSeasonRollover), this.lastProcessedDay, this.map.seed);
-      this.settlement = stepCounterIntelDaily(stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay, true), this.lastProcessedDay), this.lastProcessedDay, this.map.seed);
-      if (raidStep.raidArrived || evtStep.eventTriggered || this.settlement.pendingExpeditionEncounter || this.settlement.counterIntel?.pendingSpyEvent) this.setSpeed(0);
+      this.settlement = stepV093SystemsDaily(stepCounterIntelDaily(stepVillagerProgressionDaily(stepWorldAgentsDaily(afterTrade, seasonOfDay, this.lastProcessedDay, yearOfDay, true), this.lastProcessedDay), this.lastProcessedDay, this.map.seed), seasonOfDay, this.lastProcessedDay, yearOfDay, isSeasonRollover, this.map.seed);
+      if (raidStep.raidArrived || evtStep.eventTriggered || this.settlement.pendingExpeditionEncounter || this.settlement.counterIntel?.pendingSpyEvent || this.settlement.nobleVisits?.pendingVisit || this.settlement.playerVassal?.pendingBendKnee) this.setSpeed(0);
     }
     const cal = this.getCalendar();
     this.settlement = syncMerchantsForDay(this.settlement, cal.year, cal.season, cal.dayOfYear, cal.totalDaysElapsed + 1);

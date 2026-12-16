@@ -21,6 +21,7 @@ import { isOnMilitaryDuty, syncSquadBannerBearers } from './squads';
 import { reassignHomesAndSyncOccupants, type Villager } from './villagers';
 import { getWatchtowerEffects } from './watchtower';
 import { capturePrisonersFromBattle } from './prisonersDeep';
+import { applyRaidOutcomeVassalEffect } from './vassalPlayer';
 
 export interface FighterCombatProfile {
   readonly attack: number;
@@ -222,6 +223,7 @@ export function finalizeRaidBattle(
     const cap = Array.from({ length: prisonersCount }, () => ({ combatSkill: 3, isNoble: false, routed: true }));
     afterBattle = capturePrisonersFromBattle(afterBattle, cap, faction, cfg.title, dayNumber, dayNumber * 13).settlement;
   }
+  afterBattle = applyRaidOutcomeVassalEffect(afterBattle, raid.type, outcome, afterBattle.villagers.some((v) => isOnMilitaryDuty(afterBattle, v)), dayNumber);
   if (deadVillagers.length === 0) return afterBattle;
   const withChronicle = recordClanBatchEvents(
     afterBattle,

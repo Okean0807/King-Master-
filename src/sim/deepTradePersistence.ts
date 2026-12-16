@@ -97,3 +97,44 @@ export function normalizeCounterIntelState(raw: unknown): import('./counterIntel
     totalSabotages: Math.max(0, Math.floor(num(raw.totalSabotages, 0))),
   };
 }
+
+export function normalizeCourtState(raw: unknown): import('./court').CourtState {
+  if (!isRec(raw) || !isRec(raw.advisors)) return { advisors: {} };
+  const advisors: Record<string, import('./court').CourtAdvisorEntry> = {};
+  for (const oid of ['marshal', 'steward', 'spymaster', 'chaplain'] as const) {
+    const a = raw.advisors[oid];
+    if (!isRec(a) || typeof a.villagerId !== 'string' || typeof a.name !== 'string') continue;
+    advisors[oid] = {
+      officeId: oid,
+      villagerId: a.villagerId,
+      name: a.name,
+      loyalty: Math.max(0, Math.min(100, Math.round(num(a.loyalty, 65)))),
+      appointedDay: Math.max(1, Math.floor(num(a.appointedDay, 1))),
+    };
+  }
+  return { advisors };
+}
+
+export function normalizeNobleVisitsState(raw: unknown): import('./nobleVisits').NobleVisitsState {
+  if (!isRec(raw)) return { nextVisitDay: 30, pendingVisit: null };
+  return { nextVisitDay: Math.max(1, Math.floor(num(raw.nextVisitDay, 30))), pendingVisit: null };
+}
+
+export function normalizePlayerVassalState(raw: unknown): import('./vassalPlayer').PlayerVassalState {
+  if (!isRec(raw)) return { overlordNodeId: null, overlordName: null, vassalSinceDay: 0, lastTributeDay: 0, pendingBendKnee: null, rebellionActive: false };
+  return {
+    overlordNodeId: typeof raw.overlordNodeId === 'string' ? raw.overlordNodeId : null,
+    overlordName: typeof raw.overlordName === 'string' ? raw.overlordName : null,
+    vassalSinceDay: Math.max(0, Math.floor(num(raw.vassalSinceDay, 0))),
+    lastTributeDay: Math.max(0, Math.floor(num(raw.lastTributeDay, 0))),
+    pendingBendKnee: null,
+    rebellionActive: Boolean(raw.rebellionActive),
+  };
+}
+
+export function normalizeAiWars(raw: unknown): readonly import('./aiWars').AiWarRecord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((w): w is import('./aiWars').AiWarRecord => isRec(w) && typeof w.id === 'string' && typeof w.attackerNodeId === 'string' && typeof w.defenderNodeId === 'string')
+    .slice(0, 4);
+}

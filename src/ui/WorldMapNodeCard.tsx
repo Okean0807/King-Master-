@@ -21,6 +21,7 @@ import {
 } from '../sim/worldTick';
 import { formatNodeWeatherSummary } from '../sim/worldWeather';
 import { useGameStore } from '../store/gameStore';
+import { isNodeAtAiWar } from '../sim/aiWars';
 import { getEffectiveNodeIntel } from '../sim/espionage';
 import { WorldMapBishopSection } from './WorldMapBishopSection';
 import { WorldMapEspionageSection } from './WorldMapEspionageSection';
@@ -135,6 +136,12 @@ export function WorldMapNodeCard({
         </div>
       )}
 
+      {!isCapital && isNodeAtAiWar(settlement, nodeId) && (
+        <div className="bg-[#381a15] border border-[#9b4837] rounded px-2 py-1.5 flex items-center justify-between gap-1.5 text-[11px]" data-testid="wm-ai-war-box">
+          <span className="text-[#ffb9a8] truncate">⚔ Война с {isNodeAtAiWar(settlement, nodeId)!.attackerNodeId === nodeId ? isNodeAtAiWar(settlement, nodeId)!.defenderName : isNodeAtAiWar(settlement, nodeId)!.attackerName}</span>
+          <button type="button" data-testid="wm-support-war-btn" onClick={() => runAction(useGameStore.getState().supportAiWarAction(nodeId), `Отправлена поддержка ${cfg.name}`)} className="btn-iron px-2 py-0.5 text-[10px] shrink-0 cursor-pointer">Поддержать (40 пф.)</button>
+        </div>
+      )}
       {!isCapital && (
         <WorldMapBishopSection cfg={cfg} settlement={settlement} onFeedback={(ok, text) => setFeedback({ ok, text })} />
       )}

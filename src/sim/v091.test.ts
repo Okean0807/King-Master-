@@ -24,7 +24,7 @@ import {
 import { createInitialSettlement } from './settlement';
 
 test('v0.9.1: APP_VERSION and temporary 48x36 expedition battlefield without mutating capital map', () => {
-  assert.equal(APP_VERSION, 'v0.9.2');
+  assert.equal(APP_VERSION, 'v0.9.3');
   const map = generateMap('river_valley', 842);
   const beforeTile = map.tiles[10 * map.width + 10];
   let s = createInitialSettlement(map);

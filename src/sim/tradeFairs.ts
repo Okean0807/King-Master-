@@ -7,6 +7,7 @@ import {
 } from '../data/deepTradeConfig';
 import { DAYS_PER_SEASON, type SeasonId } from '../data/worldConfig';
 import { appendDynastyChronicle } from './dynastyTypes';
+import { getCourtBonuses } from './court';
 import { appendEventLogs, hasCompletedBuilding, round2 } from './economyHelpers';
 import { getDeepTradeState } from './deepTrade';
 import type { JahrmarktState } from './deepTradeTypes';
@@ -85,7 +86,11 @@ export function launchJahrmarkt(
     settlement.settlementTier * 7 +
     (hasCustoms ? 18 : 0) +
     repBonus;
-  const tollPf = Math.max(DEEP_TRADE_RULES.fairBaseTollPf, Math.min(DEEP_TRADE_RULES.fairMaxTollPf, rawToll));
+  const tollMult = getCourtBonuses(settlement).stewardFairIncomeMult;
+  const tollPf = Math.max(
+    DEEP_TRADE_RULES.fairBaseTollPf,
+    Math.min(Math.round(DEEP_TRADE_RULES.fairMaxTollPf * 1.25), Math.round(rawToll * tollMult)),
+  );
   const seasonLabel = season === 'summer' ? 'Летняя ярмарка' : season === 'autumn' ? 'Осенняя ярмарка' : 'Внеочередная ярмарка';
   const fair: JahrmarktState = {
     active: true,

@@ -218,7 +218,7 @@ export function WorldMapModal() {
             Саксония
           </span>
           <span className="text-[11px] text-[#d9c8a3] font-mono-num whitespace-nowrap shrink-0">
-            {SEASON_PALETTES[calendar.season].label}, д.{calendar.dayInSeason} · ⛵{boatsCount} · ⚑{worldMap.agents.length}
+            {SEASON_PALETTES[calendar.season].label}, д.{calendar.dayInSeason} · ⛵{boatsCount} · ⚑{worldMap.agents.length}{(worldMap.aiWars?.length ?? 0) > 0 ? ` · ⚔${worldMap.aiWars!.length}` : ''}
           </span>
           {isWinter && (
             <span className="px-1.5 py-0.5 rounded bg-[#233a4a] border border-[#6ca8cf] text-[10px] text-[#d3eefc] font-semibold whitespace-nowrap shrink-0">

@@ -3,6 +3,7 @@ import type { ResourceInventory } from '../data/resourcesConfig';
 import { SAXONY_NODE_BY_ID, type SaxonyRegionId } from '../data/saxonyMapConfig';
 import { TRADE_GOODS, getMerchantLotPrices, type MerchantChannelId, type TradeGoodId } from '../data/tradeConfig';
 import type { SeasonId } from '../data/worldConfig';
+import { getAiWarPriceMultiplier } from './aiWars';
 import { appendEventLogs, round2 } from './economyHelpers';
 import type { SettlementState } from './settlement';
 import { createInitialDeepTradeState, type DeepTradeState, type RegionalPriceMultipliers } from './deepTradeTypes';
@@ -222,9 +223,10 @@ export function stepDynamicPricesDaily(settlement: SettlementState): SettlementS
   const nextPrices: Record<SaxonyRegionId, RegionalPriceMultipliers> = { ...dt.regionalPrices };
   for (const reg of Object.keys(nextPrices) as SaxonyRegionId[]) {
     const cur = nextPrices[reg];
-    const targetSalt = saltCrisis ? (reg === 'ostphalia' || reg === 'engern' ? 2.1 : 1.85) : 1.0;
-    const targetGrain = isDrought ? (reg === 'engern' || reg === 'westphalia' ? 1.9 : 1.65) : 1.0;
-    const targetIron = ironCrisis ? (reg === 'ostphalia' || reg === 'engern' ? 1.7 : 1.55) : 1.0;
+    const warMult = getAiWarPriceMultiplier(settlement, reg);
+    const targetSalt = (saltCrisis ? (reg === 'ostphalia' || reg === 'engern' ? 2.1 : 1.85) : 1.0) * warMult;
+    const targetGrain = (isDrought ? (reg === 'engern' || reg === 'westphalia' ? 1.9 : 1.65) : 1.0) * warMult;
+    const targetIron = (ironCrisis ? (reg === 'ostphalia' || reg === 'engern' ? 1.7 : 1.55) : 1.0) * warMult;
     const stepVal = (c: number, t: number) => clamp(Math.round((c + (t - c) * 0.35) * 100) / 100, DEEP_TRADE_RULES.priceMinMult, DEEP_TRADE_RULES.priceMaxMult);
     nextPrices[reg] = {
       salt: stepVal(cur.salt, targetSalt),
