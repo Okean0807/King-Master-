@@ -29,7 +29,7 @@ import { dispatchTradeAgent } from './worldAgents';
 import { computeOneWayDays } from './worldTick';
 
 test('v0.8.2: APP_VERSION, 8 biomes, 4 cultures, 71 historical nodes, and sea routes', () => {
-  assert.equal(APP_VERSION, 'v1.1.0');
+  assert.equal(APP_VERSION, 'v1.2.0');
   assert.equal(BIOME_ORDER.length, 8);
   assert.equal(CULTURE_ORDER.length, 4);
   assert.equal(SAXONY_START_SITES.length, 12);

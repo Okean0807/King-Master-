@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAudioSettings } from '../audio/useAudioSettings';
+import { syncWorldAudioState, useAudioSettings } from '../audio/useAudioSettings';
 import { WEATHER_CONFIG, getWeatherHudTooltip } from '../data/disastersConfig';
 import { getNonGrainFoodKg } from '../data/resourcesConfig';
 import { RELIGIONS_CONFIG } from '../data/religionConfig';
@@ -96,6 +96,10 @@ export function Hud() {
     const timer = window.setTimeout(() => setShowSavedToast(false), 2600);
     return () => window.clearTimeout(timer);
   }, [lastSavedAt]);
+
+  useEffect(() => {
+    syncWorldAudioState(calendar, settlement);
+  }, [calendar, settlement]);
 
   const handleVersionBadgeTap = (target: HTMLButtonElement) => {
     const now = Date.now();

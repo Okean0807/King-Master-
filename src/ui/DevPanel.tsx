@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SEASON_PALETTES } from '../data/worldConfig';
 import { useSpriteAtlas } from '../render/useSpriteAtlas';
 import { useGameStore } from '../store/gameStore';
+import { DevAudioSection } from './DevAudioSection';
 import { DevBreedingSection } from './DevBreedingSection';
 import { DevEnvironmentSection } from './DevEnvironmentSection';
 import { DevSocialSection } from './DevSocialSection';
@@ -298,6 +299,8 @@ export function DevPanel() {
         </section>
         <div className="divider-iron" />
         <DevBreedingSection onFeedback={setFeedback} />
+        <div className="divider-iron" />
+        <DevAudioSection onFeedback={setFeedback} />
       </div>
       </aside>
     </div>
