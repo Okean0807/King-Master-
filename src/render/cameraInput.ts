@@ -2,6 +2,7 @@ import { CAMERA_CONFIG, TILE_SIZE } from '../data/worldConfig';
 import type { TileCoord } from '../sim/mapGen';
 import { getBuildingAtTile } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { computeModularDragPreview, tryPickModularRoomAtTile } from './modularInputHelper';
 import { pickVillagerAtWorld } from './VillagerRenderer';
 
 interface TouchPoint {
@@ -29,6 +30,7 @@ export class CameraInputController {
   private dragStartY = 0;
   private lastMouseX = 0;
   private lastMouseY = 0;
+  private modularDragStartTile: TileCoord | null = null;
 
   private readonly activeTouches = new Map<number, TouchPoint>();
   private pinchStartDist = 0;
@@ -75,7 +77,16 @@ export class CameraInputController {
 
   private readonly onMouseDown = (e: MouseEvent): void => {
     if (e.button !== 0 && e.button !== 1) return;
-    if (useGameStore.getState().phase !== 'playing') return;
+    const state = useGameStore.getState();
+    if (state.phase !== 'playing') return;
+    if (e.button === 0 && state.activeModularTool) {
+      const tile = this.target.screenToTile(e.clientX, e.clientY);
+      if (tile) {
+        this.modularDragStartTile = tile;
+        state.setModularPreviewTiles(computeModularDragPreview(state.activeModularTool, tile, tile));
+        return;
+      }
+    }
     this.isMouseDragging = true;
     this.mouseDragMoved = false;
     this.dragStartX = e.clientX;
@@ -87,6 +98,14 @@ export class CameraInputController {
   private readonly onMouseMove = (e: MouseEvent): void => {
     const state = useGameStore.getState();
     if (state.phase !== 'playing') return;
+
+    if (this.modularDragStartTile && state.activeModularTool) {
+      const tile = this.target.screenToTile(e.clientX, e.clientY);
+      if (tile) {
+        state.setModularPreviewTiles(computeModularDragPreview(state.activeModularTool, this.modularDragStartTile, tile));
+      }
+      return;
+    }
 
     if (this.isMouseDragging) {
       const dx = e.clientX - this.lastMouseX;
@@ -121,6 +140,10 @@ export class CameraInputController {
       return;
     }
     const tile = this.target.screenToTile(clientX, clientY);
+    if (state.activeModularTool && tile) {
+      state.setModularPreviewTiles(computeModularDragPreview(state.activeModularTool, tile, tile));
+      return;
+    }
     if (state.buildPlacement.typeId) {
       if (tile) {
         state.pinPlacementAtTile(tile);
@@ -147,12 +170,16 @@ export class CameraInputController {
     const building = getBuildingAtTile(liveSettlement.buildings, tile.x, tile.y);
     if (building) {
       state.selectBuilding(building.id);
-    } else {
+    } else if (!tryPickModularRoomAtTile(tile)) {
       state.selectTile(tile);
     }
   }
 
   private readonly onMouseUp = (e: MouseEvent): void => {
+    if (this.modularDragStartTile) {
+      this.modularDragStartTile = null;
+      return;
+    }
     if (!this.isMouseDragging) return;
     this.isMouseDragging = false;
     const state = useGameStore.getState();

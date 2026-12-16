@@ -203,6 +203,11 @@ export function getSettlementStats(settlement: SettlementState): SettlementStats
       hasCellarSmokehouse = true;
     }
   }
+  const modRooms = settlement.modularRooms ?? [];
+  for (const r of modRooms) {
+    housingCapacity += r.housingCapacity;
+    if (r.hasCellarBonus) hasCellarSmokehouse = true;
+  }
 
   const rates = hasCellarSmokehouse ? ECONOMY_RULES.cellarSpoilageRates : ECONOMY_RULES.dailySpoilageRates;
   return {

@@ -8,7 +8,7 @@ import { generateMap } from './mapGen';
 import { deserializeSavePayload, serializeSavePayload } from './persistence';
 
 test('v2.0.0: APP_VERSION is v2.0.0 and computeHudResourceClusters returns 4 valid clusters', () => {
-  assert.equal(APP_VERSION, 'v2.1.0');
+  assert.equal(APP_VERSION, 'v2.2.0');
   const map = generateMap('river_valley', 20001);
   const engine = new SimulationEngine(0, map);
   const s = engine.getSettlement();

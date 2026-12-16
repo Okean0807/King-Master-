@@ -12,6 +12,7 @@ import { drawShorelineHighlights } from './pierPainter';
 import { spriteAtlas } from './spriteLoader';
 import { drawVisibleTerrainChunks } from './ChunkTerrainCache';
 import { drawCachedVillagePaths } from './villagePathsPainter';
+import { drawModularLayer, drawModularPreview } from './ModularBuildRenderer';
 import { VillagerRenderer } from './VillagerRenderer';
 import { drawGroundLandmarks, drawRiverRipples, drawTacticalGrid, drawTileSelection } from './worldPropsPainter';
 
@@ -254,9 +255,10 @@ export class CanvasRenderer implements CameraInputTarget {
       const raidKey = liveSettlement.activeRaid ? `${liveSettlement.activeRaid.id}:${liveSettlement.activeRaid.phase}:${liveSettlement.activeRaid.enemies.length}:${liveSettlement.activeRaid.projectiles.length}` : '';
       const ad = liveSettlement.environment?.activeDisaster;
       const envKey = `${Math.round(store.calendar.dayProgress * 100)}:${liveSettlement.environment?.weather ?? 'clear'}:${ad?.id ?? ''}:${ad?.burningTiles.length ?? 0}:${Math.round((ad?.landslideWorkDone ?? 0) * 10)}:${ad?.floodDepthTiles ?? 0}`;
-      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}:${envKey}`;
+      const modCount = Object.keys(liveSettlement.modularTiles ?? {}).length;
+      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${modCount}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}:${envKey}`;
       const bp = store.buildPlacement;
-      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}`;
+      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}:${store.activeModularTool?.kind ?? ''}:${store.modularPreviewTiles.length}:${store.selectedModularRoomId ?? ''}`;
 
       if (
         store.speed > 0 || store.calendar.season !== this.lastRenderedSeason ||
@@ -346,6 +348,10 @@ export class CanvasRenderer implements CameraInputTarget {
       ctx, map, settlement, calendar.season, selectedBuildingId,
       this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
+    drawModularLayer(
+      ctx, settlement.modularTiles, settlement.modularRooms, state.selectedModularRoomId,
+      calendar.season, this.zoom, this.elapsedSec, minTx, maxTx, minTy, maxTy,
+    );
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
     this.villagerRenderer.drawVillagers(
       ctx, map, settlement, selectedVillagerId,
@@ -358,6 +364,7 @@ export class CanvasRenderer implements CameraInputTarget {
     if (buildPlacement.typeId) {
       this.buildingRenderer.drawPlacementGhost(ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec);
     }
+    drawModularPreview(ctx, state.activeModularTool, state.modularPreviewTiles);
     const terrainHover = !buildPlacement.typeId && this.hoveredTile && !getBuildingAtTile(settlement.buildings, this.hoveredTile.x, this.hoveredTile.y) ? this.hoveredTile : null;
     drawTileSelection(ctx, selectedTile, terrainHover, this.zoom);
     ctx.strokeStyle = 'rgba(199, 148, 67, 0.35)';

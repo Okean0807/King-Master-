@@ -22,10 +22,12 @@ import { PlacementConfirmBar } from './PlacementConfirmBar';
 import { RaidModals } from './RaidModals';
 import { RealmsModal } from './RealmsModal';
 import { ReligionModal } from './ReligionModal';
+import { RoomInspectorCard } from './RoomInspectorCard';
 import { SettingsModal } from './SettingsModal';
 import { TriumphModal } from './TriumphModal';
 import { WarehouseModal } from './WarehouseModal';
 import { WorldMapModal } from './WorldMapModal';
+import { ModularConfirmBar } from './ModularConfirmBar';
 
 export type ActiveSubModalId = 'realms' | 'politics' | 'diplomacy' | 'chronicle' | null;
 
@@ -41,6 +43,8 @@ export function HudModalsLayer({
       <DevPanel />
       <BannerPlacementBar />
       <PlacementConfirmBar />
+      <ModularConfirmBar />
+      <RoomInspectorCard />
       <WarehouseModal />
       <SettingsModal />
       <DynastyModal />

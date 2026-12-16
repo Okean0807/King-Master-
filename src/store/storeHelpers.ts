@@ -33,11 +33,14 @@ import type { VassalGovernor, VassalTributeRate } from '../sim/vassals';
 import type { EnvoyIntentId, ExpeditionModeId, WorldTradeBuyGood } from '../sim/worldTick';
 import { clearSaveFromStorage, readSaveFromStorage } from './saveStorage';
 import type { IntrigueSlice } from './intrigueActions';
+import type { ModularActionsSlice } from './modularActionsSlice';
 import type { SiegeFleetSlice } from './siegeFleetActions';
 
 export type GamePhase = 'title' | 'playing';
 export type HudAlert = HudAlertItem;
 export type ActionResult = { ok: boolean; reason?: string };
+export type StoreSet = (partial: Partial<GameStoreState> | ((state: GameStoreState) => Partial<GameStoreState>)) => void;
+export type StoreGet = () => GameStoreState;
 
 export interface BuildPlacementState {
   readonly typeId: BuildingTypeId | null;
@@ -48,7 +51,7 @@ export interface BuildPlacementState {
   readonly fieldHeight: number;
 }
 
-export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice, SiegeFleetSlice, IntrigueSlice {
+export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice, SiegeFleetSlice, IntrigueSlice, ModularActionsSlice {
   readonly phase: GamePhase;
   readonly map: WorldMap;
   readonly mapSeed: number;

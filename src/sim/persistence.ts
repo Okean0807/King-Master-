@@ -18,6 +18,8 @@ import { normalizeRelationships } from './relationships';
 import { normalizeCourtIntrigueState } from './courtIntrigue';
 import { normalizeDucalInfluenceState } from './ducalInfluence';
 import { normalizeRiverFleetState } from './riverFleet';
+import { normalizeModularTiles } from './modularGrid';
+import { recomputeModularRooms } from './roomSystem';
 import { normalizeSiegeState } from './siege';
 import { normalizeWatchtowerGarrisons } from './watchtower';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
@@ -317,6 +319,12 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       courtIntrigue: normalizeCourtIntrigueState(s.courtIntrigue),
       ducalInfluence: normalizeDucalInfluenceState(s.ducalInfluence),
       playerClaims: Array.isArray(s.playerClaims) ? s.playerClaims.filter((x): x is string => typeof x === 'string') : [],
+      modularTiles: normalizeModularTiles(s.modularTiles),
+      modularRooms: recomputeModularRooms(
+        normalizeModularTiles(s.modularTiles),
+        isRecord(parsed.map) && isFiniteNum(parsed.map.width) ? parsed.map.width : 160,
+        isRecord(parsed.map) && isFiniteNum(parsed.map.height) ? parsed.map.height : 160,
+      ),
       stats,
       outcome: normalizeOutcome(s.outcome),
     };

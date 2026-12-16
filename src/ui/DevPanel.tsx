@@ -51,6 +51,8 @@ export function DevPanel() {
   const devSimulateRulerDeath = useGameStore((s) => s.devSimulateRulerDeath);
   const devFinishWorldAgents = useGameStore((s) => s.devFinishWorldAgents);
   const devRevealWorldIntel = useGameStore((s) => s.devRevealWorldIntel);
+  const instantCompleteModular = useGameStore((s) => s.instantCompleteModular);
+  const buildTestModularLanghaus = useGameStore((s) => s.buildTestModularLanghaus);
   const { usePngSprites, loadedCount: pngLoadedCount, toggleUsePngSprites } = useSpriteAtlas();
 
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -217,6 +219,8 @@ export function DevPanel() {
             <button type="button" tabIndex={-1} data-testid="dev-add-silver" onClick={(e) => { addDevSilver(5); setFeedback('Добавлено +5 кг серебра'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold font-mono-num cursor-pointer">+5 кг серебра</button>
             <button type="button" tabIndex={-1} data-testid="dev-add-equipment-kit" onClick={(e) => { addDevEquipmentKit(); setFeedback('Выдан комплект снаряжения дружины'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">+Снаряжение</button>
             <button type="button" tabIndex={-1} data-testid="dev-assemble-retinue" onClick={(e) => { assembleDevTestRetinue(); setFeedback('Собрана тест-дружина (4 бойца в броне)'); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">Тест-дружина (4)</button>
+            <button type="button" tabIndex={-1} data-testid="dev-complete-modular" onClick={(e) => { instantCompleteModular(); setFeedback('Модульная стройка завершена'); e.currentTarget.blur(); }} className="btn-iron btn-iron-verdant min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">Завершить модули</button>
+            <button type="button" tabIndex={-1} data-testid="dev-build-modular-langhaus" onClick={(e) => { const r = buildTestModularLanghaus(); setFeedback(r.ok ? 'Построен модульный Langhaus' : (r.reason ?? 'Ошибка')); e.currentTarget.blur(); }} className="btn-iron btn-iron-active min-h-[36px] px-2 text-[11px] font-semibold cursor-pointer truncate">Тест Langhaus (мод.)</button>
           </div>
         </section>
 

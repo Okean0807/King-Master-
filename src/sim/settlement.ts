@@ -163,6 +163,7 @@ export interface SettlementState {
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly siegeEquipment?: import('./siege').SiegeState; readonly riverFleet?: import('./riverFleet').RiverFleetState;
   readonly courtIntrigue?: import('./courtIntrigue').CourtIntrigueState; readonly ducalInfluence?: import('./ducalInfluence').DucalInfluenceState; readonly playerClaims?: readonly string[];
+  readonly modularTiles?: Readonly<Record<string, import('./modularGrid').ModularTile>>; readonly modularRooms?: readonly import('./modularGrid').ModularRoom[];
   readonly lastEmergencyFoodBuyDay?: number;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }
@@ -275,7 +276,11 @@ export function calculateDailyDemand(
     settlement.villagers.length > 0
       ? round2(settlement.villagers.reduce((sum, v) => sum + getMilitaryOrBaseFoodDemandKg(v, settlement), 0))
       : settlement.population * ECONOMY_RULES.foodPerVillagerKgPerDay;
-  return { foodKgPerDay, firewoodKgPerDay: round2(heatedHouses * perHouse), heatedHouses };
+  const maxSavePct = settlement.modularRooms && settlement.modularRooms.length > 0
+    ? Math.max(...settlement.modularRooms.map((r) => r.firewoodSavePct))
+    : 0;
+  const roomFuelFactor = Math.max(0.65, 1 - maxSavePct / 100);
+  return { foodKgPerDay, firewoodKgPerDay: round2(heatedHouses * perHouse * roomFuelFactor), heatedHouses };
 }
 
 export function processDailyEconomy(

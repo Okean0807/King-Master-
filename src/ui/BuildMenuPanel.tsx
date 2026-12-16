@@ -11,10 +11,12 @@ import { hasEnoughResources } from '../sim/buildingSystem';
 import { getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus, getTier5UpgradeStatus } from '../sim/progression';
 import { getSettlementReligion, isBuildingAllowedForReligion } from '../sim/religion';
 import { useGameStore } from '../store/gameStore';
+import { ModularBuildTab } from './ModularBuildTab';
 import { Tier3UpgradeCard, Tier4UpgradeCard } from './Tier3UpgradeSection';
 import { Tier5UpgradeCard } from './Tier5UpgradeCard';
 
 export function BuildMenuPanel() {
+  const [buildMode, setBuildMode] = useState<'buildings' | 'free' | 'blueprints'>('buildings');
   const [filter, setFilter] = useState<BuildingCategory | 'all'>('all');
   const [showFutureTiers, setShowFutureTiers] = useState(false);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
@@ -171,51 +173,45 @@ export function BuildMenuPanel() {
             Выберите постройку и тапните по карте
           </p>
         </div>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Закрыть меню стройки"
-          onClick={closeMenu}
-          className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer"
-        >
-          ×
-        </button>
+        <button type="button" tabIndex={-1} aria-label="Закрыть меню стройки" onClick={closeMenu} className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer">×</button>
       </div>
 
-      {/* Category filter bar — forged iron tabs (wrap cleanly without clipping) */}
-      <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#18120c] shrink-0">
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => setFilter('all')}
-          className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
-            filter === 'all' ? 'btn-iron-active' : ''
-          }`}
-        >
-          Все
-        </button>
-        {BUILDING_CATEGORIES.map((cat) => (
+      {/* 3-Mode Switcher */}
+      <div className="grid grid-cols-3 gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#16110b] shrink-0">
+        {([
+          { id: 'free', label: 'Свободная стройка' },
+          { id: 'blueprints', label: 'Чертежи' },
+          { id: 'buildings', label: 'Постройки и угодья' },
+        ] as const).map((m) => (
           <button
-            key={cat.id}
+            key={m.id}
             type="button"
-            tabIndex={-1}
-            onClick={() => setFilter(cat.id)}
-            className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
-              filter === cat.id ? 'btn-iron-active' : ''
-            }`}
+            data-testid={`build-mode-${m.id}`}
+            onClick={() => setBuildMode(m.id)}
+            className={`btn-iron-carved px-1.5 py-1 text-[10.5px] font-semibold truncate cursor-pointer ${buildMode === m.id ? 'btn-iron-carved-active' : ''}`}
           >
-            {cat.label}
+            {m.label}
           </button>
         ))}
       </div>
 
-      {/* Scrollable grid of unlocked tiers + collapsible future tiers */}
-      <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2 space-y-2">
-        {tier1Ids.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">
-            {tier1Ids.map(renderCard)}
+      {buildMode !== 'buildings' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2.5">
+          <ModularBuildTab mode={buildMode === 'free' ? 'free' : 'blueprints'} />
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#18120c] shrink-0">
+            <button type="button" tabIndex={-1} onClick={() => setFilter('all')} className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${filter === 'all' ? 'btn-iron-active' : ''}`}>Все</button>
+            {BUILDING_CATEGORIES.map((cat) => (
+              <button key={cat.id} type="button" tabIndex={-1} onClick={() => setFilter(cat.id)} className={`btn-iron min-h-[28px] px-2 text-[10px] font-semibold whitespace-nowrap cursor-pointer ${filter === cat.id ? 'btn-iron-active' : ''}`}>{cat.label}</button>
+            ))}
           </div>
-        )}
+
+          <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-2 space-y-2">
+            {tier1Ids.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-max gap-1.5">{tier1Ids.map(renderCard)}</div>
+            )}
 
         {tier2Ids.length > 0 && !tierStatus.isTier2 && (
           <div
@@ -348,10 +344,10 @@ export function BuildMenuPanel() {
             </div>
           );
         })()}
-        <p className="text-[10px] text-[#8f7e60] pt-1 border-t border-[#2d241b]">
-          Сокращения: пф. — пфенниги, чел.-дн. — человеко-дни.
-        </p>
+        <p className="text-[10px] text-[#8f7e60] pt-1 border-t border-[#2d241b]">Сокращения: пф. — пфенниги, чел.-дн. — человеко-дни.</p>
       </div>
+      </>
+      )}
     </section>
   );
 }

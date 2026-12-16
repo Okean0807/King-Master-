@@ -19,6 +19,7 @@ import {
 import { getTerrainAt, type WorldMap } from './mapGen';
 import type { VillagerGenes } from '../data/geneticsConfig';
 import { FALLBACK_TASK_LABELS, applyFallbackTasksProduction, selectWorkerFallbackTask, type FallbackTaskId } from './workerAi';
+import { advanceModularBuilders, findNearestModularBuildTarget } from './modularWorkerStep';
 import { advanceWorkCycleAfterMove, computeNextWorkCycleTarget, resolveDayOneOrFallbackDestination, type VillagerWorkPhase } from './villagerWorkCycle';
 import type { BackgroundId, BodyBuildId, HairStyleId, PerkId, VillagerInjuryRecord } from '../data/traitsPerksConfig';
 import { getVillagerInjuryMultipliers } from './combatAbilities';
@@ -250,11 +251,16 @@ export function stepVillagersAndConstruction(
       targetX = spot.x; targetY = spot.y; targetBuildingId = restHub?.id ?? null;
     } else {
       const baseDest = chooseWorkDestination(map, settlement.buildings, v.role, settlement.globalPriority, v.x, v.y, idx, hasArmoryJob, isFloodForbidden);
-      const isIdleFb = baseDest.activity === 'idle' || baseDest.label === 'Готовит брёвна у амбара' || baseDest.label === 'Помогает по хозяйству';
-      const fb = isIdleFb ? selectWorkerFallbackTask(settlement, v, season) : null;
-      const dest = resolveDayOneOrFallbackDestination(map, settlement, v, baseDest, fb, idx, isFloodForbidden);
-      activity = dest.activity; activityLabel = isInfant ? 'Младенец в доме' : dest.label;
-      targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
+      const modTarget = (v.role === 'builder' || v.role === 'laborer') && baseDest.activity !== 'building' ? findNearestModularBuildTarget(settlement, v.x, v.y) : null;
+      if (modTarget) {
+        activity = 'building'; activityLabel = 'Строит модульное здание'; targetX = modTarget.x; targetY = modTarget.y; targetBuildingId = null;
+      } else {
+        const isIdleFb = baseDest.activity === 'idle' || baseDest.label === 'Готовит брёвна у амбара' || baseDest.label === 'Помогает по хозяйству';
+        const fb = isIdleFb ? selectWorkerFallbackTask(settlement, v, season) : null;
+        const dest = resolveDayOneOrFallbackDestination(map, settlement, v, baseDest, fb, idx, isFloodForbidden);
+        activity = dest.activity; activityLabel = isInfant ? 'Младенец в доме' : dest.label;
+        targetX = dest.target.x; targetY = dest.target.y; targetBuildingId = dest.targetBuildingId;
+      }
     }
 
     const isCycleJob = !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow && !mustSleep && !mustWarm && !watchtower && !dayNight.isMiddayRest && activity === 'working';
@@ -347,6 +353,7 @@ export function stepVillagersAndConstruction(
     const synced = reassignHomesAndSyncOccupants(nextSettlement.villagers, nextSettlement.buildings);
     nextSettlement = { ...nextSettlement, villagers: synced.villagers, buildings: synced.buildings };
   }
+  nextSettlement = advanceModularBuilders(map, nextSettlement, nextVillagers, deltaDays).settlement;
   if (landslideWorkTotal > 0) nextSettlement = applyLandslideClearWork(nextSettlement, landslideWorkTotal, dayNumber);
   if (deaths.length > 0) nextSettlement = applyMortalityAndReassign(nextSettlement, nextSettlement.villagers, deaths, dayNumber);
   return applyFallbackTasksProduction(nextSettlement, deltaDays);
