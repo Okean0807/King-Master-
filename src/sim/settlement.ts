@@ -86,7 +86,7 @@ export interface SettlementEventLogEntry {
 export interface SettlementStartOptions {
   readonly startSiteId?: string;
   readonly customCoords?: { readonly x: number; readonly y: number };
-  readonly culture?: CultureId;
+  readonly culture?: CultureId; readonly startYear?: number;
 }
 
 export interface SettlementState {
@@ -159,6 +159,7 @@ export interface SettlementState {
   readonly prisoners?: readonly PrisonerRecord[]; readonly capturedSpies?: readonly import('./espionage').CapturedSpyRecord[];
   readonly counterIntel?: import('./counterIntel').CounterIntelState; readonly court?: import('./court').CourtState;
   readonly nobleVisits?: import('./nobleVisits').NobleVisitsState; readonly playerVassal?: import('./vassalPlayer').PlayerVassalState; readonly achievements?: import('./achievements').AchievementsState;
+  readonly startYear?: number; readonly autoHelpIdleWorkers?: boolean; readonly decrees?: import('./decrees').DecreesState;
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;
 }
@@ -245,7 +246,7 @@ export function createInitialSettlement(
     worldMap: createInitialWorldMapState(map.seed, { startSiteId: opts.startSiteId, customCoords: opts.customCoords, culture }),
     environment: createInitialEnvironmentState(), deepTrade: createInitialDeepTradeState(), stats: INITIAL_YEAR_STATS, outcome: INITIAL_OUTCOME,
   }, map.seed);
-  return { ...withGen, relationships: initializeStartingRelationships(withGen.villagers, map.seed) };
+  return { ...withGen, startYear: opts.startYear ?? 919, autoHelpIdleWorkers: true, relationships: initializeStartingRelationships(withGen.villagers, map.seed) };
 }
 
 export function getBuildingAtTile(buildings: readonly BuildingInstance[], tx: number, ty: number): BuildingInstance | null {

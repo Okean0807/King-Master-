@@ -6,6 +6,7 @@ import {
   type BiomeId,
 } from '../data/biomesConfig';
 import { DEFAULT_CULTURE_ID, type CultureId } from '../data/culturesConfig';
+import { DEFAULT_START_YEAR, START_YEAR_OPTIONS, type StartYearOption } from '../data/calendarConfig';
 import { DEFAULT_START_SITE_ID } from '../data/saxonyStartSites';
 import { APP_VERSION, TERRAIN_LIST, type TerrainType } from '../data/worldConfig';
 import { countTerrainTypes, generateMap, normalizeMapSeed } from '../sim/mapGen';
@@ -42,6 +43,7 @@ export function NewSettlementModal() {
   const [customCoords, setCustomCoords] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [selectedBiome, setSelectedBiome] = useState<BiomeId>(currentBiomeId);
   const [selectedCulture, setSelectedCulture] = useState<CultureId>(currentCulture);
+  const [selectedStartYear, setSelectedStartYear] = useState<StartYearOption>(DEFAULT_START_YEAR);
   const [seedInput, setSeedInput] = useState<string>(String(currentMapSeed));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -120,9 +122,10 @@ export function NewSettlementModal() {
         startSiteId: selectedSiteId ?? undefined,
         customCoords: customCoords ?? undefined,
         culture: selectedCulture,
+        startYear: selectedStartYear,
       });
     } else {
-      foundNewSettlement(selectedBiome, parsedSeed, { culture: selectedCulture });
+      foundNewSettlement(selectedBiome, parsedSeed, { culture: selectedCulture, startYear: selectedStartYear });
     }
   };
 
@@ -174,6 +177,22 @@ export function NewSettlementModal() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto iron-scroll p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 inset-slot px-2.5 py-1.5 text-xs">
+            <span className="font-semibold text-[#d7ba78]">Год основания (эпоха):</span>
+            <div className="flex gap-1.5">
+              {START_YEAR_OPTIONS.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  data-testid={`start-year-${yr}`}
+                  onClick={() => setSelectedStartYear(yr)}
+                  className={`btn-iron px-2 py-0.5 text-[11px] font-mono-num cursor-pointer ${selectedStartYear === yr ? 'btn-iron-active' : ''}`}
+                >
+                  {yr} г.
+                </button>
+              ))}
+            </div>
+          </div>
           <CultureSelector selectedCulture={selectedCulture} onSelectCulture={setSelectedCulture} />
 
           {mode === 'saxony' ? (

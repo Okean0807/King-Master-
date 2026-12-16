@@ -1,6 +1,8 @@
 import { COUNTER_INTEL_RULES, ESPIONAGE_RULES } from '../data/espionageConfig';
 import { SAXONY_NODES, SAXONY_NODE_BY_ID, type SaxonyFactionId } from '../data/saxonyMapConfig';
 import { getCourtBonuses } from './court';
+import { getDecreeModifiers } from './decrees';
+import { countPatrollingFallbackWorkers } from './workerAi';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { revealNodeAndNeighbors } from './espionage';
 import type { WorldMap } from './mapGen';
@@ -76,6 +78,8 @@ export function computeCounterIntelVigilance(
     score += ESPIONAGE_RULES.patrolBoostVigilance;
   }
   score += getCourtBonuses(settlement).spymasterVigilanceDelta;
+  score += getDecreeModifiers(settlement, dayNumber).vigilanceBonus;
+  score += Math.min(10, countPatrollingFallbackWorkers(settlement) * 2);
   return clamp(Math.round(score), 5, 100);
 }
 

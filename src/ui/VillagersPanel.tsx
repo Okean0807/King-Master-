@@ -9,6 +9,7 @@ import {
 import { getRetainerVillagers, getRetinueCapacity } from '../sim/army';
 import { canAssignVillagerRole } from '../sim/estates';
 import type { Villager } from '../sim/villagers';
+import { FALLBACK_TASK_LABELS } from '../sim/workerAi';
 import { useGameStore } from '../store/gameStore';
 import { VillagerPortrait } from './VillagerPortrait';
 
@@ -107,6 +108,11 @@ function VillagerRow({
             <span className="text-[10px] text-[#baa684] shrink-0">
               · {SOCIAL_ESTATE_LABELS[villager.estate]}
             </span>
+            {villager.currentFallbackTask && (
+              <span className="text-[10px] text-[#9de3ab] truncate" data-testid={`villager-fallback-${villager.id}`}>
+                · помогает: {FALLBACK_TASK_LABELS[villager.currentFallbackTask]}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1 mt-1">
             <MiniNeedBar label="Сытость" value={villager.needs.hunger} color="#6f9e4c" />
@@ -174,15 +180,27 @@ export function VillagersPanel() {
             {settlement.villagers.length} чел. · {warmCount} в тёплой одежде
           </div>
         </div>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Закрыть панель жителей"
-          onClick={closeMenu}
-          className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer"
-        >
-          ×
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="toggle-auto-help-workers"
+            onClick={() => useGameStore.getState().toggleAutoHelpIdleWorkersAction()}
+            className={`btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer ${settlement.autoHelpIdleWorkers !== false ? 'btn-iron-active' : ''}`}
+            title="Автопомощь свободных работников"
+          >
+            Автопомощь: {settlement.autoHelpIdleWorkers !== false ? 'Вкл' : 'Выкл'}
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Закрыть панель жителей"
+            onClick={closeMenu}
+            className="btn-iron min-w-[34px] min-h-[34px] flex items-center justify-center text-base leading-none cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       {/* Global village priority selector */}

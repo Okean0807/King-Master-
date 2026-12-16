@@ -3,13 +3,14 @@ import { useGameStore } from '../store/gameStore';
 
 export function OnboardingGuideBanner() {
   const visible = useGameStore((s) => s.onboardingVisible);
+  const activeMenu = useGameStore((s) => s.activeMenu);
   const setVisible = useGameStore((s) => s.setOnboardingVisible);
   const settlement = useGameStore((s) => s.settlement);
   const calendar = useGameStore((s) => s.calendar);
   const [collapsed, setCollapsed] = useState(true);
 
   const day = calendar.totalDaysElapsed + 1;
-  if (!visible || day > 180) return null;
+  if (!visible || day > 180 || activeMenu) return null;
 
   const built = settlement.buildings.filter((b) => b.status === 'completed');
   const hasSownField = Object.values(settlement.fieldPlots).some((p) => p.wasSownThisYear || p.stage !== 'fallow');
@@ -33,7 +34,7 @@ export function OnboardingGuideBanner() {
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div className="pointer-events-auto fixed bottom-16 left-2 z-25 max-w-[260px] sm:max-w-xs" data-testid="onboarding-guide">
+    <div className="pointer-events-auto fixed bottom-36 sm:bottom-16 left-2 z-25 max-w-[260px] sm:max-w-xs" data-testid="onboarding-guide">
       {collapsed ? (
         <button
           type="button"

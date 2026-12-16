@@ -6,6 +6,7 @@ import { deserializeSavePayload, serializeSavePayload } from '../sim/persistence
 import { clearTerrainCache } from '../render/terrainBaker';
 import { clearVillagePathsCache } from '../render/villagePathsPainter';
 import { clearWorldMapBordersCache } from '../render/worldMapBorders';
+import { enactSeasonalDecree, type SeasonalDecreeId } from '../sim/decrees';
 import {
   readOnboardingVisibleFromStorage,
   writeOnboardingVisibleToStorage,
@@ -20,6 +21,8 @@ export interface ReleaseSlice {
   readonly continueAfterTriumphAction: () => void;
   readonly exportSaveJsonAction: () => string;
   readonly importSaveJsonAction: (rawJson: string) => ActionResult;
+  readonly toggleAutoHelpIdleWorkersAction: () => void;
+  readonly enactSeasonalDecreeAction: (decreeId: SeasonalDecreeId) => ActionResult;
 }
 
 type SetFn = (partial: Partial<GameStoreState> | ((s: GameStoreState) => Partial<GameStoreState>)) => void;
@@ -83,6 +86,27 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
         selectedVillagerId: null,
       });
       return { ok: true };
+    },
+
+    toggleAutoHelpIdleWorkersAction: () => {
+      get().engine.applySettlementTransform((s) => ({
+        ...s,
+        autoHelpIdleWorkers: s.autoHelpIdleWorkers === false,
+      }));
+      syncAfter();
+    },
+
+    enactSeasonalDecreeAction: (decreeId): ActionResult => {
+      const { engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      let out: ActionResult = { ok: false, reason: 'Недоступно' };
+      engine.applySettlementTransform((s) => {
+        const res = enactSeasonalDecree(s, decreeId, day);
+        out = { ok: res.ok, reason: res.reason };
+        return res.ok ? res.settlement : s;
+      });
+      if (out.ok) syncAfter();
+      return out;
     },
   };
 }

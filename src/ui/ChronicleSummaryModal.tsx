@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BIOMES_CONFIG } from '../data/biomesConfig';
 import { SAXONY_NODE_BY_ID } from '../data/saxonyMapConfig';
 import { APP_VERSION, DAYS_PER_YEAR } from '../data/worldConfig';
+import { formatShortDate } from '../sim/calendar';
 import { getFeudalTitle } from '../sim/dynasty';
 import { SETTLEMENT_TIER_META } from '../sim/progression';
 import { getVassalLoyalty } from '../sim/vassals';
@@ -188,7 +189,7 @@ export function ChronicleSummaryModal() {
                 chronicleEntries.slice(0, 14).map((entry) => (
                   <div key={entry.id} className="text-[11px] text-[#d9ccb2] leading-snug">
                     <span className="font-mono-num text-[#c89b4b] mr-1.5">
-                      Г.{entry.year}, Д.{entry.day}:
+                      {formatShortDate(Math.max(0, entry.day - 1), settlement.startYear ?? 919)}:
                     </span>
                     <span>{entry.text}</span>
                   </div>

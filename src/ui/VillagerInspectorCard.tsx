@@ -18,6 +18,7 @@ import { canAssignVillagerRole } from '../sim/estates';
 import { getLifeStageLabel } from '../sim/families';
 import { getVillagerReligion } from '../sim/religion';
 import { computeWorkSpeedMultiplier, type Villager } from '../sim/villagers';
+import { FALLBACK_TASK_LABELS } from '../sim/workerAi';
 import { useGameStore } from '../store/gameStore';
 import { EquipmentInspectorSection } from './EquipmentInspectorSection';
 import { VillagerDossierSections } from './VillagerDossierSections';
@@ -120,8 +121,10 @@ export function VillagerInspectorCard({ villager }: { readonly villager: Village
               </button>
             </div>
 
-            <div className="text-[11px] text-[#e8dcc4] mt-0.5 leading-tight truncate">
-              {villager.activityLabel}
+            <div className="text-[11px] text-[#e8dcc4] mt-0.5 leading-tight truncate" data-testid="inspector-activity-label">
+              {villager.currentFallbackTask
+                ? `${VILLAGER_ROLES[villager.role]?.label ?? villager.role} · помогает: ${FALLBACK_TASK_LABELS[villager.currentFallbackTask]}`
+                : villager.activityLabel}
             </div>
             <div className="flex items-center gap-2 text-[10px] text-[#b4a386] mt-0.5">
               <span>

@@ -3,7 +3,8 @@ import { useAudioSettings } from '../audio/useAudioSettings';
 import { WEATHER_CONFIG, getWeatherHudTooltip } from '../data/disastersConfig';
 import { getNonGrainFoodKg } from '../data/resourcesConfig';
 import { RELIGIONS_CONFIG } from '../data/religionConfig';
-import { APP_VERSION, DAYS_PER_SEASON, HUD_MENU_STUBS, SEASON_PALETTES, SPEED_OPTIONS, type ResourcePlaceholderItem, type SimSpeed } from '../data/worldConfig';
+import { APP_VERSION, HUD_MENU_STUBS, SEASON_PALETTES, SPEED_OPTIONS, type ResourcePlaceholderItem, type SimSpeed } from '../data/worldConfig';
+import { formatGameDate, formatShortDate, getHistoricalDateInfo } from '../sim/calendar';
 import { getDayNightState } from '../sim/dayNight';
 import { getWeather } from '../sim/disasterTypes';
 import { SETTLEMENT_TIER_META, getTier2UpgradeStatus, getTier3UpgradeStatus, getTier4UpgradeStatus } from '../sim/progression';
@@ -14,11 +15,14 @@ import { ArmyPanel } from './ArmyPanel';
 import { BannerPlacementBar } from './BannerPlacementBar';
 import { BuildMenuPanel } from './BuildMenuPanel';
 import { ChronicleSummaryModal } from './ChronicleSummaryModal';
+import { CommandDock, type CommandHubId } from './CommandDock';
 import { DevPanel } from './DevPanel';
 import { DynastyModal } from './DynastyModal';
 import { EventModal } from './EventModal';
+import { ExternalDiplomacyModal } from './ExternalDiplomacyModal';
 import { FamilyTreeModal } from './FamilyTreeModal';
-import { GearGlyph, MenuIcon, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
+import { GearGlyph, PauseGlyph, ResourceIcon, SeasonIcon } from './HudIcons';
+import { InternalPoliticsModal } from './InternalPoliticsModal';
 import { NewSettlementModal } from './NewSettlementModal';
 import { OutcomeModal } from './OutcomeModal';
 import { PlacementConfirmBar } from './PlacementConfirmBar';
@@ -30,6 +34,7 @@ import { ExpeditionBattleModal } from './ExpeditionBattleModal';
 import { NobleVisitModal } from './NobleVisitModal';
 import { OnboardingGuideBanner } from './OnboardingGuideBanner';
 import { RaidModals } from './RaidModals';
+import { RealmsModal } from './RealmsModal';
 import { ReligionModal } from './ReligionModal';
 import { TriumphModal } from './TriumphModal';
 import { SelectionPanel } from './SelectionPanel';
@@ -63,10 +68,27 @@ export function Hud() {
   const openNewSettlementModal = useGameStore((s) => s.openNewSettlementModal);
   const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const toggleDevPanel = useGameStore((s) => s.toggleDevPanel);
+  const openChronicleModal = useGameStore((s) => s.openChronicleModal);
   const { muted: audioMuted, toggleMuted: toggleAudioMuted } = useAudioSettings();
 
   const [showSavedToast, setShowSavedToast] = useState(false);
+  const [activeHub, setActiveHub] = useState<CommandHubId | null>(null);
+  const [economySubOpen, setEconomySubOpen] = useState(false);
   const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const histDate = getHistoricalDateInfo(calendar.totalDaysElapsed, settlement.startYear ?? 919);
+
+  const handleSelectHub = (hub: CommandHubId) => {
+    if (hub === 'economy') {
+      const next = activeHub === 'economy' && economySubOpen ? null : 'economy';
+      setActiveHub(next); setEconomySubOpen(next === 'economy');
+    } else if (hub === 'trade') {
+      setEconomySubOpen(false); setActiveHub(activeMenu === 'trade' ? null : 'trade'); toggleMenu('trade');
+    } else if (hub === 'army') {
+      setEconomySubOpen(false); setActiveHub(activeMenu === 'world' ? null : 'army'); toggleMenu('world');
+    } else {
+      setEconomySubOpen(false); setActiveHub((prev) => (prev === hub ? null : hub));
+    }
+  };
 
   useEffect(() => {
     if (!lastSavedAt) return;
@@ -116,23 +138,17 @@ export function Hud() {
       <header className="pointer-events-auto w-full panel-wood-beam">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2 sm:min-h-[44px]">
           <div className="order-1 sm:order-2 flex items-center justify-between sm:justify-end gap-1 sm:gap-2 px-1.5 py-1 sm:p-0 sm:border-l sm:border-[#3d3a37] sm:pl-2 shrink-0 min-w-0">
-            <div className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap" data-testid="calendar-readout">
+            <div className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap" data-testid="calendar-readout" title={histDate.milestoneLabel ?? undefined}>
               <div className="flex items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-semibold text-[#f0e2c6]">
                 <SeasonIcon season={calendar.season} className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
-                <span className="font-display font-bold">{seasonPalette.label}</span>
                 <span data-testid="hud-day-phase" title={weatherTooltip} className="text-[11px] sm:text-xs leading-none select-none">
                   {dayNight.icon}{weather !== 'clear' ? weatherMeta.icon : ''}
                 </span>
-                <span className="text-[#7e7469]" aria-hidden="true">·</span>
-                <span className="font-mono-num text-[#e8dcc4]">
-                  <span className="sm:hidden">Д.{calendar.dayInSeason}/{DAYS_PER_SEASON}</span>
-                  <span className="hidden sm:inline">День {calendar.dayInSeason}/{DAYS_PER_SEASON}</span>
+                <span className="font-display font-bold text-[#f2ddb0]">
+                  <span className="sm:hidden">{formatShortDate(calendar.totalDaysElapsed, settlement.startYear ?? 919)}</span>
+                  <span className="hidden sm:inline">{formatGameDate(calendar.totalDaysElapsed, settlement.startYear ?? 919)}</span>
                 </span>
-                <span className="text-[#7e7469]" aria-hidden="true">/</span>
-                <span className="font-mono-num text-[#d7ad5c]">
-                  <span className="sm:hidden">Г.{calendar.year}</span>
-                  <span className="hidden sm:inline">Год {calendar.year}</span>
-                </span>
+                {histDate.milestoneLabel && <span className="hidden md:inline text-[10px] text-[#9de3ab]">· {histDate.milestoneLabel}</span>}
               </div>
               <div className="w-full h-1.5 inset-slot mt-0.5 sm:mt-1 overflow-hidden">
                 <div className="h-full transition-transform duration-150 origin-left" style={{ backgroundColor: seasonPalette.accent, transform: `scaleX(${Math.max(0.03, calendar.dayProgress)})` }} />
@@ -187,6 +203,9 @@ export function Hud() {
                 Сохранено
               </span>
             )}
+            <button type="button" tabIndex={-1} data-testid="hud-chronicle-btn" aria-label="Летопись и Вехи рода" onClick={(e) => { openChronicleModal(); e.currentTarget.blur(); }} className="pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold text-[#f0d89e] cursor-pointer">
+              <span aria-hidden="true">📜</span><span className="hidden sm:inline">Вехи</span>
+            </button>
             <button type="button" tabIndex={-1} data-testid="hud-world-map-btn" aria-label="Глобальная карта Саксонии, дипломатия и походы" aria-expanded={worldMapOpen} onClick={(e) => { toggleWorldMap(); e.currentTarget.blur(); }} className={`pointer-events-auto btn-iron px-2 py-0.5 min-h-[24px] flex items-center gap-1 text-[10px] font-semibold cursor-pointer ${worldMapOpen ? 'btn-iron-active' : 'text-[#e9d5a3]'}`}>
               <span aria-hidden="true">🧭</span>
               <span>Карта мира</span>
@@ -227,20 +246,15 @@ export function Hud() {
             {activeMenu === 'world' && <ArmyPanel />}
             {activeStub && activeStub.id !== 'build' && activeStub.id !== 'villagers' && activeStub.id !== 'trade' && activeStub.id !== 'world' && <WorldStubPanel stub={activeStub} />}
 
-            {/* Main bottom navigation: 4 forged plates separated by iron seams */}
-            <nav className="pointer-events-auto panel-wood frame-iron p-[3px] w-full sm:w-auto" aria-label="Основные разделы">
-              <div className="grid grid-cols-4 sm:flex sm:items-center gap-[3px] bg-[#14110f] p-[1px] rounded-[1px]">
-                {HUD_MENU_STUBS.map((item) => {
-                  const isOpen = activeMenu === item.id;
-                  return (
-                    <button key={item.id} type="button" tabIndex={-1} aria-expanded={isOpen} onClick={(e) => { toggleMenu(item.id); e.currentTarget.blur(); }} className={`btn-iron min-h-[44px] sm:min-w-[68px] sm:min-h-[44px] px-1 sm:px-2.5 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap min-w-0 cursor-pointer ${isOpen ? 'btn-iron-active' : ''}`}>
-                      <MenuIcon id={item.id} className="w-4 h-4 shrink-0" />
-                      <span className="text-[10px] sm:text-[11px] font-semibold leading-none truncate max-w-full">{item.label}</span>
-                    </button>
-                  );
-                })}
+            {economySubOpen && (
+              <div className="pointer-events-auto panel-wood frame-iron p-1 flex flex-wrap gap-1 justify-end" data-testid="economy-submenu">
+                <button type="button" data-testid="econ-sub-build" onClick={() => { toggleMenu('build'); setEconomySubOpen(false); }} className="btn-iron px-2.5 py-1 text-[11px] font-semibold cursor-pointer">🔨 Стройка</button>
+                <button type="button" data-testid="econ-sub-villagers" onClick={() => { toggleMenu('villagers'); setEconomySubOpen(false); }} className="btn-iron px-2.5 py-1 text-[11px] font-semibold cursor-pointer">👥 Жители и ИИ</button>
+                <button type="button" data-testid="econ-sub-warehouse" onClick={() => { toggleWarehouse(); setEconomySubOpen(false); }} className="btn-iron px-2.5 py-1 text-[11px] font-semibold cursor-pointer">📦 Склад и Скот</button>
               </div>
-            </nav>
+            )}
+
+            <CommandDock activeHub={activeHub} onSelectHub={handleSelectHub} />
           </div>
         </div>
       </div>
@@ -253,6 +267,9 @@ export function Hud() {
       <NewSettlementModal />
       <DynastyModal />
       <ReligionModal />
+      <RealmsModal open={activeHub === 'realms'} onClose={() => setActiveHub(null)} />
+      <InternalPoliticsModal open={activeHub === 'politics'} onClose={() => setActiveHub(null)} />
+      <ExternalDiplomacyModal open={activeHub === 'diplomacy'} onClose={() => setActiveHub(null)} />
       <FamilyTreeModal />
       <ChronicleSummaryModal />
       <WorldMapModal />

@@ -18,6 +18,7 @@ import {
 } from './disasterTypes';
 import { getTerrainAt, type WorldMap } from './mapGen';
 import type { VillagerGenes } from '../data/geneticsConfig';
+import { FALLBACK_TASK_LABELS, applyFallbackTasksProduction, selectWorkerFallbackTask, type FallbackTaskId } from './workerAi';
 import type { BackgroundId, BodyBuildId, HairStyleId, PerkId, VillagerInjuryRecord } from '../data/traitsPerksConfig';
 import { getVillagerInjuryMultipliers } from './combatAbilities';
 import { hasPerk } from './characterProgression';
@@ -96,6 +97,7 @@ export interface Villager {
   readonly spouseId?: string | null;
   readonly loverId?: string | null;
   readonly griefDaysLeft?: number;
+  readonly currentFallbackTask?: FallbackTaskId | null;
 }
 
 export function stepVillagersAndConstruction(
@@ -274,6 +276,12 @@ export function stepVillagersAndConstruction(
       } else if (site) activityLabel = `Идёт на стройку: ${BUILDINGS_CONFIG[site.typeId].name}`;
     }
 
+    const isFallbackEligible =
+      !clearingLandslide && !onMilitaryDuty && !isInfant && !isSheltering && !inFloodWaterNow &&
+      (activity === 'idle' || activityLabel === 'Готовит брёвна у амбара' || activityLabel === 'Помогает по хозяйству');
+    const nextFallbackTask: FallbackTaskId | null = isFallbackEligible ? selectWorkerFallbackTask(settlement, v, season) : null;
+    if (nextFallbackTask) { activity = 'working'; activityLabel = `Помогает: ${FALLBACK_TASK_LABELS[nextFallbackTask]}`; }
+
     const nextNeeds = stepSingleVillagerNeeds(
       v, season, activity, isIndoors, hasFirewood, hasGarrisonHouse, hasMeadHall, deltaDays,
       civicMoodBonus + getReligionMoodModifier(settlement, v, dayNumber, clericActive), outdoorColdMult, dayNight.nightSleepRecoveryMultiplier, weather, inFloodWaterNow,
@@ -284,7 +292,7 @@ export function stepVillagersAndConstruction(
       walkPhase: moved.moved > 0.005 ? v.walkPhase + moved.moved * 3.8 : v.walkPhase,
       activity, activityLabel, targetBuildingId, isIndoors, health: healthCheck.health,
       injuredDays: healthCheck.caughtCold ? Math.max(v.injuredDays ?? 0, 2) : v.injuredDays,
-      needs: nextNeeds,
+      needs: nextNeeds, currentFallbackTask: nextFallbackTask,
     };
     if (healthCheck.fatalCause) deaths.push({ villager: updatedVillager, cause: healthCheck.fatalCause });
     else nextVillagers.push(updatedVillager);
@@ -325,7 +333,7 @@ export function stepVillagersAndConstruction(
   }
   if (landslideWorkTotal > 0) nextSettlement = applyLandslideClearWork(nextSettlement, landslideWorkTotal, dayNumber);
   if (deaths.length > 0) nextSettlement = applyMortalityAndReassign(nextSettlement, nextSettlement.villagers, deaths, dayNumber);
-  return nextSettlement;
+  return applyFallbackTasksProduction(nextSettlement, deltaDays);
 }
 
 export function countBuildersAtSite(villagers: readonly Villager[], building: BuildingInstance): number {

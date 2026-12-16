@@ -156,3 +156,14 @@ export function normalizeAchievementsState(raw: unknown): import('./achievements
     triumphDismissed: Boolean(raw.triumphDismissed),
   };
 }
+
+export function normalizeDecreesState(raw: unknown): import('./decrees').DecreesState {
+  if (!isRec(raw)) return { activeDecreeId: null, activeUntilDay: 0, lastEnactedDay: 0 };
+  const id = raw.activeDecreeId;
+  const validId = id === 'all_to_harvest' || id === 'lower_dues' || id === 'heightened_watch' ? id : null;
+  return {
+    activeDecreeId: validId,
+    activeUntilDay: Math.max(0, Math.floor(num(raw.activeUntilDay, 0))),
+    lastEnactedDay: Math.max(0, Math.floor(num(raw.lastEnactedDay, 0))),
+  };
+}
