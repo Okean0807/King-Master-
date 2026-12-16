@@ -9,7 +9,7 @@ import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
 import { GearGlyph, PauseGlyph } from './HudIcons';
 import { HudResourceCluster } from './HudResourceCluster';
-import { HeraldicShieldSvgIcon, MoonSvgIcon, SoundSvgIcon, SunSvgIcon, WeatherSvgIcon } from './icons/MedievalNavIcons';
+import { MoonSvgIcon, SoundSvgIcon, SunSvgIcon, WeatherSvgIcon } from './icons/MedievalNavIcons';
 
 export function HudTopBar({
   settlement,
@@ -46,9 +46,9 @@ export function HudTopBar({
               data-testid="hud-crest-btn"
               title="Династия и Двор"
               onClick={(e) => { toggleDynastyModal(); e.currentTarget.blur(); }}
-              className="btn-heraldic min-w-[34px] min-h-[34px] flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-8 h-9 flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 active:translate-y-[1px] transition"
             >
-              <HeraldicShieldSvgIcon className="w-5 h-5" />
+              <img src="/ui/crest-emblem.png" alt="Герб рода" className="w-7 h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]" />
             </button>
             <HudResourceCluster settlement={settlement} season={calendar.season} />
           </div>

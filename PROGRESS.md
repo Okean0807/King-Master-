@@ -215,3 +215,6 @@
   4. `v2.3.0` — Иллюминированная карта Саксонии: пергаментная стилизация, геральдические знамёна родов, анимированные речные ладьи и туман войны с облаками.
   5. `v2.4.0` — Тактический театр 48×36: стенка на стенку, пыль конного натиска, тараны у ворот и знамёна морали.
   6. `v2.5.0` — Звуковая и тактильная полировка 2.0: расширенные темы лютни/хорала, атмосферные эффекты и финальная оптимизация мобильного UX.
+- **Патч v2.0.1 (Раскладка и оптимизация 7 UI-ассетов в `public/ui/`, 9-slice рамки и `100dvh` титульный экран)**:
+  - **UI-ассеты (`public/ui/`)**: 7 прикреплённых изображений опознаны, обрезаны по альфа-каналу (`crest-emblem.png`, `btn-iron-red.png`, `btn-oak-gold.png`) и оптимизированы (`title-bg-portrait.webp` `232 КБ`, `title-bg-landscape.webp` `237 КБ`, `frame-oak-iron.webp` `87 КБ`, `frame-parchment.webp` `55 КБ`).
+  - **Титульный экран и 9-slice (`TitleOverlay.tsx`, `TitleBackdropCanvas.tsx`, `medievalTheme.css`, `HudTopBar.tsx`)**: адаптивный `<picture>` фон (`portrait`/`landscape`) с Ken Burns и слоем золотых искр/тумана, растровый герб `crest-emblem.png` на титульнике и в `HudTopBar`, 9-slice `border-image` для `.surface-oak`/`.surface-parchment`, спрайты `.btn-heraldic`/`.btn-iron-carved`, фикс нижней строки на мобильных (`min-h-[100dvh] pb-[max(1rem,env(safe-area-inset-bottom))]`).

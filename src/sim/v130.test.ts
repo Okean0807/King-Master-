@@ -20,7 +20,7 @@ import {
 import { dispatchTradeAgent, dispatchMilitaryExpedition } from './worldAgents';
 
 test('v1.3.0: APP_VERSION is v1.3.0 and siege equipment reduces Tier 4 stone wall penalty', () => {
-  assert.equal(APP_VERSION, 'v2.0.0');
+  assert.equal(APP_VERSION, 'v2.0.1');
   const map = generateMap('river_valley', 13001);
   const engine = new SimulationEngine(0, map);
   let s = engine.getSettlement();

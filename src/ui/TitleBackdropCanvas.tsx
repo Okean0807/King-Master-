@@ -1,5 +1,15 @@
 import { useEffect, useRef } from 'react';
 
+interface EmberParticle {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  vx: number;
+  phase: number;
+  alpha: number;
+}
+
 export function TitleBackdropCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -11,6 +21,15 @@ export function TitleBackdropCanvas() {
 
     let rafId = 0;
     const start = performance.now();
+    const embers: EmberParticle[] = Array.from({ length: 28 }, (_, i) => ({
+      x: ((i * 97) % 100) / 100,
+      y: ((i * 53) % 100) / 100,
+      r: 1.1 + (i % 3) * 0.7,
+      vy: 0.012 + (i % 5) * 0.004,
+      vx: ((i % 2 === 0 ? 1 : -1) * (0.003 + (i % 4) * 0.0015)),
+      phase: i * 0.7,
+      alpha: 0.25 + (i % 4) * 0.14,
+    }));
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -25,115 +44,29 @@ export function TitleBackdropCanvas() {
       const t = (now - start) / 1000;
       const w = window.innerWidth;
       const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
 
-      // Dawn/dusk sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
-      sky.addColorStop(0, '#120d12');
-      sky.addColorStop(0.42, '#2a1b18');
-      sky.addColorStop(0.75, '#6a3c22');
-      sky.addColorStop(1, '#c07a3b');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-
-      // Low sun glow
-      const sunX = w * 0.68 + Math.sin(t * 0.08) * 18;
-      const sunY = h * 0.48;
-      const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.max(w, h) * 0.35);
-      glow.addColorStop(0, 'rgba(255, 220, 138, 0.55)');
-      glow.addColorStop(0.4, 'rgba(218, 129, 54, 0.22)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
-
-      // Distant hills
-      ctx.fillStyle = '#1f1713';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.62);
-      for (let x = 0; x <= w + 40; x += 40) {
-        ctx.lineTo(x, h * 0.58 + Math.sin(x * 0.008 + t * 0.04) * 14);
-      }
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // River strip with gentle shimmer
-      const riverY = h * 0.68;
-      const riverGrad = ctx.createLinearGradient(0, riverY, 0, h * 0.8);
-      riverGrad.addColorStop(0, '#3a2b25');
-      riverGrad.addColorStop(0.5, '#614734');
-      riverGrad.addColorStop(1, '#1d1510');
-      ctx.fillStyle = riverGrad;
-      ctx.fillRect(0, riverY, w, h * 0.14);
-
-      ctx.strokeStyle = 'rgba(246, 200, 118, 0.28)';
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 14; i += 1) {
-        const rx = ((i * 137 + t * 18) % (w + 80)) - 40;
-        const ry = riverY + 8 + ((i * 23) % Math.max(20, Math.floor(h * 0.09)));
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + 26 + (i % 3) * 12, ry);
-        ctx.stroke();
+      // Gentle drifting mist bands near the horizon
+      for (let i = 0; i < 3; i += 1) {
+        const mx = ((t * (8 + i * 3) + i * w * 0.35) % (w + 320)) - 160;
+        const my = h * (0.56 + i * 0.12);
+        const mist = ctx.createRadialGradient(mx, my, 12, mx, my, 190);
+        mist.addColorStop(0, 'rgba(232, 212, 178, 0.07)');
+        mist.addColorStop(1, 'rgba(232, 212, 178, 0)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(mx - 190, my - 90, 380, 180);
       }
 
-      // Foreground ground & Saxon village silhouettes
-      const groundY = h * 0.76;
-      ctx.fillStyle = '#120d09';
-      ctx.fillRect(0, groundY, w, h - groundY);
-
-      const houses = [
-        { x: w * 0.16, y: groundY - 26, bw: 76, bh: 28 },
-        { x: w * 0.34, y: groundY - 34, bw: 96, bh: 36 },
-        { x: w * 0.76, y: groundY - 30, bw: 84, bh: 32 },
-      ];
-      for (let idx = 0; idx < houses.length; idx += 1) {
-        const hs = houses[idx];
-        // Rising hearth smoke
-        for (let p = 0; p < 5; p += 1) {
-          const phase = (t * 0.32 + p * 0.2 + idx * 0.17) % 1;
-          const sx = hs.x + hs.bw * 0.5 + Math.sin(phase * 5 + idx) * 9 + phase * 14;
-          const sy = hs.y - 16 - phase * 68;
-          ctx.fillStyle = `rgba(210, 192, 168, ${(1 - phase) * 0.18})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 4 + phase * 10, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // Longhouse body + pitched roof
-        ctx.fillStyle = '#17100b';
-        ctx.fillRect(hs.x, hs.y, hs.bw, hs.bh);
+      // Soft golden embers / pollen
+      for (const p of embers) {
+        const py = ((p.y - t * p.vy) % 1 + 1) % 1;
+        const px = ((p.x + Math.sin(t * 0.8 + p.phase) * 0.02 + t * p.vx) % 1 + 1) % 1;
+        const pulse = 0.55 + 0.45 * Math.sin(t * 2.1 + p.phase);
+        ctx.fillStyle = `rgba(246, 206, 120, ${(p.alpha * pulse).toFixed(3)})`;
         ctx.beginPath();
-        ctx.moveTo(hs.x - 8, hs.y + 4);
-        ctx.lineTo(hs.x + hs.bw * 0.5, hs.y - 20);
-        ctx.lineTo(hs.x + hs.bw + 8, hs.y + 4);
-        ctx.closePath();
+        ctx.arc(px * w, py * h, p.r, 0, Math.PI * 2);
         ctx.fill();
-
-        // Warm flickering hearth windows
-        const flicker = 0.7 + Math.sin(t * 6 + idx * 2.3) * 0.25;
-        ctx.fillStyle = `rgba(244, 168, 66, ${flicker})`;
-        ctx.fillRect(hs.x + hs.bw * 0.28, hs.y + hs.bh * 0.38, 7, 7);
-        ctx.fillRect(hs.x + hs.bw * 0.62, hs.y + hs.bh * 0.38, 7, 7);
       }
-
-      // Swaying banner pole on right hill
-      const bx = w * 0.88;
-      const by = groundY - 54;
-      ctx.strokeStyle = '#3c2a1a';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(bx, groundY);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-
-      ctx.fillStyle = '#8c211d';
-      ctx.beginPath();
-      ctx.moveTo(bx, by + 2);
-      ctx.quadraticCurveTo(bx + 16, by + 6 + Math.sin(t * 3.5) * 4, bx + 32, by + 8 + Math.cos(t * 3.1) * 5);
-      ctx.lineTo(bx + 26, by + 18 + Math.cos(t * 3.1) * 4);
-      ctx.quadraticCurveTo(bx + 14, by + 16 + Math.sin(t * 3.5) * 3, bx, by + 18);
-      ctx.closePath();
-      ctx.fill();
 
       rafId = requestAnimationFrame(draw);
     };
