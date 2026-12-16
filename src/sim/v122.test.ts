@@ -14,7 +14,7 @@ import { createInitialSettlement } from './settlement';
 import { stepVillagersAndConstruction } from './villagers';
 
 test('v1.2.2 pace config: 18s per day at 1x, 10x speed available, and skip-to-event stops on triggers', () => {
-  assert.equal(APP_VERSION, 'v1.2.4');
+  assert.equal(APP_VERSION, 'v1.2.5');
   assert.ok(DAY_DURATION_SECONDS_1X >= 18);
   assert.ok(SPEED_OPTIONS.includes(10));
 

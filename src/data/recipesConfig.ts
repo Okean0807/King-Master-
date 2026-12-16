@@ -85,7 +85,7 @@ export const PRODUCTION_RULES = {
   },
 
   hunting: {
-    baseDaysPerCatch: 2.0,
+    baseDaysPerCatch: 2.7,
     winterEfficiencyMultiplier: 0.85,
   },
 
@@ -102,14 +102,14 @@ export const PRODUCTION_RULES = {
   },
 
   woodcutting: {
-    logsPerDayNoTool: 3,
-    logsPerDayWithTool: 4,
+    logsPerDayNoTool: 2,
+    logsPerDayWithTool: 3,
     winterMultiplier: 0.75,
-    chopFirewoodNoToolKg: 200,
+    chopFirewoodNoToolKg: 150,
     chopLogsNoTool: 2,
-    chopFirewoodWithToolKg: 300,
-    chopLogsWithTool: 3,
-    manualFirewoodKg: 100,
+    chopFirewoodWithToolKg: 220,
+    chopLogsWithTool: 2,
+    manualFirewoodKg: 75,
     manualLogs: 1,
   },
 

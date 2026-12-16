@@ -6,6 +6,7 @@ import { useGameStore } from './store/gameStore';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { GenieScoutModal } from './ui/GenieScoutModal';
 import { Hud } from './ui/Hud';
+import { NewSettlementModal } from './ui/NewSettlementModal';
 import { StMartinsSlaughterModal } from './ui/StMartinsSlaughterModal';
 import { TitleOverlay } from './ui/TitleOverlay';
 
@@ -57,6 +58,7 @@ function GameShell() {
         className="fixed inset-0 w-full h-full block cursor-grab active:cursor-grabbing"
       />
       {phase === 'title' ? <TitleOverlay /> : <Hud />}
+      <NewSettlementModal />
       <GenieScoutModal />
       <StMartinsSlaughterModal />
     </main>

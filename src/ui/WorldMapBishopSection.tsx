@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RELIGION_RULES } from '../data/religionConfig';
 import { getPrimaryHeir } from '../sim/dynastyTypes';
 import { getBishopAidAvailability, isBishopricNodeConfig } from '../sim/bishops';
@@ -5,6 +6,7 @@ import { getSettlementReligion } from '../sim/religion';
 import type { SaxonyNodeConfig } from '../data/saxonyMapConfig';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 interface WorldMapBishopSectionProps {
   readonly cfg: SaxonyNodeConfig;
@@ -18,6 +20,7 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
   const requestBishopAntiPaganAid = useGameStore((s) => s.requestBishopAntiPaganAid);
   const sendYoungerSonToAbbey = useGameStore((s) => s.sendYoungerSonToAbbey);
   const performPublicPenance = useGameStore((s) => s.performPublicPenance);
+  const [confirmDonateOpen, setConfirmDonateOpen] = useState(false);
 
   if (!isBishopricNodeConfig(cfg)) return null;
 
@@ -48,7 +51,7 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
             <button
               type="button"
               data-testid={`wm-bishop-donate-${cfg.id}`}
-              onClick={() => run(donateToBishopric(cfg.id), 'Пожертвование передано')}
+              onClick={() => setConfirmDonateOpen(true)}
               className="btn-iron py-1 px-1.5 text-[10px] rounded cursor-pointer"
             >
               Дар −{RELIGION_RULES.bishopDonationCostPf} пф.
@@ -95,6 +98,22 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
           Языческий набег на кафедру принесёт на 35% больше церковного серебра, но встретит отпор тяжёлой конницы.
         </div>
       )}
+      <ConfirmActionModal
+        open={confirmDonateOpen}
+        title={`Пожертвование: ${cfg.name}`}
+        lines={[
+          `Расход: −${RELIGION_RULES.bishopDonationCostPf} пф. (в казне: ${Math.round(settlement.resources.pfennigs)} пф.)`,
+          `Эффект: +${RELIGION_RULES.bishopDonationPiety} Благочестия и +${RELIGION_RULES.bishopDonationRelations} отношений с епархией.`,
+        ]}
+        confirmLabel={`Передать ${RELIGION_RULES.bishopDonationCostPf} пф.`}
+        confirmVariant="active"
+        testId={`wm-bishop-donate-confirm-${cfg.id}`}
+        onConfirm={() => {
+          setConfirmDonateOpen(false);
+          run(donateToBishopric(cfg.id), 'Пожертвование передано');
+        }}
+        onCancel={() => setConfirmDonateOpen(false)}
+      />
     </div>
   );
 }

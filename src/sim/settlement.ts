@@ -335,9 +335,23 @@ export function processDailyEconomy(
     spoiledKg = round2(spoiledKg + lost);
   }
 
+  const nextLogs =
+    spoiledKg > 10
+      ? [
+          {
+            id: `spoil-${dayNumber}`,
+            day: dayNumber,
+            kind: 'warning' as const,
+            text: `Порча припасов: пропало ${Math.round(spoiledKg)} кг (постройте Погреб).`,
+          },
+          ...state.eventLog,
+        ].slice(0, 40)
+      : state.eventLog;
+
   return {
     ...state,
     resources: next,
+    eventLog: nextLogs,
     lastDailySummary: {
       dayProcessed: dayNumber,
       foodConsumedKg,

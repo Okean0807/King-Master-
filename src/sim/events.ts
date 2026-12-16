@@ -86,8 +86,10 @@ function removeOneFighter(settlement: SettlementState): {
 
 export function pickHistoricalEvent(settlement: SettlementState, season: SeasonId, seed: number): HistoricalEventId {
   const isChristian = getSettlementReligion(settlement) === 'christian';
+  const hasRetainers = settlement.villagers.some((v) => v.role === 'retainer' || v.isMercenary);
   const eligible = HISTORICAL_EVENT_ORDER.filter((id) => {
     if ((id === 'bishop_tithe_demand' || id === 'secret_pagan_shrine') && !isChristian) return false;
+    if ((id === 'fehde_wergeld' || id === 'duke_envoy') && !hasRetainers) return false;
     const def = HISTORICAL_EVENTS_CONFIG[id];
     return (!def.minTier || settlement.settlementTier >= def.minTier) && (!def.seasons || def.seasons.includes(season));
   });

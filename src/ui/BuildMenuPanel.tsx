@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ALL_BUILDING_ORDER,
   BUILDING_CATEGORIES,
@@ -25,6 +25,22 @@ export function BuildMenuPanel() {
   const closeMenu = useGameStore((s) => s.closeMenu);
   const startBuildingPlacement = useGameStore((s) => s.startBuildingPlacement);
   const upgradeToTier2 = useGameStore((s) => s.upgradeToTier2);
+
+  useEffect(() => {
+    if (!highlightedBuildId) return;
+    const cfg = BUILDINGS_CONFIG[highlightedBuildId];
+    setFilter(cfg.category);
+    if (cfg.tier > settlement.settlementTier) {
+      setShowFutureTiers(true);
+    }
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector(`[data-testid="build-card-${highlightedBuildId}"]`);
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [highlightedBuildId, settlement.settlementTier]);
 
   const visibleIds = ALL_BUILDING_ORDER.filter((id) =>
     filter === 'all' ? true : BUILDINGS_CONFIG[id].category === filter,

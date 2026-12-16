@@ -34,12 +34,12 @@ export function WarehouseModal() {
   const closeWarehouse = useGameStore((s) => s.closeWarehouse);
   const settlement = useGameStore((s) => s.settlement);
   const calendar = useGameStore((s) => s.calendar);
+  const openEmergencyFood = useGameStore((s) => s.openEmergencyFood);
 
   if (!warehouseOpen) {
     return null;
   }
 
-  const openEmergencyFood = useGameStore((s) => s.openEmergencyFood);
   const demand = calculateDailyDemand(settlement, calendar.season);
   const stats = getSettlementStats(settlement);
   const seasonLabel = SEASON_PALETTES[calendar.season].label;

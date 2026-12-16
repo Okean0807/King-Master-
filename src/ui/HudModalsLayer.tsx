@@ -14,7 +14,6 @@ import { ExpeditionBattleModal } from './ExpeditionBattleModal';
 import { ExternalDiplomacyModal } from './ExternalDiplomacyModal';
 import { FamilyTreeModal } from './FamilyTreeModal';
 import { InternalPoliticsModal } from './InternalPoliticsModal';
-import { NewSettlementModal } from './NewSettlementModal';
 import { NobleVisitModal } from './NobleVisitModal';
 import { OnboardingGuideBanner } from './OnboardingGuideBanner';
 import { OutcomeModal } from './OutcomeModal';
@@ -41,7 +40,6 @@ export function HudModalsLayer({
       <PlacementConfirmBar />
       <WarehouseModal />
       <SettingsModal />
-      <NewSettlementModal />
       <DynastyModal />
       <ReligionModal />
       <RealmsModal open={activeHub === 'realms'} onClose={onCloseHub} />

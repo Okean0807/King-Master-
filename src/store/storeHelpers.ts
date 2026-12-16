@@ -349,8 +349,9 @@ export function bootInitialSession() {
     const saved = readSaveFromStorage();
     if (saved) {
       const map = generateMap(saved.biomeId ?? DEFAULT_BIOME_ID, saved.mapSeed);
-      const engine = new SimulationEngine(saved.speed, map);
+      const engine = new SimulationEngine(shouldAutoStart() ? saved.speed : 0, map);
       engine.loadSaveState(saved);
+      if (!shouldAutoStart()) engine.setSpeed(0);
       const cal = engine.getCalendar();
       const alerts = buildAllSettlementAlerts(engine.getSettlement(), cal.season, cal.dayOfYear);
       return { map, engine, alerts, restoredFromSave: true };

@@ -51,7 +51,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
   };
 
   return {
-    phase: booted.restoredFromSave || shouldAutoStart() ? 'playing' : 'title',
+    phase: shouldAutoStart() ? 'playing' : 'title',
     map: booted.map,
     mapSeed: booted.map.seed,
     biomeId: booted.map.biomeId,

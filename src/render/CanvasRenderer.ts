@@ -30,6 +30,7 @@ export class CanvasRenderer implements CameraInputTarget {
   private camX: number;
   private camY: number;
   private zoom: number = CAMERA_CONFIG.defaultZoom;
+  private hasUserZoomed = false;
   private hoveredTile: TileCoord | null = null;
 
   private rafId: number | null = null;
@@ -89,6 +90,10 @@ export class CanvasRenderer implements CameraInputTarget {
     this.needsRender = true;
   }
 
+  private getComfortZoom(): number {
+    return this.viewWidth < 600 ? CAMERA_CONFIG.portraitDefaultZoom : CAMERA_CONFIG.defaultZoom;
+  }
+
   public zoomAtScreenPoint(nextZoom: number, screenX: number, screenY: number): void {
     const clamped = Math.max(
       CAMERA_CONFIG.minZoom,
@@ -97,6 +102,7 @@ export class CanvasRenderer implements CameraInputTarget {
     const worldBeforeX = (screenX - this.viewWidth * 0.5) / this.zoom + this.camX;
     const worldBeforeY = (screenY - this.viewHeight * 0.5) / this.zoom + this.camY;
 
+    this.hasUserZoomed = true;
     this.zoom = clamped;
     this.camX = worldBeforeX - (screenX - this.viewWidth * 0.5) / this.zoom;
     this.camY = worldBeforeY - (screenY - this.viewHeight * 0.5) / this.zoom;
@@ -131,6 +137,10 @@ export class CanvasRenderer implements CameraInputTarget {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.viewWidth * this.dpr);
     this.canvas.height = Math.round(this.viewHeight * this.dpr);
+    if (!this.hasUserZoomed) {
+      this.zoom = this.getComfortZoom();
+      useGameStore.getState().syncZoom(this.zoom);
+    }
     this.clampCamera();
     this.needsRender = true;
   }
@@ -157,6 +167,11 @@ export class CanvasRenderer implements CameraInputTarget {
     if (state.pendingCenterTarget !== null) {
       this.camX = (state.pendingCenterTarget.x + 0.5) * TILE_SIZE;
       this.camY = (state.pendingCenterTarget.y + 0.5) * TILE_SIZE;
+      if ((state.pendingCenterTarget as TileCoord & { readonly resetZoom?: boolean }).resetZoom) {
+        this.zoom = this.getComfortZoom();
+        this.hasUserZoomed = false;
+        useGameStore.getState().syncZoom(this.zoom);
+      }
       this.clampCamera();
       this.needsRender = true;
       state.consumeCenterTarget();
@@ -169,7 +184,7 @@ export class CanvasRenderer implements CameraInputTarget {
       const center = state.map.landmarks.clearingCenter;
       this.camX = (center.x + 12 + Math.sin(this.elapsedSec * 0.14) * 14) * TILE_SIZE;
       this.camY = (center.y + Math.cos(this.elapsedSec * 0.11) * 10) * TILE_SIZE;
-      this.zoom = 1.15;
+      this.zoom = this.viewWidth < 600 ? CAMERA_CONFIG.portraitDefaultZoom : 1.1;
       if (this.elapsedSec - this.lastRenderTime >= 0.08) {
         this.needsRender = true;
       }

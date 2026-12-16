@@ -57,7 +57,7 @@ export function DynastyModal() {
   return (
     <div className="fixed inset-0 z-40 pointer-events-auto flex items-center justify-center bg-[#090604]/82 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Династия и наследование" data-testid="dynasty-modal">
       <div className="w-full max-w-3xl max-h-[90dvh] flex flex-col panel-wood frame-iron frame-iron-rivets overflow-hidden">
-        <div className="panel-wood-header flex items-center justify-between gap-2 px-3.5 py-2.5 shrink-0">
+        <div className="panel-wood-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3.5 py-2.5 shrink-0">
           <div className="min-w-0">
             <h2 className="font-display text-sm sm:text-lg font-bold text-[#f0e2c6] leading-snug break-words">
               Род {d.houseName} · {titleLabel}
@@ -67,7 +67,7 @@ export function DynastyModal() {
               {d.excommunicated && <span data-testid="dynasty-excomm-badge" className="px-1 py-0.5 rounded-[2px] bg-[#4a1814] border border-[#b44337] text-[#ffb8ad] font-bold">ОТЛУЧЁН</span>}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button type="button" tabIndex={-1} data-testid="dynasty-religion-btn" onClick={() => { closeDynastyModal(); toggleReligionModal(); }} className="btn-iron min-h-[36px] px-2 text-xs font-semibold text-[#e9d5a3] cursor-pointer">
               {relMeta.icon} Вера
             </button>

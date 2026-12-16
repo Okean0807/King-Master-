@@ -30,6 +30,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     console.error('King-Master UI runtime error:', error, info.componentStack);
   }
 
+  private readonly handleReloadOnly = (): void => {
+    window.location.reload();
+  };
+
   private readonly handleResetAndReload = (): void => {
     clearSaveFromStorage();
     window.location.reload();
@@ -47,7 +51,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               Ошибка отображения игры
             </h1>
             <p className="text-xs text-[#cbbba0] leading-relaxed">
-              Возникла ошибка при запуске или отрисовке. Сбросьте сохранение и перезапустите сессию.
+              Возникла ошибка интерфейса. Вы можете безопасно перезагрузить страницу без потери сохранения.
             </p>
             {this.state.errorMessage && (
               <div
@@ -59,12 +63,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             )}
             <button
               type="button"
-              data-testid="error-boundary-reset-btn"
-              onClick={this.handleResetAndReload}
-              className="btn-iron btn-iron-active min-h-[42px] px-4 text-xs font-bold cursor-pointer"
+              data-testid="error-boundary-reload-btn"
+              onClick={this.handleReloadOnly}
+              className="btn-iron btn-iron-verdant w-full min-h-[44px] px-4 text-xs font-bold cursor-pointer"
             >
-              Сбросить сохранение и перезапустить
+              Перезагрузить страницу (сохранение останется)
             </button>
+            <div className="pt-2 border-t border-[#4b2722]">
+              <button
+                type="button"
+                data-testid="error-boundary-reset-btn"
+                onClick={this.handleResetAndReload}
+                className="btn-iron btn-iron-crimson w-full min-h-[38px] px-4 text-[11px] font-semibold cursor-pointer"
+              >
+                Сбросить сохранение и начать заново
+              </button>
+            </div>
           </div>
         </div>
       );

@@ -139,7 +139,7 @@ export function Hud() {
       <header className="pointer-events-auto w-full panel-wood-beam">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-2 sm:min-h-[44px]">
           <div className="order-1 sm:order-2 flex items-center justify-between sm:justify-end gap-1 sm:gap-2 px-1.5 py-1 sm:p-0 sm:border-l sm:border-[#3d3a37] sm:pl-2 shrink-0 min-w-0">
-            <div className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap" data-testid="calendar-readout" title={histDate.milestoneLabel ?? undefined}>
+            <div className="flex flex-col justify-center min-w-0 pr-0.5 whitespace-nowrap" data-testid="calendar-readout" title={`${histDate.milestoneLabel ? `${histDate.milestoneLabel} · ` : ''}15 дн./мес., год = 180 дн.`}>
               <div className="flex items-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-semibold text-[#f0e2c6]">
                 <SeasonIcon season={calendar.season} className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
                 <span data-testid="hud-day-phase" title={weatherTooltip} className="text-[11px] sm:text-xs leading-none select-none">

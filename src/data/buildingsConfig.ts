@@ -153,7 +153,7 @@ export const BUILDINGS_CONFIG: Record<BuildingTypeId, BuildingConfig> = {
     id: 'river_pier',
     name: 'Речная пристань',
     historicalName: 'Anlegestelle',
-    category: 'craft',
+    category: 'food',
     tier: 1,
     width: 4,
     height: 3,

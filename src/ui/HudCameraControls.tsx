@@ -15,7 +15,7 @@ export function HudCameraControls() {
         title="К поселению"
         aria-label="Центрировать камеру на поселении"
         onClick={(e) => {
-          requestCenterOn({ x: Math.floor(mapWidth / 2), y: Math.floor(mapHeight / 2) });
+          requestCenterOn({ x: Math.floor(mapWidth / 2), y: Math.floor(mapHeight / 2), resetZoom: true } as Parameters<typeof requestCenterOn>[0]);
           e.currentTarget.blur();
         }}
         className="btn-iron min-w-[28px] h-[26px] px-1.5 flex items-center justify-center text-xs font-bold text-[#e8dcc4] cursor-pointer"
