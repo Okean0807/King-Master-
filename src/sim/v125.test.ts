@@ -8,7 +8,7 @@ import { generateMap } from './mapGen';
 import { createInitialSettlement, processDailyEconomy } from './settlement';
 
 test('v1.2.5: river_pier is Tier 1 in food category and camera portraitDefaultZoom is zoomed out', () => {
-  assert.equal(APP_VERSION, 'v1.2.5');
+  assert.equal(APP_VERSION, 'v1.2.6');
   assert.equal(BUILDINGS_CONFIG.river_pier.tier, 1);
   assert.equal(BUILDINGS_CONFIG.river_pier.category, 'food');
   assert.ok(CAMERA_CONFIG.portraitDefaultZoom <= 0.85);

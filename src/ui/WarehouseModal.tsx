@@ -6,6 +6,7 @@ import {
 } from '../data/resourcesConfig';
 import { SEASON_PALETTES } from '../data/worldConfig';
 import { getSettlementStats } from '../sim/buildingSystem';
+import { getFoodDaysRemaining } from '../sim/foodEmergency';
 import { calculateDailyDemand } from '../sim/settlement';
 import { calculateWinterForecast } from '../sim/survival';
 import { useGameStore } from '../store/gameStore';
@@ -87,9 +88,10 @@ export function WarehouseModal() {
                 +{formatAmount(Math.max(0, settlement.dailyFlows.foodProducedKg))} / −{demand.foodKgPerDay} кг
               </div>
               <div className="text-[10px] text-[#958468] mt-0.5">
+                Запас: {getFoodDaysRemaining(settlement, calendar.season)} дн. ·{' '}
                 {stats.hasCellarSmokehouse
-                  ? 'Погреб: молоко 10%, мясо 3%, субпр. 20%'
-                  : 'Субпр. → молоко → свежее → солёное → мука → зерно'}
+                  ? 'Погреб: мясо 3%/дн., молоко 10%, субпр. 20%'
+                  : 'Без погреба: свежее мясо 8%/дн., субпр. 40%'}
               </div>
             </div>
             <button
@@ -108,13 +110,13 @@ export function WarehouseModal() {
 
           <div className="inset-slot px-3 py-2">
             <div className="text-[11px] text-[#a99878]">
-              Дрова ({demand.heatedHouses} д. · {seasonLabel})
+              Дрова ({demand.heatedHouses} дома · {seasonLabel})
             </div>
             <div className="font-mono-num text-sm font-semibold text-[#df9c59] mt-0.5">
               +{formatAmount(Math.max(0, settlement.dailyFlows.firewoodProducedKg))} / −{demand.firewoodKgPerDay} кг
             </div>
             <div className="text-[10px] text-[#958468] mt-0.5">
-              Брёвна/день: {settlement.dailyFlows.logsDelta >= 0 ? '+' : ''}
+              Запас: {demand.firewoodKgPerDay > 0 ? Math.floor(settlement.resources.firewood / demand.firewoodKgPerDay) : 99} дн. · Брёвна/день: {settlement.dailyFlows.logsDelta >= 0 ? '+' : ''}
               {formatAmount(settlement.dailyFlows.logsDelta)} шт.
             </div>
           </div>
@@ -160,7 +162,7 @@ export function WarehouseModal() {
               <span className="font-mono-num font-semibold text-[#f0e2c6]">
                 ~{forecast.foodNeededKg} кг
               </span>{' '}
-              еды.
+              еды (без учёта добычи).
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num shrink-0">
@@ -246,7 +248,11 @@ export function WarehouseModal() {
                           )}
                         </div>
                         <div className="font-mono-num text-xs font-semibold text-[#e8dcc4] whitespace-nowrap shrink-0">
-                          {formatAmount(amount)}{' '}
+                          {meta.id === 'logs'
+                            ? String(Math.floor(amount))
+                            : meta.id === 'bones'
+                              ? String(Math.round(amount))
+                              : formatAmount(amount)}{' '}
                           <span className="text-[#a59373] font-normal">{meta.unit}</span>
                         </div>
                       </div>

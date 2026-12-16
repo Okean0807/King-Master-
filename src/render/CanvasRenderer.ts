@@ -108,6 +108,7 @@ export class CanvasRenderer implements CameraInputTarget {
     this.camY = worldBeforeY - (screenY - this.viewHeight * 0.5) / this.zoom;
     this.clampCamera();
     this.needsRender = true;
+    try { window.sessionStorage.setItem('king_master_zoom', String(this.zoom)); } catch { /* ignore */ }
     useGameStore.getState().syncZoom(this.zoom);
   }
 
@@ -138,7 +139,22 @@ export class CanvasRenderer implements CameraInputTarget {
     this.canvas.width = Math.round(this.viewWidth * this.dpr);
     this.canvas.height = Math.round(this.viewHeight * this.dpr);
     if (!this.hasUserZoomed) {
-      this.zoom = this.getComfortZoom();
+      let restored: number | null = null;
+      try {
+        const raw = window.sessionStorage.getItem('king_master_zoom');
+        if (raw) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed) && parsed >= CAMERA_CONFIG.minZoom && parsed <= CAMERA_CONFIG.maxZoom) {
+            restored = parsed;
+          }
+        }
+      } catch { /* ignore */ }
+      if (restored !== null) {
+        this.zoom = restored;
+        this.hasUserZoomed = true;
+      } else {
+        this.zoom = this.getComfortZoom();
+      }
       useGameStore.getState().syncZoom(this.zoom);
     }
     this.clampCamera();

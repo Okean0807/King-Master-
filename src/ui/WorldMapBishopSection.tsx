@@ -51,10 +51,18 @@ export function WorldMapBishopSection({ cfg, settlement, onFeedback }: WorldMapB
             <button
               type="button"
               data-testid={`wm-bishop-donate-${cfg.id}`}
+              disabled={settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf}
+              title={
+                settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf
+                  ? `Нужно ${RELIGION_RULES.bishopDonationCostPf} пф.`
+                  : undefined
+              }
               onClick={() => setConfirmDonateOpen(true)}
-              className="btn-iron py-1 px-1.5 text-[10px] rounded cursor-pointer"
+              className="btn-iron py-1 px-1.5 text-[10px] rounded cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              Дар −{RELIGION_RULES.bishopDonationCostPf} пф.
+              {settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf
+                ? `Нужно ${RELIGION_RULES.bishopDonationCostPf} пф.`
+                : `Дар −${RELIGION_RULES.bishopDonationCostPf} пф.`}
             </button>
             <button
               type="button"

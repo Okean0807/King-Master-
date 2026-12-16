@@ -124,7 +124,7 @@ export function Hud() {
     { id: 'grain', label: 'Зерно', amount: Math.round(r.grain), unit: 'кг' },
     { id: 'food', label: 'Еда', amount: Math.round(getNonGrainFoodKg(r)), unit: 'кг' },
     { id: 'firewood', label: 'Дрова', amount: Math.round(r.firewood), unit: 'кг' },
-    { id: 'logs', label: 'Брёвна', amount: Math.round(r.logs), unit: 'шт.' },
+    { id: 'logs', label: 'Брёвна', amount: Math.floor(r.logs), unit: 'шт.' },
     { id: 'treasury', label: 'Казна', amount: Math.round(r.pfennigs), unit: 'пф.' },
     { id: 'hides', label: 'Шкуры', amount: Math.round(r.hides), unit: 'шт.' },
     { id: 'salt', label: 'Соль', amount: Math.round(r.salt), unit: 'кг' },

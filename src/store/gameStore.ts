@@ -23,7 +23,7 @@ import { createExpeditionBattleActions } from './expeditionBattleActions';
 import { createRaidActions } from './raidActions';
 import { createReligionActions } from './religionActions';
 import { createWorldMapActions } from './worldMapActions';
-import { clearSaveFromStorage, readDevModeFromStorage, writeSaveToStorage } from './saveStorage';
+import { clearSaveFromStorage, readDevModeFromStorage, writeOnboardingVisibleToStorage, writeSaveToStorage } from './saveStorage';
 import {
   EMPTY_PLACEMENT, bootInitialSession, centerAnchorForTile, computeResizedFieldPlacement, computeRotatedPlacement, countCompletedBuildings, shouldAutoStart,
   type ActionResult, type BuildPlacementState, type GamePhase, type GameStoreState, type HudAlert,
@@ -177,11 +177,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       clearVillagePathsCache();
       clearWorldMapBordersCache();
       const map = generateMap(biomeId, seed);
-      const engine = new SimulationEngine(1, map, startOrId);
+      const engine = new SimulationEngine(0, map, startOrId);
       const cal = engine.getCalendar();
       const nextSettlement = engine.getSettlement();
+      writeOnboardingVisibleToStorage(true);
       set((s) => ({
         phase: 'playing', map, mapSeed: map.seed, biomeId: map.biomeId, engine, calendar: cal, settlement: nextSettlement, speed: engine.getSpeed(),
+        onboardingVisible: true,
         activeMenu: null, warehouseOpen: false, settingsOpen: false, newSettlementOpen: false, dynastyOpen: false, religionOpen: false, familyTreeTargetId: null, chronicleOpen: false, worldMapOpen: false, genieOpen: false, devPanelOpen: false, stMartinsSlaughterOpen: false,
         lastSavedAt: null, restoredFromSave: false, selectedTile: null, selectedBuildingId: null, selectedVillagerId: null,
         buildPlacement: EMPTY_PLACEMENT, bannerPlacementSquadId: null, bannerPlacementError: null, pendingZoomFactor: null,
@@ -353,7 +355,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const { map, engine } = get();
       const pier = engine.getSettlement().buildings.find((b) => b.typeId === 'river_pier' && b.status === 'completed');
       const target = channel === 'river' && pier ? { x: pier.x + 2, y: pier.y + 1 } : channel === 'river' ? map.landmarks.portSite : map.landmarks.roadCenter;
-      set((s) => ({ pendingCenterTarget: target, cameraActionSeq: s.cameraActionSeq + 1 }));
+      set((s) => ({ selectedTile: target, selectedBuildingId: null, selectedVillagerId: null, pendingCenterTarget: target, cameraActionSeq: s.cameraActionSeq + 1 }));
     },
     ...createDevActions(set, get),
     ...createRaidActions(set, get),

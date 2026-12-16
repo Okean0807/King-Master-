@@ -50,7 +50,7 @@ export function SettingsModal() {
 
   const [confirmResetModalOpen, setConfirmResetModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
-  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const secretTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
   if (!settingsOpen) {
@@ -65,11 +65,12 @@ export function SettingsModal() {
 
   const handleSave = () => {
     const ok = saveNow();
-    setSaveFeedback(
-      ok
+    setSaveFeedback({
+      ok,
+      text: ok
         ? 'Сохранено в браузере (localStorage)'
         : 'Не удалось сохранить — проверьте доступ к localStorage',
-    );
+    });
   };
 
   const handleSecretVersionTap = () => {
@@ -136,10 +137,10 @@ export function SettingsModal() {
               </button>
               {saveFeedback && (
                 <p
-                  className="text-[11px] text-[#89be63] text-center font-medium"
+                  className={`text-[11px] text-center font-medium ${saveFeedback.ok ? 'text-[#89be63]' : 'text-[#f28b7d]'}`}
                   data-testid="settings-save-feedback"
                 >
-                  {saveFeedback}
+                  {saveFeedback.text}
                 </p>
               )}
               <p className="text-[10px] text-[#a59478] text-center">

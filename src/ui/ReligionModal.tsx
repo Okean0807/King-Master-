@@ -10,6 +10,7 @@ import {
 } from '../sim/religion';
 import { getSettlementCulture } from '../sim/cultureModifiers';
 import { useGameStore } from '../store/gameStore';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 export function ReligionModal() {
   const open = useGameStore((s) => s.religionOpen);
@@ -26,6 +27,7 @@ export function ReligionModal() {
 
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [selectedSonId, setSelectedSonId] = useState<string>('');
+  const [confirmDonateBishopId, setConfirmDonateBishopId] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -293,11 +295,18 @@ export function ReligionModal() {
                       type="button"
                       tabIndex={-1}
                       data-testid={`bishop-donate-${cfg.id}`}
-                      disabled={!isChristian}
-                      onClick={() => run(donateToBishopric(cfg.id), `Дар в ${cfg.name}`)}
+                      disabled={!isChristian || settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf}
+                      title={
+                        settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf
+                          ? `Нужно ${RELIGION_RULES.bishopDonationCostPf} пф.`
+                          : undefined
+                      }
+                      onClick={() => setConfirmDonateBishopId(cfg.id)}
                       className="btn-iron px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                     >
-                      Дар −{RELIGION_RULES.bishopDonationCostPf} пф. (+15 Благоч.)
+                      {settlement.resources.pfennigs < RELIGION_RULES.bishopDonationCostPf
+                        ? `Нужно ${RELIGION_RULES.bishopDonationCostPf} пф.`
+                        : `Дар −${RELIGION_RULES.bishopDonationCostPf} пф. (+15 Благоч.)`}
                     </button>
                     <button
                       type="button"
@@ -335,6 +344,27 @@ export function ReligionModal() {
           </section>
         </div>
       </div>
+      <ConfirmActionModal
+        open={confirmDonateBishopId !== null}
+        title="Дар епископству"
+        lines={[
+          confirmDonateBishopId
+            ? `Епархия: ${getBishopricNodesSorted(settlement).find((n) => n.cfg.id === confirmDonateBishopId)?.cfg.name ?? confirmDonateBishopId}`
+            : '',
+          `Расход: −${RELIGION_RULES.bishopDonationCostPf} пф.`,
+          'Эффект: +12 отношений с епархией, +15 Благочестия',
+        ].filter(Boolean)}
+        confirmLabel="Отправить дар"
+        confirmVariant="verdant"
+        testId="religion-bishop-donate-confirm"
+        onConfirm={() => {
+          if (confirmDonateBishopId) {
+            run(donateToBishopric(confirmDonateBishopId), 'Дар отправлен епископу');
+          }
+          setConfirmDonateBishopId(null);
+        }}
+        onCancel={() => setConfirmDonateBishopId(null)}
+      />
     </div>
   );
 }

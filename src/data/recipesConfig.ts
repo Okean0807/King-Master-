@@ -48,9 +48,9 @@ export const PREY_SPECIES: readonly PreyCarcassConfig[] = [
     weight: 14,
     hides: 1,
     furs: 0,
-    meatFreshKg: 35,
-    offalKg: 10,
-    bonesKg: 8,
+    meatFreshKg: 25,
+    offalKg: 7,
+    bonesKg: 6,
   },
   {
     id: 'stag',
@@ -58,9 +58,9 @@ export const PREY_SPECIES: readonly PreyCarcassConfig[] = [
     weight: 9,
     hides: 1,
     furs: 0,
-    meatFreshKg: 60,
-    offalKg: 15,
-    bonesKg: 14,
+    meatFreshKg: 42,
+    offalKg: 10,
+    bonesKg: 10,
   },
 ];
 
@@ -85,7 +85,7 @@ export const PRODUCTION_RULES = {
   },
 
   hunting: {
-    baseDaysPerCatch: 2.7,
+    baseDaysPerCatch: 3.2,
     winterEfficiencyMultiplier: 0.85,
   },
 
@@ -105,17 +105,17 @@ export const PRODUCTION_RULES = {
     logsPerDayNoTool: 2,
     logsPerDayWithTool: 3,
     winterMultiplier: 0.75,
-    chopFirewoodNoToolKg: 150,
+    chopFirewoodNoToolKg: 95,
     chopLogsNoTool: 2,
-    chopFirewoodWithToolKg: 220,
+    chopFirewoodWithToolKg: 140,
     chopLogsWithTool: 2,
-    manualFirewoodKg: 75,
+    manualFirewoodKg: 55,
     manualLogs: 1,
   },
 
   fishing: {
-    fishKgNoTool: 7,
-    fishKgWithTool: 10,
+    fishKgNoTool: 5,
+    fishKgWithTool: 7,
     winterIceFishKg: 1.5,
   },
 

@@ -87,9 +87,9 @@ test('Zero-waste carcass butchery, auto-tailoring warm clothes, auto-salting, sm
   const butcherRes = { ...state.resources, hides: 0, meatFresh: 0, offal: 0, bones: 0 };
   butcherCarcass(butcherRes, stag);
   assert.equal(butcherRes.hides, 1);
-  assert.equal(butcherRes.meatFresh, 60);
-  assert.equal(butcherRes.offal, 15);
-  assert.equal(butcherRes.bones, 14);
+  assert.equal(butcherRes.meatFresh, 42);
+  assert.equal(butcherRes.offal, 10);
+  assert.equal(butcherRes.bones, 10);
 
   // Setup hunter camp, cellar, smithy, hearth shrine, salt, bog ore, bones
   state = withCompletedBuilding(state, 'hc-1', 'hunter_camp', 34, 34, 3, 3);

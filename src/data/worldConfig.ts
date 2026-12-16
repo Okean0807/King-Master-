@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v1.2.5';
+export const APP_VERSION = 'v1.2.6';
 
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;
@@ -228,7 +228,7 @@ export const CAMERA_CONFIG = {
   minZoom: 0.45,
   maxZoom: 3.5,
   defaultZoom: 1.15,
-  portraitDefaultZoom: 0.78,
+  portraitDefaultZoom: 0.64,
   zoomStep: 1.25,
 } as const;
 

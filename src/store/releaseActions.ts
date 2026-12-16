@@ -80,7 +80,13 @@ export function createReleaseActions(set: SetFn, get: GetFn): ReleaseSlice {
     startSkipToEvent: () => {
       const { engine } = get();
       engine.setSpeed(10);
-      set({ speed: 10, skipToEventActive: true, skipToEventNotice: null });
+      set({
+        settlement: engine.getSettlement(),
+        calendar: engine.getCalendar(),
+        speed: 10,
+        skipToEventActive: true,
+        skipToEventNotice: null,
+      });
     },
     cancelSkipToEvent: () => {
       const { engine } = get();

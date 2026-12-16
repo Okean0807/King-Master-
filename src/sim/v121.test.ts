@@ -14,7 +14,7 @@ import { createInitialSettlement } from './settlement';
 import { previewTradeAgent } from './tradePreview';
 
 test('v1.2.1: new game starts paused and 220kg starting food sustains 12 villagers > 14 days', () => {
-  assert.equal(APP_VERSION, 'v1.2.5');
+  assert.equal(APP_VERSION, 'v1.2.6');
   const map = generateMap('river_valley', 842);
   const engine = new SimulationEngine(undefined, map);
   assert.equal(engine.getSpeed(), 0);

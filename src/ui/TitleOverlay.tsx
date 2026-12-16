@@ -56,9 +56,7 @@ export function TitleOverlay() {
   }, [startGame]);
 
   const handleQuickStart = () => {
-    if (savedPreview) {
-      startNewGame();
-    }
+    startNewGame();
     startGame();
   };
 

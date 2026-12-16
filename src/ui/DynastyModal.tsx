@@ -106,8 +106,8 @@ export function DynastyModal() {
               <div className="inset-slot p-2.5 flex items-start gap-2.5">
                 <DynastyPortrait member={d.ruler} size={64} className="rounded-[2px] border border-[#5d4a31] shrink-0" />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-display text-sm font-bold text-[#f0e2c6] truncate">{d.ruler.name} {d.houseName}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="font-display text-sm font-bold text-[#f0e2c6]">{d.ruler.name} {d.houseName}</span>
                     <span className="font-mono-num text-[11px] text-[#d7ad5c] shrink-0">{d.ruler.age} л. · {rulerStage.label}</span>
                   </div>
                   <div className="text-[11px] text-[#cbbba0]">{titleLabel}</div>

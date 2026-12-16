@@ -190,8 +190,25 @@ export function stepCounterIntelDaily(
     msg = `Шпион из ${source.name} распустил панические слухи (−10 Настроя)!`;
   }
 
+  const nextDynasty = next.dynasty
+    ? {
+        ...next.dynasty,
+        chronicle: [
+          {
+            id: `chr-ci-sab-${dayNumber}`,
+            year: Math.floor((dayNumber - 1) / 180) + 1,
+            day: dayNumber,
+            kind: 'event' as const,
+            text: msg,
+          },
+          ...next.dynasty.chronicle,
+        ].slice(0, 80),
+      }
+    : next.dynasty;
+
   return {
     ...next,
+    dynasty: nextDynasty,
     counterIntel: { ...ci, nextEnemySpyDay: dayNumber + nextDelay, totalSabotages: ci.totalSabotages + 1 },
     eventLog: appendEventLogs(next.eventLog, [{ id: `ci-sab-${dayNumber}`, day: dayNumber, kind: 'warning', text: msg }]),
   };

@@ -4,7 +4,7 @@ import { useGameStore } from '../store/gameStore';
 export function SettingsSaveTransferSection({
   onFeedback,
 }: {
-  readonly onFeedback: (msg: string) => void;
+  readonly onFeedback: (feedback: { ok: boolean; text: string }) => void;
 }) {
   const onboardingVisible = useGameStore((s) => s.onboardingVisible);
   const setOnboardingVisible = useGameStore((s) => s.setOnboardingVisible);
@@ -24,9 +24,9 @@ export function SettingsSaveTransferSection({
       a.download = `king-master-save-${Date.now()}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      onFeedback('Сохранение экспортировано в .json файл');
+      onFeedback({ ok: true, text: 'Сохранение экспортировано в .json файл' });
     } catch {
-      onFeedback('Не удалось скачать файл');
+      onFeedback({ ok: false, text: 'Не удалось скачать файл' });
     }
   };
 
@@ -36,7 +36,10 @@ export function SettingsSaveTransferSection({
     const reader = new FileReader();
     reader.onload = () => {
       const res = importSaveJson(String(reader.result ?? ''));
-      onFeedback(res.ok ? 'Сохранение успешно импортировано!' : (res.reason ?? 'Ошибка импорта'));
+      onFeedback({
+        ok: res.ok,
+        text: res.ok ? 'Сохранение успешно импортировано!' : (res.reason ?? 'Ошибка импорта'),
+      });
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -100,7 +103,10 @@ export function SettingsSaveTransferSection({
             data-testid="settings-paste-json-apply"
             onClick={() => {
               const res = importSaveJson(pasteText);
-              onFeedback(res.ok ? 'Сохранение загружено из JSON!' : (res.reason ?? 'Ошибка JSON'));
+              onFeedback({
+                ok: res.ok,
+                text: res.ok ? 'Сохранение загружено из JSON!' : (res.reason ?? 'Ошибка JSON'),
+              });
             }}
             className="btn-iron px-2 py-1 text-[11px] cursor-pointer"
           >

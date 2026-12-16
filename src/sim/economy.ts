@@ -63,8 +63,8 @@ export function processDailyProduction(
   let leadHunterName = 'Охотник';
   let firewoodSplittersUsed = 0;
   const firewoodTargetKg = Math.max(
-    demand.firewoodKgPerDay * (isWinter ? 14 : 10),
-    priority === 'firewood_survival' ? 1200 : 500,
+    demand.firewoodKgPerDay * (isWinter ? 12 : 8),
+    priority === 'firewood_survival' ? 950 : 420,
   );
 
   const biomeCfg = BIOMES_CONFIG[state.biomeId ?? 'river_valley'];

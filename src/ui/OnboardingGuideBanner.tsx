@@ -17,11 +17,12 @@ export function OnboardingGuideBanner() {
   const placingBanner = useGameStore((s) => s.bannerPlacementSquadId !== null);
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
-  const setVisible = useGameStore((s) => s.setOnboardingVisible);
   const openBuildMenuForBuilding = useGameStore((s) => s.openBuildMenuForBuilding);
   const openTradePanel = useGameStore((s) => s.openTradePanel);
   const settlement = useGameStore((s) => s.settlement);
   const calendar = useGameStore((s) => s.calendar);
+  const selectedBuildingId = useGameStore((s) => s.selectedBuildingId !== null);
+  const selectedVillagerId = useGameStore((s) => s.selectedVillagerId !== null);
   const [collapsed, setCollapsed] = useState(() => calendar.totalDaysElapsed > 0);
 
   const day = calendar.totalDaysElapsed + 1;
@@ -37,7 +38,9 @@ export function OnboardingGuideBanner() {
     emergencyFoodOpen ||
     disasterModalOpen ||
     placingBuilding ||
-    placingBanner;
+    placingBanner ||
+    selectedBuildingId ||
+    selectedVillagerId;
   if (!visible || day > 180 || anyOverlayOpen) return null;
 
   const built = settlement.buildings.filter((b) => b.status === 'completed');
@@ -50,8 +53,8 @@ export function OnboardingGuideBanner() {
   const hasFieldAndWell = hasSownField && hasWell;
   const hasWoodAndSalt =
     settlement.resources.firewood >= 400 &&
-    settlement.resources.salt >= 10 &&
-    (settlement.resources.hides >= 4 ||
+    (settlement.resources.salt >= 10 ||
+      settlement.resources.hides >= 4 ||
       settlement.villagers.filter((v) => v.hasWarmClothes).length >= 8);
   const hasDefense =
     built.some(
@@ -89,7 +92,7 @@ export function OnboardingGuideBanner() {
     },
     {
       id: 'wood',
-      label: 'Заготовить ≥400 кг дров и соль/шкуры',
+      label: 'Заготовить ≥400 кг дров и (≥10 кг соли или ≥4 шкур)',
       done: hasWoodAndSalt,
       action: () => {
         setCollapsed(true);
@@ -187,10 +190,10 @@ export function OnboardingGuideBanner() {
             <button
               type="button"
               data-testid="onboarding-hide-btn"
-              onClick={() => setVisible(false)}
+              onClick={() => setCollapsed(true)}
               className="text-[10px] text-[#baa684] hover:text-[#f0d89e] underline cursor-pointer shrink-0"
             >
-              Скрыть
+              Свернуть
             </button>
           </div>
         </div>

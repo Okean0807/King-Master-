@@ -335,6 +335,7 @@ export function processDailyEconomy(
     spoiledKg = round2(spoiledKg + lost);
   }
 
+  const hasCellar = getSettlementStats(state).hasCellarSmokehouse;
   const nextLogs =
     spoiledKg > 10
       ? [
@@ -342,7 +343,9 @@ export function processDailyEconomy(
             id: `spoil-${dayNumber}`,
             day: dayNumber,
             kind: 'warning' as const,
-            text: `Порча припасов: пропало ${Math.round(spoiledKg)} кг (постройте Погреб).`,
+            text: hasCellar
+              ? `Порча припасов: пропало ${Math.round(spoiledKg)} кг (проверьте соль для засолки).`
+              : `Порча припасов: пропало ${Math.round(spoiledKg)} кг (постройте Погреб).`,
           },
           ...state.eventLog,
         ].slice(0, 40)
