@@ -15,6 +15,8 @@ import { normalizeAnimalRecords, syncHerdAndDogsFromAnimals } from './animalBree
 import { normalizeDogs } from './kennel';
 import { normalizeLivestockHerd } from './livestock';
 import { normalizeRelationships } from './relationships';
+import { normalizeRiverFleetState } from './riverFleet';
+import { normalizeSiegeState } from './siege';
 import { normalizeWatchtowerGarrisons } from './watchtower';
 import { buildSeasonalMercenaryOffers } from './mercenaries';
 import {
@@ -307,6 +309,8 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       decrees: normalizeDecreesState(s.decrees),
       pendingExpeditionEncounter: null,
       activeExpeditionBattle: null,
+      siegeEquipment: normalizeSiegeState(s.siegeEquipment),
+      riverFleet: normalizeRiverFleetState(s.riverFleet, isFiniteNum(s.riverBoatsCount) ? Math.floor(s.riverBoatsCount) : 0),
       stats,
       outcome: normalizeOutcome(s.outcome),
     };

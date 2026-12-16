@@ -32,6 +32,7 @@ import type { SettlementStartOptions, SettlementState } from '../sim/settlement'
 import type { VassalGovernor, VassalTributeRate } from '../sim/vassals';
 import type { EnvoyIntentId, ExpeditionModeId, WorldTradeBuyGood } from '../sim/worldTick';
 import { clearSaveFromStorage, readSaveFromStorage } from './saveStorage';
+import type { SiegeFleetSlice } from './siegeFleetActions';
 
 export type GamePhase = 'title' | 'playing';
 export type HudAlert = HudAlertItem;
@@ -46,7 +47,7 @@ export interface BuildPlacementState {
   readonly fieldHeight: number;
 }
 
-export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice {
+export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice, SiegeFleetSlice {
   readonly phase: GamePhase;
   readonly map: WorldMap;
   readonly mapSeed: number;
@@ -208,7 +209,13 @@ export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice
   sendWorldTradeAgent: (targetNodeId: string, viaRiver: boolean, buyGood: WorldTradeBuyGood) => ActionResult;
   sendWorldEnvoy: (targetNodeId: string, intent: EnvoyIntentId) => ActionResult;
   sendWorldSpy: (targetNodeId: string) => ActionResult;
-  sendWorldExpedition: (targetNodeId: string, squadId: string, mode: ExpeditionModeId) => ActionResult;
+  sendWorldExpedition: (
+    targetNodeId: string,
+    squadId: string,
+    mode: ExpeditionModeId,
+    siegeLoadout?: readonly import('../data/siegeConfig').SiegeWeaponId[],
+    viaRiver?: boolean,
+  ) => ActionResult;
   devFinishWorldAgents: () => void;
   devRevealWorldIntel: () => void;
   upgradeToTier5: () => ActionResult;

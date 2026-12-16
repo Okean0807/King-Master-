@@ -94,17 +94,18 @@ export function dispatchTradeAgent(
   }
   if (viaRiver) {
     if (!biomeHasNavigableWater(settlement.biomeId ?? 'river_valley')) {
-      return { ok: false, reason: 'В безречном крае нет выхода к реке или морю', settlement };
+      return { ok: false, reason: 'В этом крае нет судоходной реки или выхода к морю', settlement };
     }
     if (season === 'winter') {
-      return { ok: false, reason: 'Зимой реки скованы льдом — ладьи не выходят в плавание', settlement };
+      return { ok: false, reason: 'Река скована льдом до весны', settlement };
     }
     if (!canReachByRiver(targetNodeId)) {
       return { ok: false, reason: 'Этот узел не связан с речной или морской сетью', settlement };
     }
-    const boats = settlement.riverBoatsCount ?? 0;
+    const fleetCount = settlement.riverFleet?.vessels.filter((v) => v.type === 'trade_barge').length ?? 0;
+    const boats = Math.max(settlement.riverBoatsCount ?? 0, fleetCount);
     const busyBoats = wm.agents.filter((a) => a.viaRiver).length;
-    if (boats <= 0) return { ok: false, reason: 'Нужна речная ладья (постройте на Речной верфи Тира 4)', settlement };
+    if (boats <= 0) return { ok: false, reason: 'Нужна речная ладья (постройте в «Торговля → Флот» или на верфи)', settlement };
     if (busyBoats >= boats) return { ok: false, reason: 'Все речные ладьи уже в плавании', settlement };
   }
 
@@ -283,6 +284,8 @@ export function dispatchMilitaryExpedition(
   mode: ExpeditionModeId,
   season: SeasonId,
   dayNumber: number,
+  siegeLoadout: readonly import('../data/siegeConfig').SiegeWeaponId[] = [],
+  viaRiver = false,
 ): WorldAgentActionResult {
   const cfg = SAXONY_NODE_BY_ID[targetNodeId];
   const wm = ensureWorldMap(settlement);
@@ -302,11 +305,45 @@ export function dispatchMilitaryExpedition(
   if (fighters.length === 0) {
     return { ok: false, reason: 'В выбранном отряде нет бойцов (дружинников или наёмников)', settlement };
   }
-  const { oneWayDays, foodKg } = computeExpeditionFoodCostKg(fighters.length, targetNodeId, season, wm);
+  if (viaRiver) {
+    if (!biomeHasNavigableWater(settlement.biomeId ?? 'river_valley')) {
+      return { ok: false, reason: 'В этом крае нет судоходной реки или выхода к морю', settlement };
+    }
+    if (season === 'winter') {
+      return { ok: false, reason: 'Река скована льдом до весны', settlement };
+    }
+    if (!canReachByRiver(targetNodeId)) {
+      return { ok: false, reason: 'Этот узел не связан с речной сетью', settlement };
+    }
+    const warships = (settlement.riverFleet?.vessels ?? []).filter((v) => v.type === 'war_longship').length;
+    if (warships <= 0) {
+      return { ok: false, reason: 'Нужен боевой драккар (постройте в «Армия → Осада и Флот»)', settlement };
+    }
+    if (fighters.length > 20) {
+      return { ok: false, reason: 'Боевой драккар вмещает до 20 бойцов', settlement };
+    }
+  }
+  const stock = settlement.siegeEquipment?.stock;
+  for (const wId of siegeLoadout) {
+    if (!stock || (stock[wId] ?? 0) <= 0) {
+      return { ok: false, reason: `Нет осадного орудия (${wId}) на складе`, settlement };
+    }
+  }
+  const { oneWayDays: landDays, foodKg } = computeExpeditionFoodCostKg(fighters.length, targetNodeId, season, wm);
+  const oneWayDays = viaRiver ? Math.max(1, Math.ceil(landDays / 1.8)) : landDays;
   const foodDeduct = deductExpeditionFood(settlement, foodKg);
   if (!foodDeduct.ok) {
     return { ok: false, reason: `Недостаточно провианта в поход: нужно ${foodKg} кг`, settlement };
   }
+  const nextSiege = siegeLoadout.length > 0 && settlement.siegeEquipment
+    ? {
+        ...settlement.siegeEquipment,
+        stock: {
+          ...settlement.siegeEquipment.stock,
+          ...Object.fromEntries(siegeLoadout.map((wId) => [wId, Math.max(0, (settlement.siegeEquipment!.stock[wId] ?? 0) - 1)])),
+        },
+      }
+    : settlement.siegeEquipment;
   const levyBonusFighters = wm.pendingLevyBonus ?? 0;
   const mission: WorldAgentMission = {
     id: `wm-exp-${dayNumber}-${wm.agents.length + 1}`,
@@ -316,7 +353,7 @@ export function dispatchMilitaryExpedition(
     departDay: dayNumber,
     progressDays: 0,
     oneWayDays,
-    viaRiver: false,
+    viaRiver,
     sentFurs: 0,
     sentHides: 0,
     buyGood: 'none',
@@ -329,7 +366,8 @@ export function dispatchMilitaryExpedition(
     fighterCount: fighters.length,
     levyBonusFighters,
     expeditionMode: cfg.kind === 'bandit_camp' ? 'raid' : mode,
-    summary: `Поход (${fighters.length}${levyBonusFighters > 0 ? `+${levyBonusFighters} вас.` : ''} бойц.) на ${cfg.name} (${foodKg} кг провианта, ${oneWayDays} дн.)`,
+    ...(siegeLoadout.length > 0 ? { siegeLoadout } : {}),
+    summary: `Поход${viaRiver ? ' по реке' : ''} (${fighters.length}${levyBonusFighters > 0 ? `+${levyBonusFighters} вас.` : ''} бойц.) на ${cfg.name} (${foodKg} кг провианта, ${oneWayDays} дн.)`,
   };
   return {
     ok: true,
@@ -337,6 +375,7 @@ export function dispatchMilitaryExpedition(
     settlement: {
       ...settlement,
       resources: foodDeduct.resources,
+      ...(nextSiege ? { siegeEquipment: nextSiege } : {}),
       worldMap: { ...wm, agents: [...wm.agents, mission], pendingLevyBonus: 0 },
       eventLog: appendEventLogs(settlement.eventLog, [{ id: mission.id, day: dayNumber, kind: 'warning', text: mission.summary }]),
     },

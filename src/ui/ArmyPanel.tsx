@@ -6,8 +6,9 @@ import { ArmyMercenariesTab } from './ArmyMercenariesTab';
 import { ArmyRetinueTab } from './ArmyRetinueTab';
 import { ArmySquadsTab } from './ArmySquadsTab';
 import { PrisonersPanel } from './PrisonersPanel';
+import { SiegeWorkshopTab } from './SiegeWorkshopTab';
 
-type ArmyTabId = 'squads' | 'retinue' | 'mercenaries' | 'prisoners';
+type ArmyTabId = 'squads' | 'retinue' | 'mercenaries' | 'prisoners' | 'siege_fleet';
 
 export function ArmyPanel() {
   const settlement = useGameStore((s) => s.settlement);
@@ -48,8 +49,8 @@ export function ArmyPanel() {
         </button>
       </div>
 
-      {/* 4 compact tabs */}
-      <div className="grid grid-cols-4 gap-1 px-2.5 py-1.5 border-b border-[#3d3a37] bg-[#19130d] shrink-0">
+      {/* 5 compact tabs */}
+      <div className="grid grid-cols-5 gap-1 px-2 py-1.5 border-b border-[#3d3a37] bg-[#19130d] shrink-0">
         <button
           type="button" tabIndex={-1} data-testid="army-tab-squads"
           onClick={() => { setTab('squads'); setNotice(null); }}
@@ -78,6 +79,13 @@ export function ArmyPanel() {
         >
           Пленные ({prisonersCount})
         </button>
+        <button
+          type="button" tabIndex={-1} data-testid="army-tab-siege-fleet"
+          onClick={() => { setTab('siege_fleet'); setNotice(null); }}
+          className={`btn-iron min-h-[32px] px-1 text-[10px] font-semibold cursor-pointer truncate ${tab === 'siege_fleet' ? 'btn-iron-active' : ''}`}
+        >
+          Осада/Флот
+        </button>
       </div>
 
       {notice && (
@@ -91,6 +99,7 @@ export function ArmyPanel() {
         {tab === 'retinue' && <ArmyRetinueTab settlement={settlement} onNotice={setNotice} />}
         {tab === 'mercenaries' && <ArmyMercenariesTab settlement={settlement} onNotice={setNotice} />}
         {tab === 'prisoners' && <PrisonersPanel settlement={settlement} onNotice={setNotice} />}
+        {tab === 'siege_fleet' && <SiegeWorkshopTab settlement={settlement} onNotice={setNotice} />}
       </div>
     </section>
   );

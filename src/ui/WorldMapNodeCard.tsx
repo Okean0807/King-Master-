@@ -9,13 +9,11 @@ import { SETTLEMENT_TIER_META } from '../sim/progression';
 import type { SeasonId } from '../data/worldConfig';
 import type { SettlementState } from '../sim/settlement';
 import { getNodePriceDistortionLabels } from '../sim/deepTrade';
-import { computeExpeditionFoodCostKg, getBusyExpeditionSquadIds } from '../sim/worldAgents';
 import {
   canReachByRiver,
   computeOneWayDays,
   getDiplomacyStatus,
   type EnvoyIntentId,
-  type ExpeditionModeId,
   type WorldNodeRuntimeState,
   type WorldTradeBuyGood,
 } from '../sim/worldTick';
@@ -26,6 +24,7 @@ import { getEffectiveNodeIntel } from '../sim/espionage';
 import { WorldMapBishopSection } from './WorldMapBishopSection';
 import { WorldMapCaravanButtons } from './WorldMapCaravanButtons';
 import { WorldMapEspionageSection } from './WorldMapEspionageSection';
+import { WorldMapExpeditionSection } from './WorldMapExpeditionSection';
 import { WorldMapVassalSection } from './WorldMapVassalSection';
 
 interface WorldMapNodeCardProps {
@@ -47,10 +46,8 @@ export function WorldMapNodeCard({
 }: WorldMapNodeCardProps) {
   const sendWorldTradeAgent = useGameStore((s) => s.sendWorldTradeAgent);
   const sendWorldEnvoy = useGameStore((s) => s.sendWorldEnvoy);
-  const sendWorldExpedition = useGameStore((s) => s.sendWorldExpedition);
 
   const [buyGood, setBuyGood] = useState<WorldTradeBuyGood>('salt');
-  const [selectedSquadId, setSelectedSquadId] = useState<string>(settlement.squads[0]?.id ?? 'squad-1');
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const cfg = SAXONY_NODE_BY_ID[nodeId];
@@ -68,13 +65,7 @@ export function WorldMapNodeCard({
   const riverReachable = canReachByRiver(nodeId);
   const landDays = computeOneWayDays(nodeId, false, season, settlement.worldMap);
   const riverDays = computeOneWayDays(nodeId, true, season, settlement.worldMap);
-  const busySquads = getBusyExpeditionSquadIds(settlement);
   const weatherInfo = formatNodeWeatherSummary(node, season);
-
-  const squadFightersCount = (squadId: string) =>
-    settlement.villagers.filter((v) => (v.role === 'retainer' || v.isMercenary) && v.squadId === squadId).length;
-  const chosenFighters = squadFightersCount(selectedSquadId);
-  const expCost = computeExpeditionFoodCostKg(Math.max(1, chosenFighters), nodeId, season, settlement.worldMap);
 
   const runAction = (res: { ok: boolean; reason?: string }, okText: string) => {
     setFeedback({ ok: res.ok, text: res.ok ? okText : (res.reason ?? 'Действие недоступно') });
@@ -269,60 +260,14 @@ export function WorldMapNodeCard({
       )}
 
       {!isCapital && (
-        <div className="bg-black/25 rounded p-1.5 border border-[#593228] flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-[#e69a8a]">Военный поход</span>
-            <span className="text-[10px] text-[#cbb892]">
-              Провиант: {expCost.foodKg} кг{isWinter ? ' (×1.35 зима)' : ''}
-            </span>
-          </div>
-          <select
-            value={selectedSquadId}
-            onChange={(e) => setSelectedSquadId(e.target.value)}
-            className="bg-[#231910] border border-[#5a432b] rounded px-1.5 py-1 text-[11px] text-[#f0e0bd]"
-          >
-            {settlement.squads.map((sq) => {
-              const cnt = squadFightersCount(sq.id);
-              const busy = busySquads.has(sq.id);
-              return (
-                <option key={sq.id} value={sq.id}>
-                  {sq.name} ({cnt} бойц.{busy ? ' · в походе' : ''})
-                </option>
-              );
-            })}
-          </select>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              data-testid="wm-send-raid"
-              onClick={() =>
-                runAction(
-                  sendWorldExpedition(nodeId, selectedSquadId, 'raid' as ExpeditionModeId),
-                  `Отряд выступил на ${cfg.name}`,
-                )
-              }
-              className="btn-iron py-1 px-2 text-[11px] rounded border-[#8f3f32]"
-            >
-              {cfg.kind === 'bandit_camp' ? 'Зачистить лагерь' : 'Набег'}
-            </button>
-            {cfg.kind !== 'bandit_camp' && (
-              <button
-                type="button"
-                data-testid="wm-send-subjugate"
-                disabled={node.vassalized}
-                onClick={() =>
-                  runAction(
-                    sendWorldExpedition(nodeId, selectedSquadId, 'subjugate'),
-                    `Поход на подчинение ${cfg.name} начат`,
-                  )
-                }
-                className="btn-iron py-1 px-2 text-[11px] rounded disabled:opacity-45"
-              >
-                {node.vassalized ? 'Уже вассал' : 'Подчинить'}
-              </button>
-            )}
-          </div>
-        </div>
+        <WorldMapExpeditionSection
+          cfg={cfg}
+          node={node}
+          settlement={settlement}
+          season={season}
+          riverReachable={riverReachable}
+          onFeedback={runAction}
+        />
       )}
 
       {feedback && (

@@ -100,8 +100,16 @@ export function createWorldMapActions(set: StoreSet, get: StoreGet): WorldMapSto
     sendWorldSpy: (targetNodeId: string): ActionResult =>
       runWorldAction((s, cal) => dispatchSpyAgent(s, targetNodeId, cal.season, cal.totalDaysElapsed + 1)),
 
-    sendWorldExpedition: (targetNodeId: string, squadId: string, mode: ExpeditionModeId): ActionResult =>
-      runWorldAction((s, cal) => dispatchMilitaryExpedition(s, targetNodeId, squadId, mode, cal.season, cal.totalDaysElapsed + 1)),
+    sendWorldExpedition: (
+      targetNodeId: string,
+      squadId: string,
+      mode: ExpeditionModeId,
+      siegeLoadout: readonly import('../data/siegeConfig').SiegeWeaponId[] = [],
+      viaRiver = false,
+    ): ActionResult =>
+      runWorldAction((s, cal) =>
+        dispatchMilitaryExpedition(s, targetNodeId, squadId, mode, cal.season, cal.totalDaysElapsed + 1, siegeLoadout, viaRiver),
+      ),
 
     devFinishWorldAgents: () => {
       get().engine.applySettlementTransform((s, cal) =>

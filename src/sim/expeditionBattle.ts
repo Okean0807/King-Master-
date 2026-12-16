@@ -5,11 +5,13 @@ import {
   type BattleTileType,
   type BattlegroundKind,
 } from '../data/expeditionBattleConfig';
-import { SAXONY_NODE_BY_ID, type SaxonyFactionId } from '../data/saxonyMapConfig';
+import { SAXONY_NODE_BY_ID, type SaxonyFactionId, type WorldNodeTier } from '../data/saxonyMapConfig';
+import type { SiegeWeaponId } from '../data/siegeConfig';
 import { getMountedWarhorsesByFighter } from './cavalryCombat';
 import { recordDeserterBattleVictories } from './deserters';
 import { appendEventLogs, round2 } from './economyHelpers';
 import { capturePrisonersFromBattle } from './prisonersDeep';
+import { computeSiegeModifiers } from './siege';
 import type { SettlementState } from './settlement';
 import type { ExpeditionModeId } from './worldTick';
 
@@ -25,6 +27,8 @@ export interface PendingExpeditionEncounter {
   readonly squadId: string;
   readonly fighterIds: readonly string[];
   readonly season: 'spring' | 'summer' | 'autumn' | 'winter';
+  readonly nodeTier?: WorldNodeTier;
+  readonly siegeLoadout?: readonly SiegeWeaponId[];
 }
 
 export interface BattleUnit {
@@ -148,10 +152,13 @@ export function createExpeditionBattleState(
     };
   });
 
+  const nodeTier = encounter.nodeTier ?? SAXONY_NODE_BY_ID[encounter.targetNodeId]?.tier ?? 2;
+  const siegeMods = computeSiegeModifiers(nodeTier, encounter.siegeLoadout ?? []);
   const enemyUnits: BattleUnit[] = Array.from({ length: Math.max(2, encounter.enemyCount) }, (_, i) => {
     const isNoble = i === 0 && encounter.faction !== 'bandits';
     const isArcher = i % 4 === 3;
     const isSpearman = i % 3 === 1;
+    const baseDef = isNoble ? 10 : 4;
     return {
       id: `eu-${i + 1}`,
       villagerId: null,
@@ -163,7 +170,7 @@ export function createExpeditionBattleState(
       maxHp: isNoble ? 115 : 78,
       morale: isNoble ? 88 : encounter.faction === 'bandits' ? 62 : 76,
       attack: isNoble ? 16 : isArcher ? 10 : 12,
-      defense: isNoble ? 10 : 4,
+      defense: Math.round(baseDef * siegeMods.wallBonusMult),
       range: isArcher ? 6.2 : 1.5,
       isMounted: false,
       hasSwiftMount: false,
@@ -177,6 +184,11 @@ export function createExpeditionBattleState(
     };
   });
 
+  const siegeNote =
+    encounter.battlegroundKind === 'village_assault' || nodeTier >= 3
+      ? `Осада (${siegeMods.summary})`
+      : null;
+
   return {
     encounter,
     tiles,
@@ -189,7 +201,10 @@ export function createExpeditionBattleState(
     elapsedSec: 0,
     outcome: 'ongoing',
     outcomeReason: null,
-    log: [`Бой начался: ${BATTLEGROUND_PRESETS[encounter.battlegroundKind].label}`],
+    log: [
+      `Бой начался: ${BATTLEGROUND_PRESETS[encounter.battlegroundKind].label}`,
+      ...(siegeNote ? [siegeNote] : []),
+    ],
   };
 }
 

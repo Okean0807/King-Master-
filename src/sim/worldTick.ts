@@ -1,11 +1,14 @@
 import type { CultureId } from '../data/culturesConfig';
 import { SAXONY_FACTIONS, SAXONY_NODES, SAXONY_NODE_BY_ID, WORLD_AGENT_RULES, type SaxonyNodeConfig } from '../data/saxonyMapConfig';
 import { getCapitalNodeCoords, getStartSiteById } from '../data/saxonyStartSites';
+import type { SiegeWeaponId } from '../data/siegeConfig';
 import type { SeasonId } from '../data/worldConfig';
 import { getCultureBoatSpeedMult, getCultureFactionRelationOffset } from './cultureModifiers';
 import { normalizeAiWars, normalizeIntelByNode } from './deepTradePersistence';
 import { buildInitialIntelByNode } from './espionage';
+import { stepRiverFleetWinterIce } from './riverFleet';
 import type { SettlementState } from './settlement';
+import { stepSiegeWorkshopDaily } from './siege';
 import { stepVassalsSeasonal, type VassalGovernor, type VassalTributeRate } from './vassals';
 import { createInitialWeatherFronts, getFrontAtPoint, getRouteWeatherImpact, normalizeWeatherFronts, stepNodeWeatherDaily, stepWeatherFrontsDaily, WORLD_WEATHER_RULES, type WeatherFront, type WeatherFrontType } from './worldWeather';
 
@@ -64,6 +67,7 @@ export interface WorldAgentMission {
   readonly fighterCount?: number;
   readonly levyBonusFighters?: number;
   readonly expeditionMode?: ExpeditionModeId;
+  readonly siegeLoadout?: readonly SiegeWeaponId[];
   readonly spyMissionId?: import('../data/espionageConfig').SpyMissionId;
   readonly spyVillagerId?: string;
   readonly summary: string;
@@ -255,10 +259,12 @@ export function stepWorldMapDaily(
         ? syncPlayerCapitalNode(settlement, weathered)
         : stepForeignNodeDaily(cfg, weathered, season, dayNumber, seed);
   }
-  const nextState: SettlementState = {
+  let nextState: SettlementState = {
     ...settlement,
     worldMap: { ...wm, nodes: nextNodes, weatherFronts: nextFronts, lastTickDay: dayNumber },
   };
+  nextState = stepSiegeWorkshopDaily(nextState, dayNumber);
+  nextState = stepRiverFleetWinterIce(nextState, season, dayNumber);
   return dayNumber > 1 && (dayNumber - 1) % 45 === 0 ? stepVassalsSeasonal(nextState, dayNumber) : nextState;
 }
 

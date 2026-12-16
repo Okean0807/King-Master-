@@ -274,7 +274,12 @@ export function drawWorldAgents(
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const glyph = agent.type === 'expedition' ? '⚔' : agent.type === 'spy' ? '👁' : agent.type === 'envoy' ? '📜' : agent.viaRiver ? '⛵' : '⚑';
+    const glyph =
+      agent.type === 'expedition' && agent.viaRiver ? '⛵⚔'
+        : agent.type === 'expedition' ? '⚔'
+          : agent.type === 'spy' ? '👁'
+            : agent.type === 'envoy' ? '📜'
+              : agent.viaRiver ? '⛵' : '⚑';
     ctx.fillText(glyph, 0, 0.5);
     ctx.restore();
   }

@@ -16,6 +16,7 @@ export function ExpeditionBattleModal() {
   const retreatExpeditionBattle = useGameStore((s) => s.retreatExpeditionBattle);
   const finishExpeditionBattle = useGameStore((s) => s.finishExpeditionBattle);
 
+  const starveSiegeDayAction = useGameStore((s) => s.starveSiegeDayAction);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const encounter = settlement.pendingExpeditionEncounter;
   const battle = settlement.activeExpeditionBattle;
@@ -40,9 +41,12 @@ export function ExpeditionBattleModal() {
     return () => cancelAnimationFrame(rafId);
   }, [Boolean(battle), stepExpeditionBattleTick]);
 
-  // 1. Encounter choice modal (Tactical vs Auto-Battle)
+  // 1. Encounter choice modal (Tactical vs Auto-Battle vs Starve Siege)
   if (encounter && !battle) {
     const preset = BATTLEGROUND_PRESETS[encounter.battlegroundKind];
+    const targetNode = settlement.worldMap?.nodes[encounter.targetNodeId];
+    const liveEnemyCount = targetNode ? Math.max(2, targetNode.garrison) : encounter.enemyCount;
+    const isFortified = (encounter.nodeTier ?? 1) >= 3;
     return (
       <div
         className="fixed inset-0 z-50 pointer-events-auto flex items-center justify-center bg-[#090604]/85 p-3"
@@ -53,16 +57,31 @@ export function ExpeditionBattleModal() {
             Стычка в походе: {encounter.targetName}
           </h2>
           <p className="text-[#cbb892]">
-            Местность: <strong>{preset.label}</strong> · Ваш отряд: {encounter.fighterIds.length} бойцов · Враг: ~{encounter.enemyCount} чел.
+            Местность: <strong>{preset.label}</strong> · Ваш отряд: {encounter.fighterIds.length} бойцов · Враг: ~{liveEnemyCount} чел.
+            {targetNode ? ` · Припасы врага: ${targetNode.foodKg} кг` : ''}
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {encounter.siegeLoadout && encounter.siegeLoadout.length > 0 && (
+            <div className="text-[11px] text-[#9de3ab]">
+              Осадные орудия: {encounter.siegeLoadout.join(', ')}
+            </div>
+          )}
+          <div className={`grid grid-cols-1 ${isFortified ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2`}>
             <button
               type="button" data-testid="encounter-tactical-btn"
               onClick={startExpeditionTacticalBattle}
               className="btn-iron btn-iron-verdant py-2 px-3 font-semibold cursor-pointer"
             >
-              Командовать лично (Тактический бой)
+              Командовать лично (Штурм)
             </button>
+            {isFortified && (
+              <button
+                type="button" data-testid="encounter-starve-btn"
+                onClick={() => starveSiegeDayAction(encounter.targetNodeId)}
+                className="btn-iron py-2 px-3 font-semibold cursor-pointer"
+              >
+                Осадить измором (−10 пф.)
+              </button>
+            )}
             <button
               type="button" data-testid="encounter-autobattle-btn"
               onClick={resolveEncounterAutoBattle}

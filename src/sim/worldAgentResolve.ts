@@ -10,6 +10,7 @@ import { appendDynastyChronicle } from './dynastyTypes';
 import { appendEventLogs } from './economyHelpers';
 import { getSettlementReligion } from './religion';
 import type { SettlementState } from './settlement';
+import { computeSiegeModifiers } from './siege';
 import {
   createInitialWorldMapState,
   type WorldAgentMission,
@@ -149,11 +150,15 @@ function resolveArrivalAtTarget(
     playerPower *= 1 + ESPIONAGE_RULES.openGatesAttackBonus;
   }
   const isBishopric = isBishopricNodeConfig(cfg);
-  const enemyPower = Math.max(4, node.garrison * 2.5 * (isBishopric ? 1.25 : 1));
+  const openGates = (settlement.worldMap?.intelByNode?.[cfg.id]?.sabotageBonusUntilDay ?? 0) >= dayNumber;
+  const siegeMods = computeSiegeModifiers(cfg.tier, agent.siegeLoadout ?? [], openGates);
+  const wallFactor = agent.expeditionMode === 'subjugate' ? siegeMods.wallBonusMult : 1;
+  const enemyPower = Math.max(4, node.garrison * 2.5 * (isBishopric ? 1.25 : 1) * wallFactor);
   const victory = playerPower >= enemyPower;
-  const lossRatio = victory
+  const baseLossRatio = victory
     ? clamp((enemyPower / Math.max(1, playerPower)) * 0.28 + (season === 'winter' ? 0.08 : 0), 0, 0.35)
     : clamp(0.35 + (season === 'winter' ? 0.12 : 0), 0.35, 0.6);
+  const lossRatio = clamp(baseLossRatio * siegeMods.attackerLossMult, 0, 0.6);
   const losses = Math.min(Math.max(0, liveFighters.length - 1), Math.floor(liveFighters.length * lossRatio));
   const fallenIds = new Set(liveFighters.slice(0, losses).map((f) => f.id));
   const nextVillagers = fallenIds.size > 0
@@ -282,6 +287,8 @@ export function stepWorldAgentsDaily(
             squadId: agent.squadId ?? 'squad-1',
             fighterIds: agent.fighterIds ?? [],
             season,
+            nodeTier: cfg.tier,
+            ...(agent.siegeLoadout ? { siegeLoadout: agent.siegeLoadout } : {}),
           };
           cur = { ...cur, pendingExpeditionEncounter: encounter };
           remaining.push({ ...agent, progressDays: agent.oneWayDays });

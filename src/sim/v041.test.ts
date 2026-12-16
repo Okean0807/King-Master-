@@ -21,7 +21,7 @@ import { deserializeSavePayload, serializeSavePayload } from './persistence';
 import { evaluateGameOutcome } from './survival';
 
 test('v0.4.1: APP_VERSION, founder stats, aging (+1 year/180d), age stages and feudal titles', () => {
-  assert.equal(APP_VERSION, 'v1.2.6');
+  assert.equal(APP_VERSION, 'v1.3.0');
   const engine = new SimulationEngine(1, generateWorldMap(842));
   const d0 = engine.getSettlement().dynasty!;
   assert.equal(d0.ruler.estate, 'edeling');

@@ -10,6 +10,7 @@ import {
 } from '../data/tradeConfig';
 import { getNextMerchantSchedule } from '../sim/trade';
 import { useGameStore } from '../store/gameStore';
+import { RiverFleetPanel } from './RiverFleetPanel';
 import { TradeBarterView } from './TradeBarterView';
 import { TradeEquipmentList } from './TradeEquipmentList';
 import { TradeEscortTab } from './TradeEscortTab';
@@ -30,7 +31,7 @@ export function TradePanel() {
   const defaultChannel: MerchantChannelId =
     settlement.merchants.river && !settlement.merchants.overland ? 'river' : 'overland';
   const [selectedChannel, setSelectedChannel] = useState<MerchantChannelId>(defaultChannel);
-  const [subTab, setSubTab] = useState<'goods' | 'barter' | 'fairs' | 'escort' | 'livestock' | 'equipment'>('goods');
+  const [subTab, setSubTab] = useState<'goods' | 'barter' | 'fairs' | 'escort' | 'livestock' | 'equipment' | 'fleet'>('goods');
   const [notice, setNotice] = useState<string | null>(null);
 
   const activeVisit = settlement.merchants[selectedChannel];
@@ -178,12 +179,13 @@ export function TradePanel() {
       </div>
 
       {/* Sub-tab toggle */}
-      <div className="grid grid-cols-3 gap-1 px-2.5 py-1.5 bg-[#150f0a] border-b border-[#3d3a37]">
+      <div className="grid grid-cols-4 gap-1 px-2.5 py-1.5 bg-[#150f0a] border-b border-[#3d3a37]">
         {([
           { id: 'goods', label: 'Товары' },
           { id: 'barter', label: 'Бартер' },
           { id: 'fairs', label: 'Ярмарка' },
           { id: 'escort', label: 'Конвои' },
+          { id: 'fleet', label: 'Флот' },
           { id: 'livestock', label: 'Скот' },
           { id: 'equipment', label: 'Снаряж.' },
         ] as const).map((tab) => (
@@ -221,6 +223,10 @@ export function TradePanel() {
         <TradeFairsTab />
       ) : subTab === 'escort' ? (
         <TradeEscortTab />
+      ) : subTab === 'fleet' ? (
+        <div className="p-2.5">
+          <RiverFleetPanel settlement={settlement} season={calendar.season} onNotice={setNotice} />
+        </div>
       ) : subTab === 'livestock' ? (
         <TradeLivestockList channel={selectedChannel} onNotice={setNotice} />
       ) : subTab === 'equipment' ? (

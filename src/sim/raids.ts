@@ -70,6 +70,8 @@ export interface ActiveRaidState {
   readonly playerDeadNames: readonly string[];
   readonly playerWoundedNames: readonly string[];
   readonly battleLog: readonly string[];
+  readonly hasSiegeRam?: boolean;
+  readonly ramBurned?: boolean;
 }
 
 export interface PendingRaidWarning {
@@ -77,6 +79,8 @@ export interface PendingRaidWarning {
   readonly arrivalDay: number;
   readonly estimatedCount: number;
   readonly originLabel: string;
+  readonly hasSiegeRam?: boolean;
+  readonly ramBurned?: boolean;
 }
 
 export interface BattleReport {
