@@ -19,6 +19,7 @@ import {
 } from '../sim/worldTick';
 import { formatNodeWeatherSummary } from '../sim/worldWeather';
 import { useGameStore } from '../store/gameStore';
+import { getNodeMarriageAllies } from '../sim/aiAlliances';
 import { isNodeAtAiWar } from '../sim/aiWars';
 import { getEffectiveNodeIntel } from '../sim/espionage';
 import { WorldMapBishopSection } from './WorldMapBishopSection';
@@ -123,6 +124,21 @@ export function WorldMapNodeCard({
           {getNodePriceDistortionLabels(settlement, nodeId).map((lbl) => (
             <span key={lbl} className="px-1.5 py-0.5 rounded bg-[#3b1c15] border border-[#c45b33] text-[10px] font-semibold text-[#ffd7be]">
               {lbl}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {!isCapital && ((settlement.playerClaims ?? []).includes(nodeId) || getNodeMarriageAllies(settlement.worldMap, nodeId).length > 0) && (
+        <div className="flex flex-wrap gap-1 text-[10px]" data-testid="wm-claim-alliance-badges">
+          {(settlement.playerClaims ?? []).includes(nodeId) && (
+            <span className="px-1.5 py-0.5 rounded bg-[#362812] border border-[#c89b4b] text-[#f5d98e] font-semibold">
+              📜 Законная Претензия рода
+            </span>
+          )}
+          {getNodeMarriageAllies(settlement.worldMap, nodeId).map((al) => (
+            <span key={al.id} className="px-1.5 py-0.5 rounded bg-[#23192b] border border-[#6e4c85] text-[#dec2f2]">
+              💍 Союз: {al.name}
             </span>
           ))}
         </div>

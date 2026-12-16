@@ -59,6 +59,22 @@ export function ExternalDiplomacyModal({ open, onClose }: ExternalDiplomacyModal
             )}
           </div>
 
+          <div className="inset-slot p-2.5 space-y-1.5" data-testid="diplo-alliances-box">
+            <div className="font-semibold text-[#f0d89e]">
+              Брачные союзы ИИ-домов ({(wm?.aiAlliances ?? []).length}) · Претензии рода ({(settlement.playerClaims ?? []).length})
+            </div>
+            {(wm?.aiAlliances ?? []).length === 0 ? (
+              <div className="text-[11px] text-[#baa684]">Брачных союзов между ИИ-домами пока нет.</div>
+            ) : (
+              (wm?.aiAlliances ?? []).map((al) => (
+                <div key={al.id} className="bg-[#1b140d] border border-[#4a3723] rounded px-2 py-1 flex justify-between text-[11px]">
+                  <span>💍 {al.nodeAName} ↔ {al.nodeBName}</span>
+                  <span className="text-[#9b8d72]">с дн. {al.formedDay}</span>
+                </div>
+              ))
+            )}
+          </div>
+
           <div className="inset-slot p-2.5 space-y-1.5">
             <div className="font-semibold text-[#f0d89e]">Ключевые центры и Епископства ({bishoprics.length})</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">

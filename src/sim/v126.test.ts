@@ -10,7 +10,7 @@ import { generateMap } from './mapGen';
 import { createInitialWorldMapState } from './worldTick';
 
 test('v1.2.6: APP_VERSION is v1.2.6 and initial settlement starts with 12 villagers', () => {
-  assert.equal(APP_VERSION, 'v1.3.0');
+  assert.equal(APP_VERSION, 'v1.3.1');
   const map = generateMap('river_valley', 12601);
   const engine = new SimulationEngine(0, map);
   assert.equal(engine.getSpeed(), 0);

@@ -173,18 +173,24 @@ export function resolveNobleVisitChoice(
 
   const d = settlement.dynasty;
   const nextPrestige = Math.max(0, (d?.prestige ?? 0) + prestigeDelta);
-  return {
-    ok: true,
-    summary: text,
-    settlement: {
-      ...settlement,
-      resources: r,
-      dynasty: d ? { ...d, prestige: nextPrestige, peakPrestige: Math.max(d.peakPrestige, nextPrestige) } : d,
-      worldMap: { ...wm, nodes: nextNodes },
-      nobleVisits: { ...nv, pendingVisit: null },
-      eventLog: appendEventLogs(settlement.eventLog, [{ id: `nv-res-${dayNumber}`, day: dayNumber, kind: choice === 'refuse' ? 'warning' : 'feast', text }]),
-    },
+  const baseOut: SettlementState = {
+    ...settlement,
+    resources: r,
+    dynasty: d ? { ...d, prestige: nextPrestige, peakPrestige: Math.max(d.peakPrestige, nextPrestige) } : d,
+    worldMap: { ...wm, nodes: nextNodes },
+    nobleVisits: { ...nv, pendingVisit: null },
+    eventLog: appendEventLogs(settlement.eventLog, [{ id: `nv-res-${dayNumber}`, day: dayNumber, kind: choice === 'refuse' ? 'warning' : 'feast', text }]),
   };
+  const nextOut = choice === 'feast'
+    ? {
+        ...baseOut,
+        ducalInfluence: {
+          influence: Math.min(100, (settlement.ducalInfluence?.influence ?? 10) + 8),
+          royalProtectionUntilDay: settlement.ducalInfluence?.royalProtectionUntilDay ?? 0,
+        },
+      }
+    : baseOut;
+  return { ok: true, summary: text, settlement: nextOut };
 }
 
 export function devTriggerNobleVisit(settlement: SettlementState, dayNumber: number): SettlementState {

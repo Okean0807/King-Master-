@@ -862,3 +862,15 @@
 - **Проверки**: `npx tsc --noEmit` (`0` ошибок), `PURE_OK` в `src/sim/` и `src/data/`, **174/174** модульных тестов (`src/sim/*.test.ts`, включая `v130.test.ts`), `npm run build` — успешно; браузер (`127.0.0.1:4173/?dev=1`, Portrait `390×844` + Landscape `844×390`): вкладка «Осада/Флот» в Армии, «Флот» в Торговле, DEV-выдача тарана и ладьи, чекбокс `Таран (1)` и речной маршрут на карте Саксонии (Бремен), `0` JS-ошибок и `0` горизонтального переполнения.
 
 
+---
+
+## Отчёт №50 — v1.3.1 (Придворные интриги, Влияние при дворе Hoftag и Династические союзы ИИ)
+
+- **Версия**: `1.3.1` (`package.json`, `APP_VERSION = 'v1.3.1'`, `PROGRESS.md`).
+- **Придворные заговоры (`src/data/intrigueConfig.ts`, `src/sim/courtIntrigue.ts`, `src/sim/courtDailyStep.ts`, `src/sim/fastForward.ts`, `src/ui/CourtPlotModal.tsx`)**: заговоры при лояльности советника/вассала `< 30%` (`embezzlement`, `leak_secrets`, `usurp_attempt`), шанс перехвата тайным советником и стражей, автопауза и модалка `CourtPlotModal` с 4 решениями (`imprison`, `banish`, `thing_trial`, `hush_bribe`).
+- **Влияние при дворе — Hoftag (`src/sim/ducalInfluence.ts`, `src/sim/nobleVisits.ts`, `src/ui/CourtIntrigueSection.tsx`)**: шкала `0..100` (прирост от пиров `+8`, сезонной работы капеллана/управляющего и Тира ≥ 3), 3 указа за влияние с подтверждением `ConfirmActionModal` («Имперская грамота на землю», «Посредничество в мире», «Королевская грамота защиты»).
+- **Союзы ИИ-домов и Претензии (`src/sim/aiAlliances.ts`, `src/sim/dynastyMarriage.ts`, `src/sim/worldAgentResolve.ts`, `src/ui/ExternalDiplomacyModal.tsx`, `src/ui/WorldMapNodeCard.tsx`)**: брачные союзы ИИ (до 3 на карте, штраф `−25` при нападении на союзника), претензии `playerClaims` (`40%` при равном браке + имперская грамота) со снижением дип. штрафа вдвое и `+15` престижа при подчинении; DEV-секция (`DevIntrigueSection.tsx`), миграция `v1.3.0 → v1.3.1` (`persistence.ts`).
+- **Проверки**: `npx tsc --noEmit` (`0` ошибок), `PURE_OK` в `src/sim/` и `src/data/`, **178/178** модульных тестов (`src/sim/*.test.ts`, включая `v131.test.ts`), `npm run build` — успешно; браузер (`127.0.0.1:4173/?dev=1`, Portrait `390×844` + Landscape `844×390`): `CourtPlotModal` и оба исхода, `CourtIntrigueSection` (`Hoftag` + `ConfirmActionModal`), `ExternalDiplomacyModal` (союзы ИИ и претензии) и значок `Законная Претензия рода` на карте Саксонии, `0` JS-ошибок и `0` горизонтального переполнения.
+
+
+

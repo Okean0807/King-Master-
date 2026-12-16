@@ -4,6 +4,7 @@ import { BendKneeModal } from './BendKneeModal';
 import { ChronicleSummaryModal } from './ChronicleSummaryModal';
 import type { CommandHubId } from './CommandDock';
 import { CounterIntelEventModal } from './CounterIntelEventModal';
+import { CourtPlotModal } from './CourtPlotModal';
 import { DevPanel } from './DevPanel';
 import { DisasterInfoModal } from './DisasterInfoModal';
 import { DynastyModal } from './DynastyModal';
@@ -53,6 +54,7 @@ export function HudModalsLayer({
       <ExpeditionBattleModal />
       <EspionageModal />
       <CounterIntelEventModal />
+      <CourtPlotModal />
       <NobleVisitModal />
       <EmergencyFoodModal />
       <DisasterInfoModal />

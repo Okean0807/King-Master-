@@ -32,6 +32,7 @@ import type { SettlementStartOptions, SettlementState } from '../sim/settlement'
 import type { VassalGovernor, VassalTributeRate } from '../sim/vassals';
 import type { EnvoyIntentId, ExpeditionModeId, WorldTradeBuyGood } from '../sim/worldTick';
 import { clearSaveFromStorage, readSaveFromStorage } from './saveStorage';
+import type { IntrigueSlice } from './intrigueActions';
 import type { SiegeFleetSlice } from './siegeFleetActions';
 
 export type GamePhase = 'title' | 'playing';
@@ -47,7 +48,7 @@ export interface BuildPlacementState {
   readonly fieldHeight: number;
 }
 
-export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice, SiegeFleetSlice {
+export interface GameStoreState extends EspionageSlice, CourtSlice, ReleaseSlice, SiegeFleetSlice, IntrigueSlice {
   readonly phase: GamePhase;
   readonly map: WorldMap;
   readonly mapSeed: number;

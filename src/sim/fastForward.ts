@@ -40,6 +40,7 @@ export function shouldStopFastForward(
   if (
     (nextSettlement.activeEvent && !prevSettlement.activeEvent) ||
     (nextSettlement.nobleVisits?.pendingVisit && !prevSettlement.nobleVisits?.pendingVisit) ||
+    (nextSettlement.courtIntrigue?.activePlot && !prevSettlement.courtIntrigue?.activePlot) ||
     (nextSettlement.capturedSpies?.length ?? 0) > (prevSettlement.capturedSpies?.length ?? 0)
   ) {
     return { stop: true, reason: 'Важное событие' };
@@ -79,6 +80,7 @@ export function shouldAutoPauseOnEvent(
   if (
     (nextSettlement.activeEvent && !prevSettlement.activeEvent) ||
     (nextSettlement.nobleVisits?.pendingVisit && !prevSettlement.nobleVisits?.pendingVisit) ||
+    (nextSettlement.courtIntrigue?.activePlot && !prevSettlement.courtIntrigue?.activePlot) ||
     (nextSettlement.capturedSpies?.length ?? 0) > (prevSettlement.capturedSpies?.length ?? 0)
   ) {
     return 'Важное событие';

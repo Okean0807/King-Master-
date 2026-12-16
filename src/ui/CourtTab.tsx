@@ -3,6 +3,7 @@ import { COURT_OFFICES, COURT_OFFICE_ORDER, COURT_RULES, type CourtOfficeId } fr
 import { getCourtBonuses, getEligibleCourtCandidates } from '../sim/court';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
+import { CourtIntrigueSection } from './CourtIntrigueSection';
 
 interface CourtTabProps {
   readonly settlement: SettlementState;
@@ -134,6 +135,8 @@ export function CourtTab({ settlement, onFeedback }: CourtTabProps) {
       <div className="bg-[#1b140d]/85 border border-[#4a3723] rounded p-2 text-[11px] text-[#c7b38e]">
         Итоговые бонусы двора: мораль +{Math.round(bonuses.marshalMoraleBonus * 100)}%, содержание дружины ×{bonuses.marshalUpkeepMult.toFixed(2)}, ярмарки ×{bonuses.stewardFairIncomeMult.toFixed(2)}, бдительность {bonuses.spymasterVigilanceDelta >= 0 ? `+${bonuses.spymasterVigilanceDelta}` : bonuses.spymasterVigilanceDelta}%, духовник +{bonuses.chaplainPietyPerSeason} Благочестия/сезон.
       </div>
+
+      <CourtIntrigueSection settlement={settlement} onFeedback={onFeedback} />
     </div>
   );
 }

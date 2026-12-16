@@ -179,13 +179,15 @@ function resolveArrivalAtTarget(
       nodes[cfg.id] = { ...node, garrison: 0, treasuryPf: 0, clearedUntilDay: dayNumber + WORLD_AGENT_RULES.banditCampRespawnDays };
       report = `Лагерь «${cfg.name}» разгромлен! Добыча ${lootPf} пф., потери: ${losses}.`;
     } else if (agent.expeditionMode === 'subjugate') {
+      const hasClaim = (settlement.playerClaims ?? []).includes(cfg.id);
       lootPf = Math.round(node.treasuryPf * 0.45 * expLootMult);
-      prestigeDelta = 12;
+      prestigeDelta = hasClaim ? 27 : 12;
+      const relPen = hasClaim ? -10 : -20;
       nodes[cfg.id] = {
         ...node, garrison: Math.max(3, Math.floor(node.garrison * 0.35)), treasuryPf: Math.max(30, node.treasuryPf - lootPf),
-        vassalized: true, vassalLoyalty: 55, tributeRate: 'normal', governor: null, relations: clamp(node.relations - 20, -100, 100),
+        vassalized: true, vassalLoyalty: 55, tributeRate: 'normal', governor: null, relations: clamp(node.relations + relPen, -100, 100),
       };
-      report = `${cfg.name} покорился и признал вассалитет! Добыча ${lootPf} пф.${lootSilverKg > 0 ? `, +${lootSilverKg} кг серебра` : ''}, +12 Престижа, потери: ${losses}.`;
+      report = `${cfg.name} покорился и признал вассалитет${hasClaim ? ' (по законной Претензии)' : ''}! Добыча ${lootPf} пф.${lootSilverKg > 0 ? `, +${lootSilverKg} кг серебра` : ''}, +${prestigeDelta} Престижа, потери: ${losses}.`;
     } else {
       lootPf = Math.round(node.treasuryPf * 0.35 * expLootMult);
       prestigeDelta = 5;
@@ -195,6 +197,12 @@ function resolveArrivalAtTarget(
   } else {
     nodes[cfg.id] = { ...node, garrison: Math.max(3, node.garrison - Math.max(1, Math.floor(liveFighters.length * 0.4))), relations: clamp(node.relations - 25, -100, 100) };
     report = `Поход на ${cfg.name} отбит гарнизоном. Потери отряда: ${losses}.`;
+  }
+  for (const al of (settlement.worldMap?.aiAlliances ?? [])) {
+    const allyId = al.nodeAId === cfg.id ? al.nodeBId : al.nodeBId === cfg.id ? al.nodeAId : null;
+    if (allyId && nodes[allyId]) {
+      nodes[allyId] = { ...nodes[allyId], relations: clamp(nodes[allyId].relations - 25, -100, 100) };
+    }
   }
 
   if (victory && isBishopric && getSettlementReligion(settlement) !== 'christian') {

@@ -86,6 +86,8 @@ export interface WorldMapState {
   readonly intelByNode?: Readonly<Record<string, import('./espionage').NodeIntelState>>;
   readonly aiWars?: readonly import('./aiWars').AiWarRecord[];
   readonly nextAiWarCheckDay?: number;
+  readonly aiAlliances?: readonly import('./aiAlliances').AiMarriageAlliance[];
+  readonly nextAiAllianceCheckDay?: number;
 }
 
 function clamp(v: number, min: number, max: number): number { return Math.max(min, Math.min(max, v)); }
@@ -348,5 +350,24 @@ export function normalizeWorldMapState(raw: unknown, seed: number): WorldMapStat
     intelByNode: normalizeIntelByNode(raw.intelByNode, buildInitialIntelByNode(nodes, capCoords, 1)),
     aiWars: normalizeAiWars(raw.aiWars),
     nextAiWarCheckDay: Math.max(1, Math.floor(num(raw.nextAiWarCheckDay, 20))),
+    aiAlliances: normalizeAiAlliancesLocal(raw.aiAlliances),
+    nextAiAllianceCheckDay: Math.max(1, Math.floor(num(raw.nextAiAllianceCheckDay, 32))),
   };
+}
+
+function normalizeAiAlliancesLocal(raw: unknown): readonly import('./aiAlliances').AiMarriageAlliance[] {
+  if (!Array.isArray(raw)) return [];
+  const out: import('./aiAlliances').AiMarriageAlliance[] = [];
+  for (const item of raw) {
+    if (!isRec(item) || typeof item.id !== 'string' || typeof item.nodeAId !== 'string' || typeof item.nodeBId !== 'string') continue;
+    out.push({
+      id: item.id,
+      nodeAId: item.nodeAId,
+      nodeAName: typeof item.nodeAName === 'string' ? item.nodeAName : item.nodeAId,
+      nodeBId: item.nodeBId,
+      nodeBName: typeof item.nodeBName === 'string' ? item.nodeBName : item.nodeBId,
+      formedDay: Math.max(1, Math.floor(num(item.formedDay, 1))),
+    });
+  }
+  return out.slice(0, 3);
 }

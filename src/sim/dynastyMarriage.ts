@@ -5,6 +5,7 @@ import {
   type DynastyTraitId,
 } from '../data/dynastyConfig';
 import { APPEARANCE_PALETTES } from '../data/villagersConfig';
+import { grantMarriageClaimChance } from './aiAlliances';
 import { appendEventLogs } from './economyHelpers';
 import {
   generateVillagerGenes,
@@ -245,18 +246,19 @@ export function executeDynastyMarriage(
   };
   if (genealogy[d.ruler.id]) genealogy[d.ruler.id] = { ...genealogy[d.ruler.id], spouseId: spouse.id };
 
+  const marriedSettlement: SettlementState = {
+    ...settlement,
+    resources: nextResources,
+    livestock: nextLivestock,
+    genealogy: settlement.genealogy ? genealogy : settlement.genealogy,
+    dynasty: nextDynasty,
+    eventLog: appendEventLogs(settlement.eventLog, [
+      { id: `dyn-mar-${dayNumber}`, day: dayNumber, kind: isEqual ? 'feast' : 'warning', text },
+    ]),
+  };
   return {
     ok: true,
-    settlement: {
-      ...settlement,
-      resources: nextResources,
-      livestock: nextLivestock,
-      genealogy: settlement.genealogy ? genealogy : settlement.genealogy,
-      dynasty: nextDynasty,
-      eventLog: appendEventLogs(settlement.eventLog, [
-        { id: `dyn-mar-${dayNumber}`, day: dayNumber, kind: isEqual ? 'feast' : 'warning', text },
-      ]),
-    },
+    settlement: isEqual ? grantMarriageClaimChance(marriedSettlement, dayNumber + d.rngCounter, dayNumber) : marriedSettlement,
   };
 }
 
