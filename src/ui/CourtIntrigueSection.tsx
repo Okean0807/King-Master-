@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HOFTAG_RULES, type HoftagActionId } from '../data/intrigueConfig';
 import { SAXONY_NODES, SAXONY_NODE_BY_ID } from '../data/saxonyMapConfig';
+import { evaluateAllAdvisorQuarters } from '../sim/courtQuarters';
 import { getDucalInfluence, hasActiveRoyalProtection } from '../sim/ducalInfluence';
 import type { SettlementState } from '../sim/settlement';
 import { useGameStore } from '../store/gameStore';
@@ -33,33 +34,48 @@ export function CourtIntrigueSection({
   const canClaim = inf.influence >= HOFTAG_RULES.claimInfluenceCost && settlement.resources.pfennigs >= HOFTAG_RULES.claimPfCost && claimCandidates.length > 0;
   const canMediate = inf.influence >= HOFTAG_RULES.mediateInfluenceCost && aiWars.length > 0;
   const canProtect = inf.influence >= HOFTAG_RULES.protectionInfluenceCost && settlement.resources.pfennigs >= HOFTAG_RULES.protectionPfCost;
+  const quartersReports = evaluateAllAdvisorQuarters(settlement);
+  const pfalzRoom = settlement.pfalzSeat?.seatRoomId
+    ? settlement.modularRooms?.find((r) => r.id === settlement.pfalzSeat?.seatRoomId)
+    : null;
 
   return (
-    <div className="inset-slot p-2.5 space-y-2 text-xs" data-testid="court-intrigue-section">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="surface-parchment p-2.5 space-y-2 text-xs text-[#2a1c12]" data-testid="court-intrigue-section">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b79d73] pb-1.5">
         <div>
-          <span className="font-display font-bold text-sm text-[#f0d89e]">Сейм и Интриги (Hoftag)</span>
-          <div className="text-[10px] text-[#baa684]">
-            Политический вес рода при дворе герцога и короля
+          <span className="font-display font-bold text-sm text-[#2a1c12]">Сейм и Интриги (Hoftag)</span>
+          <div className="text-[10px] text-[#5c432b]">
+            Резиденция: {pfalzRoom ? `${pfalzRoom.name}${settlement.pfalzSeat?.isOnCastleHill ? ' · Замковый холм (+15% обороны)' : ''}` : 'Старая усадьба (Нижний город)'}
           </div>
         </div>
-        <div className="font-mono-num text-sm font-bold text-[#e5be75]" data-testid="ducal-influence-value">
+        <div className="font-mono-num text-sm font-bold text-[#7c1d18]" data-testid="ducal-influence-value">
           Влияние: {inf.influence}/100
         </div>
       </div>
 
-      <div className="w-full h-2 bg-[#16100a] border border-[#4a3723] rounded overflow-hidden">
-        <div className="h-full bg-[#c89b4b]" style={{ width: `${Math.min(100, inf.influence)}%` }} />
+      <div className="w-full h-2 bg-[#cbb68e] border border-[#8e744c] rounded overflow-hidden">
+        <div className="h-full bg-[#8c211d]" style={{ width: `${Math.min(100, inf.influence)}%` }} />
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px]" data-testid="court-quarters-summary">
+        {quartersReports.map((q) => (
+          <div key={q.officeId} className="bg-[#dccaa3] border border-[#b1966a] rounded px-1.5 py-1">
+            <div className="font-bold text-[#2a1c12] truncate">{q.officeLabel}</div>
+            <div className={q.dailyLoyaltyDelta < 0 ? 'text-[#8c211d] font-semibold' : 'text-[#355c2e]'}>
+              {q.statusLabel} ({q.dailyLoyaltyDelta >= 0 ? `+${q.dailyLoyaltyDelta}` : q.dailyLoyaltyDelta}/дн.)
+            </div>
+          </div>
+        ))}
       </div>
 
       {protActive && (
-        <div className="text-[10px] text-[#9de3ab] bg-[#1a2b1d] border border-[#426b49] rounded px-2 py-1">
-          🛡 Королевская грамота защиты активна до дня {inf.royalProtectionUntilDay} (−50% угроз).
+        <div className="text-[10px] text-[#1f4d27] bg-[#cbe0c4] border border-[#6e9968] rounded px-2 py-1">
+          Королевская грамота защиты активна до дня {inf.royalProtectionUntilDay} (−50% угроз).
         </div>
       )}
 
       {claims.length > 0 && (
-        <div className="text-[11px] text-[#f3d485]" data-testid="player-claims-list">
+        <div className="text-[11px] text-[#5e3813] font-semibold" data-testid="player-claims-list">
           Претензии рода ({claims.length}):{' '}
           {claims.map((id) => SAXONY_NODE_BY_ID[id]?.name ?? id).join(', ')}
         </div>

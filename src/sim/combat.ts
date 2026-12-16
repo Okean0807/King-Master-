@@ -7,6 +7,7 @@ import { getSquadWarDogs } from './kennel';
 import type { WorldMap } from './mapGen';
 import type { ActiveRaidState, RaidEnemy, RaidProjectile } from './raids';
 import type { BuildingInstance, SettlementState } from './settlement';
+import { getPfalzDefenseBonus } from './pfalzSeat';
 import { getSacrificeMoraleBonus } from './religion';
 import { hasCombatBrotherhood } from './relationships';
 import { getSquadMembers, isOnMilitaryDuty, selectBestBannerBearer, type SquadState } from './squads';
@@ -231,7 +232,8 @@ export function stepActiveRaidCombat(
         if (!blocked) {
           const isCrit = detRoll(seedBase + i * 47) < 0.18;
           const critMult = isCrit ? 1 + 0.8 * (1 - prof.critReduction) : 1;
-          const dmg = Math.max(2, (e.attack * critMult - prof.defense * 0.45) * prof.incomingDamageMult);
+          const pfalzDefMult = 1 - getPfalzDefenseBonus(settlement);
+          const dmg = Math.max(2, (e.attack * critMult - prof.defense * 0.45) * prof.incomingDamageMult * pfalzDefMult);
           targetV.health = Math.max(0, targetV.health - dmg);
           woundedIds.add(targetV.id);
           if (targetV.health <= 0) {

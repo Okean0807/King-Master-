@@ -1,6 +1,8 @@
 import { playSound } from '../audio/soundEngine';
 import { BLUEPRINTS_CONFIG } from '../data/blueprintsConfig';
+import type { CourtOfficeId } from '../data/courtConfig';
 import { buildAllSettlementAlerts } from '../sim/alerts';
+import { assignAdvisorToRoom } from '../sim/courtQuarters';
 import {
   applyBlueprint,
   instantCompleteModularBuild,
@@ -8,6 +10,7 @@ import {
   queueUpgradeToStone,
 } from '../sim/modularActions';
 import type { ModularToolMode } from '../sim/modularGrid';
+import { isRoomSuitableForSeat, relocateSeatOfPower } from '../sim/pfalzSeat';
 import type { SettlementState } from '../sim/settlement';
 import { writeSaveToStorage } from './saveStorage';
 import type { ActionResult, StoreGet, StoreSet } from './storeHelpers';
@@ -22,8 +25,11 @@ export interface ModularActionsSlice {
   confirmModularPlacement: (tiles: ReadonlyArray<{ readonly x: number; readonly y: number }>) => ActionResult;
   upgradeRoomToStone: (roomId: string) => ActionResult;
   selectModularRoom: (roomId: string | null) => void;
+  relocateSeatAction: (roomId: string) => ActionResult;
+  assignAdvisorRoomAction: (officeId: CourtOfficeId, roomId: string | null) => ActionResult;
   instantCompleteModular: () => void;
   buildTestModularLanghaus: () => ActionResult;
+  devBuildPfalzOnCastleHill: () => ActionResult;
 }
 
 export function createModularActions(set: StoreSet, get: StoreGet): ModularActionsSlice {
@@ -114,6 +120,52 @@ export function createModularActions(set: StoreSet, get: StoreGet): ModularActio
         return instantCompleteModularBuild(placed.settlement, map);
       });
       if (res.ok) playSound('buildComplete');
+      return res;
+    },
+
+    relocateSeatAction: (roomId) => {
+      const { map, engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      const res = applyTransform((s) => relocateSeatOfPower(s, map, roomId, day));
+      if (res.ok) playSound('ui_seal');
+      return res;
+    },
+
+    assignAdvisorRoomAction: (officeId, roomId) => {
+      const res = applyTransform((s) => assignAdvisorToRoom(s, officeId, roomId));
+      if (res.ok) playSound('ui_seal');
+      return res;
+    },
+
+    devBuildPfalzOnCastleHill: () => {
+      const { map, engine } = get();
+      const day = engine.getCalendar().totalDaysElapsed + 1;
+      const hill = map.castleHillBounds;
+      const bp = BLUEPRINTS_CONFIG.pfalz_core_14x10;
+      const originX = hill ? hill.x + Math.floor((hill.width - bp.width) / 2) : map.landmarks.clearingCenter.x + 12;
+      const originY = hill ? hill.y + Math.floor((hill.height - bp.height) / 2) : map.landmarks.clearingCenter.y - 4;
+      const res = applyTransform((s) => {
+        const prepped: SettlementState = {
+          ...s,
+          settlementTier: (s.settlementTier < 3 ? 3 : s.settlementTier) as 3 | 4 | 5,
+          resources: {
+            ...s.resources,
+            stone: Math.max(s.resources.stone, 1400),
+            clay: Math.max(s.resources.clay, 600),
+            iron: Math.max(s.resources.iron, 40),
+            hides: Math.max(s.resources.hides, 20),
+            logs: Math.max(s.resources.logs, 100),
+            pfennigs: Math.max(s.resources.pfennigs, 200),
+          },
+        };
+        const placed = applyBlueprint(prepped, map, 'pfalz_core_14x10', originX, originY);
+        if (!placed.ok) return placed;
+        const done = instantCompleteModularBuild(placed.settlement, map);
+        const throneRoom = done.settlement.modularRooms?.find((r) => isRoomSuitableForSeat(r));
+        if (!throneRoom) return done;
+        return relocateSeatOfPower(done.settlement, map, throneRoom.id, day);
+      });
+      if (res.ok) playSound('ui_seal');
       return res;
     },
   };

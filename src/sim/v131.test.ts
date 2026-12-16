@@ -16,7 +16,7 @@ import { deserializeSavePayload, serializeSavePayload } from './persistence';
 import { devCompleteAllWorldAgents, dispatchMilitaryExpedition } from './worldAgents';
 
 test('v1.3.1: APP_VERSION is v1.3.1 and disloyal advisor triggers court plot with all 4 decisions', () => {
-  assert.equal(APP_VERSION, 'v2.2.0');
+  assert.equal(APP_VERSION, 'v2.3.0');
   const map = generateMap('river_valley', 13101);
   const engine = new SimulationEngine(0, map);
   let s = engine.getSettlement();

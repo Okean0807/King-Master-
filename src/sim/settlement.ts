@@ -162,7 +162,7 @@ export interface SettlementState {
   readonly startYear?: number; readonly autoHelpIdleWorkers?: boolean; readonly decrees?: import('./decrees').DecreesState;
   readonly pendingExpeditionEncounter?: PendingExpeditionEncounter | null; readonly activeExpeditionBattle?: ExpeditionBattleState | null;
   readonly siegeEquipment?: import('./siege').SiegeState; readonly riverFleet?: import('./riverFleet').RiverFleetState;
-  readonly courtIntrigue?: import('./courtIntrigue').CourtIntrigueState; readonly ducalInfluence?: import('./ducalInfluence').DucalInfluenceState; readonly playerClaims?: readonly string[];
+  readonly courtIntrigue?: import('./courtIntrigue').CourtIntrigueState; readonly ducalInfluence?: import('./ducalInfluence').DucalInfluenceState; readonly playerClaims?: readonly string[]; readonly pfalzSeat?: import('./pfalzSeat').PfalzSeatState; readonly advisorRooms?: import('./courtQuarters').AdvisorRoomsMap;
   readonly modularTiles?: Readonly<Record<string, import('./modularGrid').ModularTile>>; readonly modularRooms?: readonly import('./modularGrid').ModularRoom[];
   readonly lastEmergencyFoodBuyDay?: number;
   readonly stats: SettlementYearStats; readonly outcome: GameOutcomeState;

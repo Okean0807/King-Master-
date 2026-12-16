@@ -320,11 +320,9 @@ export function deserializeSavePayload(raw: string | null): SavePayload | null {
       ducalInfluence: normalizeDucalInfluenceState(s.ducalInfluence),
       playerClaims: Array.isArray(s.playerClaims) ? s.playerClaims.filter((x): x is string => typeof x === 'string') : [],
       modularTiles: normalizeModularTiles(s.modularTiles),
-      modularRooms: recomputeModularRooms(
-        normalizeModularTiles(s.modularTiles),
-        isRecord(parsed.map) && isFiniteNum(parsed.map.width) ? parsed.map.width : 160,
-        isRecord(parsed.map) && isFiniteNum(parsed.map.height) ? parsed.map.height : 160,
-      ),
+      modularRooms: recomputeModularRooms(normalizeModularTiles(s.modularTiles), isRecord(parsed.map) && isFiniteNum(parsed.map.width) ? parsed.map.width : 160, isRecord(parsed.map) && isFiniteNum(parsed.map.height) ? parsed.map.height : 160),
+      pfalzSeat: isRecord(s.pfalzSeat) ? { seatRoomId: typeof s.pfalzSeat.seatRoomId === 'string' ? s.pfalzSeat.seatRoomId : null, isOnCastleHill: Boolean(s.pfalzSeat.isOnCastleHill), hasMovedToHillBefore: Boolean(s.pfalzSeat.hasMovedToHillBefore) } : { seatRoomId: null, isOnCastleHill: false, hasMovedToHillBefore: false },
+      advisorRooms: isRecord(s.advisorRooms) ? (s.advisorRooms as SettlementState['advisorRooms']) : {},
       stats,
       outcome: normalizeOutcome(s.outcome),
     };

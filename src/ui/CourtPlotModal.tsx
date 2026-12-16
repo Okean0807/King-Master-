@@ -17,17 +17,17 @@ export function CourtPlotModal() {
       aria-modal="true"
       data-testid="court-plot-modal"
     >
-      <div className="w-full max-w-md panel-wood frame-iron frame-iron-rivets p-4 space-y-3 text-xs text-[#e8dcc4]">
-        <div className="border-b border-[#5b442b] pb-2">
-          <div className="text-[10px] uppercase tracking-wider font-bold text-[#f28b78]">
+      <div className="w-full max-w-md surface-parchment p-4 space-y-3 text-xs text-[#2a1c12]">
+        <div className="border-b border-[#9d835b] pb-2">
+          <div className="text-[10px] uppercase tracking-wider font-bold text-[#8c211d]">
             {plot.discovered ? 'Тайная стража раскрыла заговор' : 'Придворный заговор'}
           </div>
-          <h2 className="font-display text-base font-bold text-[#f5d98e] mt-0.5">
+          <h2 className="font-display text-base font-bold text-[#2a1c12] mt-0.5">
             {plot.title} — {plot.plotterName}
           </h2>
         </div>
 
-        <p className="text-[#d9c8a3] leading-relaxed">{plot.description}</p>
+        <p className="text-[#3e2a1b] leading-relaxed">{plot.description}</p>
 
         <div className="space-y-1.5 pt-1">
           {COURT_PLOT_DECISIONS.map((d) => {
@@ -39,10 +39,10 @@ export function CourtPlotModal() {
                 data-testid={`court-plot-decision-${d.id}`}
                 disabled={disabled}
                 onClick={() => resolveCourtPlotAction(d.id)}
-                className="btn-iron w-full text-left px-3 py-2 flex flex-col gap-0.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                className="btn-iron-carved w-full text-left px-3 py-2 flex flex-col gap-0.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <span className="font-semibold text-[#f5e3b8]">{d.label}</span>
-                <span className="text-[10px] text-[#baa684]">{d.summary}</span>
+                <span className="text-[10px] text-[#cbb893]">{d.summary}</span>
               </button>
             );
           })}

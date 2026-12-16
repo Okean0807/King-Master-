@@ -10,7 +10,7 @@ import {
   type ModularWallId,
 } from './modularBuildConfig';
 
-export type BlueprintId = 'cottage_7x5' | 'langhaus_10x6' | 'smithy_6x5' | 'advisor_6x6';
+export type BlueprintId = 'cottage_7x5' | 'langhaus_10x6' | 'smithy_6x5' | 'advisor_6x6' | 'pfalz_core_14x10';
 
 export interface BlueprintTileSpec {
   readonly dx: number;
@@ -26,8 +26,44 @@ export interface BlueprintConfig {
   readonly name: string;
   readonly width: number;
   readonly height: number;
+  readonly minTier?: 1 | 2 | 3 | 4 | 5;
   readonly description: string;
   readonly tiles: readonly BlueprintTileSpec[];
+}
+
+function buildPfalzCoreBlueprint(): BlueprintTileSpec[] {
+  const w = 14;
+  const h = 10;
+  const splitX = 8;
+  const furnMap = new Map<string, { id: ModularFurnitureId; floorOverride?: ModularFloorId }>([
+    ['4,2', { id: 'throne_hochsitz', floorOverride: 'rug' }],
+    ['3,4', { id: 'table_bench', floorOverride: 'rug' }],
+    ['5,4', { id: 'table_bench', floorOverride: 'rug' }],
+    ['4,6', { id: 'hearth' }],
+    ['2,2', { id: 'hearth' }],
+    ['11,2', { id: 'carved_bed', floorOverride: 'rug' }],
+    ['12,2', { id: 'chest' }],
+    ['10,5', { id: 'hearth' }],
+    ['11,5', { id: 'table_bench', floorOverride: 'rug' }],
+  ]);
+  const out: BlueprintTileSpec[] = [];
+  for (let dy = 0; dy < h; dy += 1) {
+    for (let dx = 0; dx < w; dx += 1) {
+      const onRim = dx === 0 || dy === 0 || dx === w - 1 || dy === h - 1;
+      const isMainDoor = dy === h - 1 && dx === 4;
+      const isInnerWall = dx === splitX && dy > 0 && dy < h - 1;
+      const isInnerDoor = dx === splitX && dy === 5;
+      if (onRim) {
+        out.push({ dx, dy, wall: isMainDoor ? 'door_iron' : 'stone', floor: 'stone_slab', roof: 'tile' });
+      } else if (isInnerWall) {
+        out.push({ dx, dy, wall: isInnerDoor ? 'door_iron' : 'stone', floor: 'stone_slab', roof: 'tile' });
+      } else {
+        const f = furnMap.get(`${dx},${dy}`);
+        out.push({ dx, dy, floor: f?.floorOverride ?? 'stone_slab', roof: 'tile', ...(f ? { furniture: f.id } : {}) });
+      }
+    }
+  }
+  return out;
 }
 
 function buildRectBlueprint(
@@ -117,6 +153,15 @@ export const BLUEPRINTS_CONFIG: Record<BlueprintId, BlueprintConfig> = {
       { dx: 3, dy: 3, id: 'table_bench', floorOverride: 'rug' },
     ]),
   },
+  pfalz_core_14x10: {
+    id: 'pfalz_core_14x10',
+    name: 'Ядро Пфальца 14×10',
+    width: 14,
+    height: 10,
+    minTier: 3,
+    description: 'Каменная резиденция (Тир 3+): Тронная палата с Hochsitz, очагами и смежные Личные покои.',
+    tiles: buildPfalzCoreBlueprint(),
+  },
 };
 
 export const BLUEPRINT_ORDER: readonly BlueprintId[] = [
@@ -124,6 +169,7 @@ export const BLUEPRINT_ORDER: readonly BlueprintId[] = [
   'langhaus_10x6',
   'smithy_6x5',
   'advisor_6x6',
+  'pfalz_core_14x10',
 ];
 
 export function computeBlueprintCost(bp: BlueprintConfig): Required<ModularCost> {

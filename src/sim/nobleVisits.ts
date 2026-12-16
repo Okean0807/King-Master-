@@ -2,6 +2,8 @@ import { NOBLE_VISIT_RULES } from '../data/courtConfig';
 import { SAXONY_NODES, type SaxonyFactionId } from '../data/saxonyMapConfig';
 import type { SeasonId } from '../data/worldConfig';
 import { appendEventLogs, round2 } from './economyHelpers';
+import { findGuestNobleRoom } from './courtQuarters';
+import { adjustDucalInfluence } from './ducalInfluence';
 import type { SettlementState } from './settlement';
 import { createInitialWorldMapState } from './worldTick';
 
@@ -171,26 +173,29 @@ export function resolveNobleVisitChoice(
       }
     : wm.nodes;
 
+  const guestRoom = choice !== 'refuse' ? findGuestNobleRoom(settlement) : null;
+  const roomPrestigeBonus = choice !== 'refuse' && guestRoom ? 10 : 0;
+  const roomNote =
+    choice === 'refuse'
+      ? ''
+      : guestRoom
+        ? ` Гость размещён в «${guestRoom.name}» (+8 Влияния, +10 Престижа).`
+        : ' Гость пожаловался на тесноту выселка.';
+  const finalText = `${text}${roomNote}`;
+
   const d = settlement.dynasty;
-  const nextPrestige = Math.max(0, (d?.prestige ?? 0) + prestigeDelta);
-  const baseOut: SettlementState = {
+  const nextPrestige = Math.max(0, (d?.prestige ?? 0) + prestigeDelta + roomPrestigeBonus);
+  let nextOut: SettlementState = {
     ...settlement,
     resources: r,
     dynasty: d ? { ...d, prestige: nextPrestige, peakPrestige: Math.max(d.peakPrestige, nextPrestige) } : d,
     worldMap: { ...wm, nodes: nextNodes },
     nobleVisits: { ...nv, pendingVisit: null },
-    eventLog: appendEventLogs(settlement.eventLog, [{ id: `nv-res-${dayNumber}`, day: dayNumber, kind: choice === 'refuse' ? 'warning' : 'feast', text }]),
+    eventLog: appendEventLogs(settlement.eventLog, [{ id: `nv-res-${dayNumber}`, day: dayNumber, kind: choice === 'refuse' ? 'warning' : 'feast', text: finalText }]),
   };
-  const nextOut = choice === 'feast'
-    ? {
-        ...baseOut,
-        ducalInfluence: {
-          influence: Math.min(100, (settlement.ducalInfluence?.influence ?? 10) + 8),
-          royalProtectionUntilDay: settlement.ducalInfluence?.royalProtectionUntilDay ?? 0,
-        },
-      }
-    : baseOut;
-  return { ok: true, summary: text, settlement: nextOut };
+  if (choice === 'feast') nextOut = adjustDucalInfluence(nextOut, 8);
+  if (choice !== 'refuse' && guestRoom) nextOut = adjustDucalInfluence(nextOut, 8);
+  return { ok: true, summary: finalText, settlement: nextOut };
 }
 
 export function devTriggerNobleVisit(settlement: SettlementState, dayNumber: number): SettlementState {

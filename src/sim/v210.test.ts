@@ -8,7 +8,7 @@ import { generateMap } from './mapGen';
 import { deserializeSavePayload, serializeSavePayload } from './persistence';
 
 test('v2.1.0: APP_VERSION is v2.1.0, DAY_DURATION_SECONDS_1X is 180s, and 5 day phases cycle in order', () => {
-  assert.equal(APP_VERSION, 'v2.2.0');
+  assert.equal(APP_VERSION, 'v2.3.0');
   assert.equal(DAY_DURATION_SECONDS_1X, 180);
   assert.deepEqual([...SPEED_OPTIONS], [0, 1, 2, 4, 8, 16]);
 

@@ -77,7 +77,7 @@ function withStableAndHerder(seed = DEFAULT_MAP_SEED): SettlementState {
 }
 
 test('v0.8.1: version, stable config, herder role, sprites, buyStableHorse & capacity', () => {
-  assert.equal(APP_VERSION, 'v2.2.0');
+  assert.equal(APP_VERSION, 'v2.3.0');
   const stableCfg = BUILDINGS_CONFIG.stable;
   assert.equal(stableCfg.tier, 3);
   assert.equal(stableCfg.width, 7);

@@ -238,6 +238,9 @@ export function applyBlueprint(
   originY: number,
 ): ModularActionResult {
   const bp = BLUEPRINTS_CONFIG[blueprintId];
+  if (bp.minTier && settlement.settlementTier < bp.minTier) {
+    return { ok: false, reason: `Чертёж «${bp.name}» доступен с Тира ${bp.minTier}`, settlement };
+  }
   const nextMap: Record<string, ModularTile> = { ...(settlement.modularTiles ?? {}) };
 
   for (const spec of bp.tiles) {

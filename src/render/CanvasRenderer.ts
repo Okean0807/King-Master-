@@ -351,6 +351,7 @@ export class CanvasRenderer implements CameraInputTarget {
     drawModularLayer(
       ctx, settlement.modularTiles, settlement.modularRooms, state.selectedModularRoomId,
       calendar.season, this.zoom, this.elapsedSec, minTx, maxTx, minTy, maxTy,
+      settlement.pfalzSeat?.seatRoomId ?? null,
     );
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
     this.villagerRenderer.drawVillagers(

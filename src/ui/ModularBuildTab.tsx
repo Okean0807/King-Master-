@@ -44,20 +44,22 @@ export function ModularBuildTab({ mode }: { readonly mode: 'free' | 'blueprints'
               settlement.resources.iron >= cost.iron &&
               settlement.resources.hides >= cost.hides &&
               settlement.resources.pfennigs >= cost.pfennigs;
+            const locked = Boolean(bp.minTier && settlement.settlementTier < bp.minTier);
             return (
               <button
                 key={id}
                 type="button"
+                disabled={locked}
                 data-testid={`blueprint-card-${id}`}
                 onClick={() => selectModularTool({ kind: 'blueprint', blueprintId: id })}
-                className={`surface-oak p-2.5 text-left flex flex-col gap-1 cursor-pointer ${
-                  canAfford ? 'hover:brightness-110' : 'opacity-65'
+                className={`surface-oak p-2.5 text-left flex flex-col gap-1 ${
+                  locked ? 'opacity-45 cursor-not-allowed' : canAfford ? 'cursor-pointer hover:brightness-110' : 'cursor-pointer opacity-70'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-xs sm:text-sm font-bold text-[#f4dfb6]">{bp.name}</span>
                   <span className="font-mono-num text-[10px] text-[#d4a652] shrink-0">
-                    {bp.width}×{bp.height}
+                    {locked ? `Тир ${bp.minTier}+` : `${bp.width}×${bp.height}`}
                   </span>
                 </div>
                 <p className="text-[10.5px] text-[#cbb893] leading-snug">{bp.description}</p>

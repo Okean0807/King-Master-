@@ -5,6 +5,7 @@ import {
   type CourtOfficeId,
 } from '../data/courtConfig';
 import { appendEventLogs, round2 } from './economyHelpers';
+import { applyCourtQuartersDailyLoyalty, evaluateAdvisorQuarters } from './courtQuarters';
 import { getSettlementReligion } from './religion';
 import type { SettlementState } from './settlement';
 import type { Villager } from './villagers';
@@ -86,36 +87,40 @@ export function getCourtBonuses(settlement: SettlementState): CourtBonuses {
   const mFactor = factorFor(mAdv);
   if (mFactor > 0 && mAdv) {
     const v = vById.get(mAdv.villagerId)!;
-    marshalMoraleBonus = (0.10 + Math.min(0.05, Math.max(0, v.skills.combat - 2) * 0.01)) * mFactor;
-    marshalUpkeepMult = 1 - COURT_RULES.marshalUpkeepDiscount * mFactor;
+    const qMult = 1 + evaluateAdvisorQuarters(settlement, 'marshal').efficiencyBonus;
+    marshalMoraleBonus = (0.10 + Math.min(0.05, Math.max(0, v.skills.combat - 2) * 0.01)) * mFactor * qMult;
+    marshalUpkeepMult = 1 - COURT_RULES.marshalUpkeepDiscount * mFactor * qMult;
   }
 
   const stAdv = court.advisors.steward;
   const stFactor = factorFor(stAdv);
   if (stFactor > 0 && stAdv) {
     const v = vById.get(stAdv.villagerId)!;
+    const qMult = 1 + evaluateAdvisorQuarters(settlement, 'steward').efficiencyBonus;
     const skillBonus = Math.min(0.04, Math.max(0, Math.max(v.skills.craft, v.skills.farming) - 3) * 0.01);
-    stewardFairIncomeMult = 1 + (COURT_RULES.stewardFairIncomeBonus + skillBonus) * stFactor;
-    stewardSpoilageMult = 1 - COURT_RULES.stewardSpoilageReduction * stFactor;
+    stewardFairIncomeMult = 1 + (COURT_RULES.stewardFairIncomeBonus + skillBonus) * stFactor * qMult;
+    stewardSpoilageMult = 1 - COURT_RULES.stewardSpoilageReduction * stFactor * qMult;
   }
 
   const spAdv = court.advisors.spymaster;
   const spFactor = factorFor(spAdv);
   if (spFactor > 0 && spAdv) {
     const v = vById.get(spAdv.villagerId)!;
+    const qMult = 1 + evaluateAdvisorQuarters(settlement, 'spymaster').efficiencyBonus;
     const skillPart = Math.min(5, Math.max(0, v.skills.hunting - 2));
     spymasterVigilanceDelta =
       spFactor < 1
         ? COURT_RULES.lowLoyaltyCounterIntelPenalty
-        : Math.round((COURT_RULES.spymasterVigilanceBonus + skillPart) * spFactor);
-    spymasterMissionBonus = COURT_RULES.spymasterMissionChanceBonus * spFactor;
+        : Math.round((COURT_RULES.spymasterVigilanceBonus + skillPart) * spFactor * qMult);
+    spymasterMissionBonus = COURT_RULES.spymasterMissionChanceBonus * spFactor * qMult;
   }
 
   const chAdv = court.advisors.chaplain;
   const chFactor = factorFor(chAdv);
   if (chFactor > 0 && chAdv) {
-    chaplainPietyPerSeason = Math.max(1, Math.round(COURT_RULES.chaplainPietyPerSeason * chFactor));
-    chaplainBishopBonus = Math.round(COURT_RULES.chaplainBishopRelationsBonus * chFactor);
+    const qMult = 1 + evaluateAdvisorQuarters(settlement, 'chaplain').efficiencyBonus;
+    chaplainPietyPerSeason = Math.max(1, Math.round(COURT_RULES.chaplainPietyPerSeason * chFactor * qMult));
+    chaplainBishopBonus = Math.round(COURT_RULES.chaplainBishopRelationsBonus * chFactor * qMult);
   }
 
   return {
@@ -249,5 +254,5 @@ export function stepCourtDaily(
       next = { ...next, dynasty: { ...next.dynasty, piety: clamp(curPiety + bonuses.chaplainPietyPerSeason, 0, 200) } };
     }
   }
-  return next;
+  return applyCourtQuartersDailyLoyalty(next);
 }

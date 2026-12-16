@@ -6,6 +6,7 @@ import {
 } from '../data/intrigueConfig';
 import type { SeasonId } from '../data/worldConfig';
 import { computeCounterIntelVigilance } from './counterIntel';
+import { evaluateAdvisorQuarters } from './courtQuarters';
 import { appendDynastyChronicle } from './dynastyTypes';
 import { appendEventLogs, round2 } from './economyHelpers';
 import type { PrisonerRecord } from './prisonersDeep';
@@ -127,7 +128,9 @@ export function triggerCourtPlot(
   }
 
   const interval = INTRIGUE_RULES.minIntervalDays + detRoll(seed + 9, dayNumber) * (INTRIGUE_RULES.maxIntervalDays - INTRIGUE_RULES.minIntervalDays);
-  const nextCheck = dayNumber + Math.max(15, Math.round(interval * (season === 'winter' ? INTRIGUE_RULES.winterIntervalMult : 1)));
+  const quartersRisk = targetAdv ? evaluateAdvisorQuarters(settlement, targetAdv.officeId).plotRiskMultiplier : 1;
+  const mult = (season === 'winter' ? INTRIGUE_RULES.winterIntervalMult : 1) / quartersRisk;
+  const nextCheck = dayNumber + Math.max(10, Math.round(interval * mult));
 
   const plot: CourtPlotRecord = {
     id: `plot-${dayNumber}-${type}`,

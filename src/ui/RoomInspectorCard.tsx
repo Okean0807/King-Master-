@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { COURT_OFFICES, COURT_OFFICE_ORDER, type CourtOfficeId } from '../data/courtConfig';
 import { MODULAR_FURNITURE, ROOM_QUALITY_META, ROOM_TYPE_META, type ModularFurnitureId } from '../data/modularBuildConfig';
 import { previewUpgradeToStoneCost } from '../sim/modularActions';
+import { isRoomSuitableForSeat } from '../sim/pfalzSeat';
 import { useGameStore } from '../store/gameStore';
 import { ConfirmActionModal } from './ConfirmActionModal';
 
@@ -11,6 +13,8 @@ export function RoomInspectorCard() {
   const settlement = useGameStore((s) => s.settlement);
   const selectModularRoom = useGameStore((s) => s.selectModularRoom);
   const upgradeRoomToStone = useGameStore((s) => s.upgradeRoomToStone);
+  const assignAdvisorRoomAction = useGameStore((s) => s.assignAdvisorRoomAction);
+  const relocateSeatAction = useGameStore((s) => s.relocateSeatAction);
 
   if (!selectedRoomId) return null;
   const room = settlement.modularRooms?.find((r) => r.id === selectedRoomId);
@@ -32,6 +36,10 @@ export function RoomInspectorCard() {
   }
   const upgradePreview = previewUpgradeToStoneCost(settlement, coords);
   const furnitureEntries = Object.entries(room.furnitureCounts) as [ModularFurnitureId, number][];
+  const canAssignQuarters = room.roomType === 'noble_chambers' || room.roomType === 'mead_hall';
+  const assignedOffice = COURT_OFFICE_ORDER.find((oid) => settlement.advisorRooms?.[oid] === room.id) ?? '';
+  const suitableForSeat = isRoomSuitableForSeat(room);
+  const isCurrentSeat = settlement.pfalzSeat?.seatRoomId === room.id;
 
   return (
     <aside
@@ -62,6 +70,7 @@ export function RoomInspectorCard() {
         {room.hasCellarBonus && <div>• Погреб: снижает порчу мяса</div>}
         {room.hasForgeBonus && <div>• Кузнечный горн: бонус к ковке</div>}
         {room.pietyBonus > 0 && <div>• Капелла: +{room.pietyBonus} Благочестия</div>}
+        {isCurrentSeat && <div className="text-[#f2c568] font-semibold">• Активная резиденция правителя</div>}
       </div>
 
       {furnitureEntries.length > 0 && (
@@ -69,6 +78,47 @@ export function RoomInspectorCard() {
           Мебель:{' '}
           {furnitureEntries.map(([id, cnt]) => `${MODULAR_FURNITURE[id].name} (${cnt})`).join(', ')}
         </div>
+      )}
+
+      {canAssignQuarters && (
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Назначить покои советнику"
+            data-testid="room-assign-advisor-select"
+            value={assignedOffice}
+            onChange={(e) => {
+              const val = e.target.value as CourtOfficeId | '';
+              if (!val) {
+                if (assignedOffice) assignAdvisorRoomAction(assignedOffice, null);
+              } else {
+                const res = assignAdvisorRoomAction(val, room.id);
+                setNotice(res.ok ? null : (res.reason ?? null));
+              }
+            }}
+            className="flex-1 bg-[#1e150e] border border-[#5a432b] rounded px-1.5 py-1 text-[11px] text-[#f0dec0]"
+          >
+            <option value="">Покои советника: не назначено</option>
+            {COURT_OFFICE_ORDER.map((oid) => (
+              <option key={oid} value={oid}>
+                Покои: {COURT_OFFICES[oid].label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {suitableForSeat && !isCurrentSeat && (
+        <button
+          type="button"
+          data-testid="room-relocate-seat-btn"
+          onClick={() => {
+            const res = relocateSeatAction(room.id);
+            setNotice(res.ok ? null : (res.reason ?? null));
+          }}
+          className="btn-iron-carved w-full py-1.5 text-xs font-semibold cursor-pointer"
+        >
+          Перенести сюда резиденцию правителя
+        </button>
       )}
 
       {notice && <div className="text-[11px] text-[#f08b78]">{notice}</div>}

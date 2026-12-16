@@ -204,6 +204,7 @@ export function drawModularLayer(
   maxTx: number,
   minTy: number,
   maxTy: number,
+  seatRoomId?: string | null,
 ): void {
   if (!modularTiles) return;
 
@@ -211,6 +212,11 @@ export function drawModularLayer(
   if (selectedRoomId && modularRooms) {
     const r = modularRooms.find((rm) => rm.id === selectedRoomId);
     if (r) for (const k of r.tileKeys) selectedRoomTiles.add(k);
+  }
+  const seatRoomTiles = new Set<string>();
+  if (seatRoomId && modularRooms) {
+    const sr = modularRooms.find((rm) => rm.id === seatRoomId);
+    if (sr) for (const k of sr.tileKeys) seatRoomTiles.add(k);
   }
 
   const revealInterior = zoom >= 1.25;
@@ -222,7 +228,21 @@ export function drawModularLayer(
 
     drawModularFloor(ctx, t, px, py);
     if (t.furniture && t.buildProgress >= 1) {
+      if (t.furniture === 'throne_hochsitz' && seatRoomTiles.has(tileKey(t.x, t.y))) {
+        const pulse = 0.35 + 0.15 * Math.sin(elapsedSec * 2.5);
+        ctx.fillStyle = `rgba(242, 197, 104, ${pulse.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, TILE_SIZE * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
       drawModularFurniture(ctx, t.furniture, px, py, elapsedSec);
+      if (t.furniture === 'throne_hochsitz' && seatRoomTiles.has(tileKey(t.x, t.y))) {
+        ctx.fillStyle = '#a82b24';
+        ctx.fillRect(px + TILE_SIZE - 8, py + 2, 6, 11);
+        ctx.strokeStyle = '#f2c568';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + TILE_SIZE - 8, py + 2, 6, 11);
+      }
     }
     drawModularWall(ctx, t, modularTiles, px, py);
 

@@ -30,7 +30,7 @@ import { applyMortalityAndReassign, updateVillagerHealth } from './survival';
 import { computeWorkSpeedMultiplier } from './villagerNeeds';
 
 test('v0.7.3: APP_VERSION, relationship graph, feasts, work modifiers, Combat Brotherhood, and death grief', () => {
-  assert.equal(APP_VERSION, 'v2.2.0');
+  assert.equal(APP_VERSION, 'v2.3.0');
   const map = generateWorldMap(DEFAULT_MAP_SEED);
   const base = createInitialSettlement(map);
   assert.ok(base.relationships && Object.keys(base.relationships).length > 0);
