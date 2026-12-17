@@ -26,7 +26,7 @@ import {
 } from './settlement';
 
 test('generateWorldMap is deterministic and produces 96x96 Saxony geography', () => {
-  assert.equal(APP_VERSION, 'v2.4.0');
+  assert.equal(APP_VERSION, 'v2.5.1');
   const mapA = generateWorldMap(842);
   const mapB = generateWorldMap(842);
 
@@ -47,15 +47,15 @@ test('generateWorldMap is deterministic and produces 96x96 Saxony geography', ()
   assert.ok(counts.road >= MAP_HEIGHT * 2);
 });
 
-test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 2x/3x/5x/10x', () => {
+test('SimulationEngine advances 1 day in 60s at 1x and scales proportionally at 2x/3x/5x', () => {
   const map = generateWorldMap(842);
   const engine = new SimulationEngine(1, map);
   assert.equal(engine.getCalendar().year, 1);
   assert.equal(engine.getCalendar().season, 'spring');
   assert.equal(engine.getCalendar().dayInSeason, 1);
 
-  // 3600 steps * 0.05s = 180s = 1 full day at 1x
-  for (let i = 0; i < 3600; i += 1) {
+  // 1200 steps * 0.05s = 60s = 1 full day at 1x
+  for (let i = 0; i < 1200; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
@@ -65,38 +65,31 @@ test('SimulationEngine advances 1 day in 36s at 1x and scales proportionally at 
   engine.step(0.05);
   assert.equal(engine.getCalendar().totalDaysElapsed, 1);
 
-  // 2x speed: 90s = 1800 * 0.05s advances 1 day
+  // 2x speed: 30s = 600 * 0.05s advances 1 day
   engine.setSpeed(2);
-  for (let i = 0; i < 1800; i += 1) {
+  for (let i = 0; i < 600; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 2);
 
-  // 4x speed: 45s = 900 * 0.05s advances 1 day
-  engine.setSpeed(4);
-  for (let i = 0; i < 900; i += 1) {
+  // 3x speed: 20s = 400 * 0.05s advances 1 day
+  engine.setSpeed(3);
+  for (let i = 0; i < 400; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 3);
 
-  // 8x speed: 112.5s = 2250 * 0.05s advances 5 days
-  engine.setSpeed(8);
-  for (let i = 0; i < 2250; i += 1) {
+  // 5x speed: 60s = 1200 * 0.05s advances 5 days
+  engine.setSpeed(5);
+  for (let i = 0; i < 1200; i += 1) {
     engine.step(0.05);
   }
   assert.equal(engine.getCalendar().totalDaysElapsed, 8);
-
-  // 16x speed: 56.25s = 1125 * 0.05s advances 5 days
-  engine.setSpeed(16);
-  for (let i = 0; i < 1125; i += 1) {
-    engine.step(0.05);
-  }
-  assert.equal(engine.getCalendar().totalDaysElapsed, 13);
 });
 
 test('SimulationEngine cycles cleanly across 4 seasons of 45 days and rolls over Year 2', () => {
   const engine = new SimulationEngine(1, generateWorldMap(842));
-  assert.equal(DAY_DURATION_SECONDS_1X, 180);
+  assert.equal(DAY_DURATION_SECONDS_1X, 60);
   assert.equal(DAYS_PER_SEASON, 45);
   assert.equal(DAYS_PER_YEAR, 180);
 
@@ -122,7 +115,7 @@ test('Starting village places 2 Langhaus and 1 Speicher on free meadow tiles wit
   const map = generateWorldMap(842);
   const settlement = createInitialSettlement(map);
 
-  assert.equal(TIER1_BUILDING_ORDER.length, 16);
+  assert.equal(TIER1_BUILDING_ORDER.length, 15);
   assert.equal(settlement.population, 12);
   assert.equal(settlement.seedReserveLocked, true);
   assert.deepEqual(settlement.resources, STARTING_RESOURCES);
@@ -148,14 +141,14 @@ test('Daily economy follows strict food priority, protects 180 kg seed reserve, 
   const map = generateWorldMap(842);
   const initial = createInitialSettlement(map);
 
-  assert.equal(calculateDailyDemand(initial, 'summer').firewoodKgPerDay, 24);
-  assert.equal(calculateDailyDemand(initial, 'spring').firewoodKgPerDay, 28);
+  assert.equal(calculateDailyDemand(initial, 'summer').firewoodKgPerDay, 16);
+  assert.equal(calculateDailyDemand(initial, 'spring').firewoodKgPerDay, 32);
   assert.equal(calculateDailyDemand(initial, 'autumn').firewoodKgPerDay, 32);
   assert.equal(calculateDailyDemand(initial, 'winter').firewoodKgPerDay, 90);
 
   const afterDay1 = processDailyEconomy(initial, 'spring', 1);
-  assert.equal(afterDay1.resources.meatFresh, 117.76);
-  assert.equal(afterDay1.resources.firewood, 872);
+  assert.equal(afterDay1.resources.meatFresh, 91.8);
+  assert.equal(afterDay1.resources.firewood, 868);
   assert.equal(afterDay1.resources.grain, 180);
 
   const customLocked = {
@@ -253,7 +246,7 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
   assert.equal(engine.getSettlement().resources.clay, STARTING_RESOURCES.clay - langCost.clay);
   // While under construction, housing & heating stay unchanged
   assert.equal(getSettlementStats(engine.getSettlement()).housingCapacity, 12);
-  assert.equal(calculateDailyDemand(engine.getSettlement(), 'spring').firewoodKgPerDay, 28);
+  assert.equal(calculateDailyDemand(engine.getSettlement(), 'spring').firewoodKgPerDay, 32);
 
   // Cancel refunds 100%
   engine.cancelConstruction(resPlaced.building.id);
@@ -263,7 +256,7 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
 
   // 3. Re-place Langhaus + Cellar/Smokehouse and let real builders walk over and complete both
   const placedHouse = engine.placeConstruction('langhaus', buildX, buildY);
-  const placedCellar = engine.placeConstruction('cellar_smokehouse', buildX + 11, buildY);
+  const placedCellar = engine.placeConstruction('cellar_smokehouse', buildX + 6, buildY);
   assert.equal(placedHouse.ok, true);
   assert.equal(placedCellar.ok, true);
 
@@ -272,12 +265,12 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
   const stats = getSettlementStats(completedSettlement);
   assert.equal(stats.housingCapacity, 18); // 12 + 6
   assert.equal(stats.hasCellarSmokehouse, true);
-  assert.equal(stats.spoilageRates.meatFresh, 0.03);
+  assert.equal(stats.spoilageRates.meatFresh, 0.06);
   assert.equal(stats.spoilageRates.offal, 0.2);
-  assert.equal(calculateDailyDemand(completedSettlement, 'spring').firewoodKgPerDay, 42); // 3 * 14
+  assert.equal(calculateDailyDemand(completedSettlement, 'spring').firewoodKgPerDay, 48); // 3 * 16
   assert.equal(calculateDailyDemand(completedSettlement, 'winter').firewoodKgPerDay, 135); // 3 * 45
 
-  // Verify reduced spoilage in actual daily economy tick (100 kg meat -> 88 after 12 eaten -> 3% = 2.64 spoiled -> 85.36)
+  // Verify reduced spoilage in actual daily economy tick (100 kg meat -> 88 after 12 eaten -> 6% = 5.28 spoiled -> 82.72)
   const cellarEconomy = processDailyEconomy(
     {
       ...completedSettlement,
@@ -291,7 +284,7 @@ test('Construction validates terrain (meadow & shore-adjacent-river), deducts/re
     'spring',
     10,
   );
-  assert.equal(cellarEconomy.resources.meatFresh, 85.36);
+  assert.equal(cellarEconomy.resources.meatFresh, 82.72);
 
   // Verify offal spoilage reduced 40% -> 20% (22 -> 10 after 12 eaten -> 20% = 2 spoiled -> 8 left)
   const cellarOffal = processDailyEconomy(

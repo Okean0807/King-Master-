@@ -21,7 +21,7 @@ import { drawChapel, drawSacredGrove } from './religionBuildingPainters';
 import { drawStable } from './stablePainter';
 import { drawSpriteOrFallback } from './spriteLoader';
 
-const ROOF_REVEAL_ZOOM = 2.0;
+const ROOF_REVEAL_ZOOM = 1.25;
 const ROOF_TRANSLUCENT_ALPHA = 0.16;
 const ROOF_LERP_SPEED = 7.5;
 
@@ -70,7 +70,8 @@ export class BuildingRenderer {
         b.typeId === 'cellar_smokehouse' || b.typeId === 'hearth_shrine' ||
         b.typeId === 'mill' || b.typeId === 'charcoal_pit' || b.typeId === 'brewery_tavern' ||
         b.typeId === 'armory' || b.typeId === 'garrison_house' || b.typeId === 'mead_hall' || b.typeId === 'mint' ||
-        b.typeId === 'chapel' || b.typeId === 'sacred_grove'
+        b.typeId === 'chapel' || b.typeId === 'sacred_grove' || b.typeId === 'river_pier' ||
+        b.typeId === 'river_shipyard' || b.typeId === 'guild_port'
       ) return true;
       if ((this.roofAlphas.get(b.id) ?? 1) < 0.92) return true;
     }
@@ -227,7 +228,7 @@ export class BuildingRenderer {
       case 'speicher': drawSpeicher(ctx, paintB, settlement, roofAlpha, season); break;
       case 'cellar_smokehouse': drawCellarSmokehouse(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'woodshed': drawWoodshed(ctx, paintB, roofAlpha, season); break;
-      case 'river_pier': drawRiverPier(ctx, paintB, map, season); break;
+      case 'river_pier': drawRiverPier(ctx, paintB, map, settlement, season, elapsedSec); break;
       case 'hunter_camp': drawHunterCamp(ctx, paintB, roofAlpha, season); break;
       case 'woodchopper': drawWoodchopper(ctx, paintB, season); break;
       case 'well': drawWell(ctx, paintB, season); break;
@@ -251,11 +252,11 @@ export class BuildingRenderer {
       case 'church': drawChurch(ctx, paintB, roofAlpha, season); break;
       case 'stone_wall': drawStoneWall(ctx, paintB, fortTileKeys, season); break;
       case 'customs_post': drawCustomsPost(ctx, paintB, roofAlpha, season); break;
-      case 'river_shipyard': drawRiverShipyard(ctx, paintB, map, settlement, season); break;
+      case 'river_shipyard': drawRiverShipyard(ctx, paintB, map, settlement, season, elapsedSec); break;
       case 'pfalz': drawPfalz(ctx, paintB, roofAlpha, season); break;
       case 'cathedral': drawCathedral(ctx, paintB, roofAlpha, season); break;
       case 'mint': drawMint(ctx, paintB, roofAlpha, season, elapsedSec); break;
-      case 'guild_port': drawGuildPort(ctx, paintB, map, settlement, season); break;
+      case 'guild_port': drawGuildPort(ctx, paintB, map, settlement, season, elapsedSec); break;
       case 'chapel': drawChapel(ctx, paintB, roofAlpha, season, elapsedSec); break;
       case 'sacred_grove': drawSacredGrove(ctx, paintB, season, elapsedSec); break;
     }

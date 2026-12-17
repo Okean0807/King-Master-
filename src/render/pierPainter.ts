@@ -1,7 +1,8 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import { detectPierWaterSide } from '../sim/buildingSystem';
 import { getTerrainAt, type WorldMap } from '../sim/mapGen';
-import type { BuildingInstance } from '../sim/settlement';
+import type { BuildingInstance, SettlementState } from '../sim/settlement';
+import { drawPropBarrels, drawPropLongboat } from './worldArtInteriorHelper';
 
 export function drawShorelineHighlights(
   ctx: CanvasRenderingContext2D,
@@ -57,7 +58,9 @@ export function drawRiverPier(
   ctx: CanvasRenderingContext2D,
   b: BuildingInstance,
   map: WorldMap,
+  settlement: SettlementState,
   season: SeasonId,
+  elapsedSec = 0,
 ): void {
   const isWinter = season === 'winter';
   const x = b.x * TILE_SIZE;
@@ -141,16 +144,21 @@ export function drawRiverPier(
   ctx.strokeRect(roofX, roofY, roofW, roofH);
 
   // Cargo barrels & crate on open lower shore deck
-  ctx.fillStyle = '#8b5e34';
-  for (const bx of [deckX + 14, deckX + 27]) {
-    ctx.beginPath();
-    ctx.arc(bx, deckY + deckH - 14, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#382515';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
+  if (!drawPropBarrels(ctx, deckX + deckW * 0.5, deckY + deckH - 15, deckW - 6, 24)) {
+    ctx.fillStyle = '#8b5e34';
+    for (const bx of [deckX + 14, deckX + 27]) {
+      ctx.beginPath(); ctx.arc(bx, deckY + deckH - 14, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#382515'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+    ctx.fillStyle = '#a87f4d';
+    ctx.fillRect(deckX + deckW - 22, deckY + deckH - 21, 15, 14);
+    ctx.strokeRect(deckX + deckW - 22, deckY + deckH - 21, 15, 14);
   }
-  ctx.fillStyle = '#a87f4d';
-  ctx.fillRect(deckX + deckW - 22, deckY + deckH - 21, 15, 14);
-  ctx.strokeRect(deckX + deckW - 22, deckY + deckH - 21, 15, 14);
+
+  // Moored settlement longboat gently bobbing off the pier if fleet > 0
+  if ((settlement.riverBoatsCount ?? 0) > 0 && !isWinter) {
+    const boatX = waterSide === 'east' ? jettyX + jettyW + 18 : jettyX - 18;
+    const boatY = y + h * 0.5;
+    drawPropLongboat(ctx, boatX, boatY, 54, Math.PI * 0.5, elapsedSec, b.y, true);
+  }
 }

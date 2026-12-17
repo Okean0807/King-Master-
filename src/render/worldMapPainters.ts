@@ -9,6 +9,7 @@ import {
   type WorldNodeTier,
 } from '../data/saxonyMapConfig';
 import type { WorldAgentMission } from '../sim/worldTick';
+import { drawPropLongboat } from './worldArtInteriorHelper';
 
 export interface SmartLabelItem {
   readonly text: string;
@@ -233,10 +234,12 @@ export function drawWorldAgents(
   agents: readonly WorldAgentMission[],
   scaleFactor: number,
   capitalCoords?: { readonly x: number; readonly y: number },
+  simTimeSec = 0,
 ): void {
   const from = capitalCoords ?? SAXONY_NODE_BY_ID.player_capital;
   if (!from) return;
-  for (const agent of agents) {
+  for (let idx = 0; idx < agents.length; idx += 1) {
+    const agent = agents[idx];
     const to = SAXONY_NODE_BY_ID[agent.targetNodeId];
     if (!to) continue;
     const [cx, cy] = quadCtrlPoint(from.x, from.y, to.x, to.y);
@@ -258,14 +261,21 @@ export function drawWorldAgents(
     ctx.stroke();
     ctx.restore();
 
+    if (agent.viaRiver) {
+      const dx = (agent.phase === 'outbound' ? 1 : -1) * (to.x - from.x);
+      const dy = (agent.phase === 'outbound' ? 1 : -1) * (to.y - from.y);
+      if (drawPropLongboat(ctx, ax, ay, 28 * scaleFactor, Math.atan2(dy, dx), simTimeSec, idx * 1.3, false)) {
+        continue;
+      }
+    }
+
     ctx.save();
     ctx.translate(ax, ay);
     ctx.scale(scaleFactor, scaleFactor);
     ctx.beginPath();
     ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fillStyle =
-      agent.type === 'expedition' ? '#9b2d23' : agent.type === 'spy' ? '#2e4a38'
-        : agent.type === 'envoy' ? '#65448a' : agent.viaRiver ? '#245d82' : '#8d6522';
+    ctx.fillStyle = agent.type === 'expedition' ? '#9b2d23' : agent.type === 'spy' ? '#2e4a38'
+      : agent.type === 'envoy' ? '#65448a' : agent.viaRiver ? '#245d82' : '#8d6522';
     ctx.fill();
     ctx.strokeStyle = '#f8e6b0';
     ctx.lineWidth = 1.8;
@@ -274,23 +284,12 @@ export function drawWorldAgents(
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const glyph =
-      agent.type === 'expedition' && agent.viaRiver ? '⛵⚔'
-        : agent.type === 'expedition' ? '⚔'
-          : agent.type === 'spy' ? '👁'
-            : agent.type === 'envoy' ? '📜'
-              : agent.viaRiver ? '⛵' : '⚑';
-    ctx.fillText(glyph, 0, 0.5);
+    ctx.fillText(agent.type === 'expedition' ? '⚔' : agent.type === 'spy' ? '👁' : agent.type === 'envoy' ? '📜' : agent.viaRiver ? '⛵' : '⚑', 0, 0.5);
     ctx.restore();
   }
 }
 
-export function drawSmartLabels(
-  ctx: CanvasRenderingContext2D,
-  items: readonly SmartLabelItem[],
-  viewW: number,
-  viewH: number,
-): void {
+export function drawSmartLabels(ctx: CanvasRenderingContext2D, items: readonly SmartLabelItem[], viewW: number, viewH: number): void {
   const sorted = [...items].sort((a, b) => b.priority - a.priority);
   const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
 
@@ -304,10 +303,8 @@ export function drawSmartLabels(
     const subW = item.subtext ? ctx.measureText(item.subtext).width * 0.84 : 0;
     const boxW = Math.max(mainW, subW) + (isRegion || isRiver ? 6 : 10);
     const boxH = fontSize + (item.subtext ? 13 : 5);
-    const pad = 6;
-    const x1 = Math.max(pad, Math.min(viewW - boxW - pad, item.x - boxW / 2));
-    const y1 = Math.max(pad, Math.min(viewH - boxH - pad, item.y));
-    const centerX = x1 + boxW / 2;
+    const x1 = item.x - boxW / 2;
+    const y1 = item.y;
     const x2 = x1 + boxW;
     const y2 = y1 + boxH;
 
@@ -320,10 +317,10 @@ export function drawSmartLabels(
     ctx.textBaseline = 'top';
     if (isRegion) {
       ctx.fillStyle = 'rgba(64, 44, 24, 0.34)';
-      ctx.fillText(item.text, centerX, y1);
+      ctx.fillText(item.text, item.x, y1);
     } else if (isRiver) {
       ctx.fillStyle = item.accentColor ?? '#1c445e';
-      ctx.fillText(item.text, centerX, y1);
+      ctx.fillText(item.text, item.x, y1);
     } else if (item.style === 'featured') {
       ctx.fillStyle = 'rgba(28, 19, 12, 0.85)';
       ctx.fillRect(x1, y1, boxW, boxH);
@@ -331,21 +328,21 @@ export function drawSmartLabels(
       ctx.lineWidth = 1;
       ctx.strokeRect(x1, y1, boxW, boxH);
       ctx.fillStyle = '#fae5a7';
-      ctx.fillText(item.text, centerX, y1 + 2.5);
+      ctx.fillText(item.text, item.x, y1 + 2.5);
       if (item.subtext) {
         ctx.font = '9px monospace';
         ctx.fillStyle = '#d3c4a2';
-        ctx.fillText(item.subtext, centerX, y1 + fontSize + 3.5);
+        ctx.fillText(item.subtext, item.x, y1 + fontSize + 3.5);
       }
     } else {
       ctx.fillStyle = 'rgba(240, 224, 190, 0.82)';
       ctx.fillRect(x1 + 1, y1, boxW - 2, boxH);
       ctx.fillStyle = '#24170d';
-      ctx.fillText(item.text, centerX, y1 + 2);
+      ctx.fillText(item.text, item.x, y1 + 2);
       if (item.subtext) {
         ctx.font = '9px monospace';
         ctx.fillStyle = '#4e3922';
-        ctx.fillText(item.subtext, centerX, y1 + fontSize + 2.5);
+        ctx.fillText(item.subtext, item.x, y1 + fontSize + 2.5);
       }
     }
   }

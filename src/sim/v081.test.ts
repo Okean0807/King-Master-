@@ -77,11 +77,11 @@ function withStableAndHerder(seed = DEFAULT_MAP_SEED): SettlementState {
 }
 
 test('v0.8.1: version, stable config, herder role, sprites, buyStableHorse & capacity', () => {
-  assert.equal(APP_VERSION, 'v2.4.0');
+  assert.equal(APP_VERSION, 'v2.5.1');
   const stableCfg = BUILDINGS_CONFIG.stable;
   assert.equal(stableCfg.tier, 3);
-  assert.equal(stableCfg.width, 7);
-  assert.equal(stableCfg.height, 6);
+  assert.equal(stableCfg.width, 5);
+  assert.equal(stableCfg.height, 4);
   assert.equal(VILLAGER_ROLES.herder.label, 'Животновод / Конюх');
   assert.ok(ANIMAL_SPRITE_KEYS.includes('animal:warhorse'));
   assert.ok(BUILDING_SPRITE_KEYS.includes('building:stable'));

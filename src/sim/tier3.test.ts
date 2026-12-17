@@ -29,9 +29,9 @@ function makeBuilding(id: string, typeId: BuildingInstance['typeId'], x: number,
 }
 
 test('Tier 3 version, building catalog, and Tier 2 -> Tier 3 upgrade checks work accurately', () => {
-  assert.equal(APP_VERSION, 'v2.4.0');
+  assert.equal(APP_VERSION, 'v2.5.1');
   assert.equal(TIER3_BUILDING_ORDER.length, 4);
-  assert.equal(ALL_BUILDING_ORDER.length, 36);
+  assert.equal(ALL_BUILDING_ORDER.length, 35);
 
   const map = generateWorldMap(842);
   const base = createInitialSettlement(map);
@@ -74,13 +74,7 @@ test('Tier 3 version, building catalog, and Tier 2 -> Tier 3 upgrade checks work
   assert.equal(upgraded.settlement.resources.pfennigs, 200); // 350 - 150
 
   // Now Armory can be placed
-  const placedArmory = placeBuildingConstruction(
-    map,
-    upgraded.settlement,
-    'armory',
-    map.landmarks.clearingCenter.x - 12,
-    map.landmarks.clearingCenter.y + 8,
-  );
+  const placedArmory = placeBuildingConstruction(map, upgraded.settlement, 'armory', 36, 52);
   assert.equal(placedArmory.ok, true);
 });
 

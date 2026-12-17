@@ -2,6 +2,8 @@ import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { FieldPlotState } from '../sim/farming';
 import type { BuildingInstance } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
+import { fillCropFieldPattern, fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
+import { drawPropBarrels, drawPropHearth } from './worldArtInteriorHelper';
 
 export function drawCellarSmokehouse(
   ctx: CanvasRenderingContext2D,
@@ -22,31 +24,26 @@ export function drawCellarSmokehouse(
   ctx.fill();
 
   // Interior stone cellar floor + barrels + curing racks
-  ctx.fillStyle = '#5e5b54';
-  ctx.fillRect(x, y, w, h);
+  fillFloorPattern(ctx, x, y, w, h, 'stone_slab', '#5e5b54');
   ctx.strokeStyle = '#3c3a35';
   ctx.lineWidth = 5;
   ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
 
-  // Salting barrels
-  for (const [bx, by] of [[x + 20, y + 22], [x + 20, y + 42], [x + 20, y + 62]]) {
-    ctx.fillStyle = '#7c5534';
-    ctx.beginPath();
-    ctx.arc(bx, by, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#332214';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+  // Salting barrels & glowing smokehouse firebox
+  if (!drawPropBarrels(ctx, x + 22, y + h * 0.5, 34, 46)) {
+    for (const [bx, by] of [[x + 20, y + 22], [x + 20, y + 42], [x + 20, y + 62]]) {
+      ctx.fillStyle = '#7c5534';
+      ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#332214'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
   }
-
-  // Smoking racks & glowing firebox on east side
   ctx.fillStyle = '#8b432b';
-  ctx.fillRect(x + 44, y + 16, 26, 8);
-  ctx.fillRect(x + 44, y + 30, 26, 8);
-  ctx.fillStyle = '#d96a2b';
-  ctx.beginPath();
-  ctx.arc(x + 58, y + 60, 7, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(x + 44, y + 14, 26, 8);
+  ctx.fillRect(x + 44, y + 26, 26, 8);
+  if (!drawPropHearth(ctx, x + 58, y + 58, 22, elapsedSec, b.y)) {
+    ctx.fillStyle = '#d96a2b';
+    ctx.beginPath(); ctx.arc(x + 58, y + 60, 7, 0, Math.PI * 2); ctx.fill();
+  }
 
   if (roofAlpha > 0.02) {
     ctx.save();
@@ -57,10 +54,7 @@ export function drawCellarSmokehouse(
     const rh = h + 6;
     const midY = ry + rh * 0.5;
 
-    ctx.fillStyle = isWinter ? '#cfdbe4' : '#857d72';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#b6c5d1' : '#6c655b';
-    ctx.fillRect(rx, midY, rw, rh * 0.5);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'thatch', isWinter, '#857d72', '#6c655b', true);
 
     ctx.strokeStyle = isWinter ? 'rgba(130, 148, 164, 0.35)' : 'rgba(42, 36, 28, 0.34)';
     ctx.lineWidth = 1;
@@ -120,8 +114,7 @@ export function drawWoodshed(
   ctx.fillRect(x + 4, y + 5, w, h);
 
   // Packed dirt floor with stacked logs & split firewood
-  ctx.fillStyle = '#5a4733';
-  ctx.fillRect(x, y, w, h);
+  fillFloorPattern(ctx, x, y, w, h, 'packed_earth', '#5a4733');
 
   // Stacked building logs (left bay)
   for (let row = 0; row < 4; row += 1) {
@@ -153,10 +146,7 @@ export function drawWoodshed(
   if (roofAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = isWinter ? '#d5e0e8' : '#7b5e40';
-    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
-    ctx.fillStyle = isWinter ? '#bbc9d6' : '#654b32';
-    ctx.fillRect(x - 3, y + h * 0.5, w + 6, h * 0.5 + 3);
+    fillRoofPattern(ctx, x - 3, y - 3, w + 6, h + 6, 'thatch', isWinter, '#7b5e40', '#654b32', true);
     ctx.strokeStyle = '#342416';
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 3, y - 3, w + 6, h + 6);
@@ -190,10 +180,16 @@ export function drawField(
             ? '#785e38'
             : '#5a422b';
 
-  ctx.fillStyle = soilColor;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 4);
-  ctx.fill();
+  if (!isRestingFallow && season !== 'winter') {
+    fillFloorPattern(ctx, x, y, w, h, 'packed_earth', soilColor);
+    ctx.fillStyle = isManured ? 'rgba(34, 20, 10, 0.34)' : 'rgba(64, 46, 28, 0.16)';
+    ctx.fillRect(x, y, w, h);
+  } else {
+    ctx.fillStyle = soilColor;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 4);
+    ctx.fill();
+  }
   if (isManured && season !== 'winter') {
     ctx.fillStyle = 'rgba(26, 17, 9, 0.34)';
     for (let gy = y + 12; gy < y + h - 8; gy += 22) {
@@ -230,51 +226,26 @@ export function drawField(
     return;
   }
 
-  const cropColor =
-    season === 'winter'
-      ? '#d2dde6'
-      : stage === 'fallow'
-        ? '#6b5136'
-        : stage === 'sowing'
-          ? '#6f8742'
-          : stage === 'growing'
-            ? growth > 0.65
-              ? '#b7a948'
-              : '#6ea246'
-            : stage === 'ready'
-              ? plot?.frostDamaged
-                ? '#c2b285'
-                : '#d8ab44'
-              : '#9b7f48';
-
-  const rowCount = Math.max(1, Math.floor((h - 14) / 10));
-  let rowIdx = 0;
-  for (let fy = y + 8; fy < y + h - 6; fy += 10) {
-    ctx.strokeStyle = 'rgba(34, 24, 14, 0.38)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x + 6, fy);
-    ctx.lineTo(x + w - 6, fy);
-    ctx.stroke();
-
-    const rowFraction = rowIdx / rowCount;
-    const drawCrop =
-      season === 'winter' ||
-      stage === 'growing' ||
-      stage === 'ready' ||
-      stage === 'harvested' ||
-      (stage === 'sowing' && rowFraction <= (plot?.sowProgress ?? 0.25));
-
-    if (drawCrop) {
-      ctx.strokeStyle = cropColor;
-      ctx.lineWidth =
-        stage === 'ready' ? 4.4 : stage === 'growing' ? 2.6 + growth * 1.6 : 2;
-      ctx.beginPath();
-      ctx.moveTo(x + 7, fy - 2);
-      ctx.lineTo(x + w - 7, fy - 2);
-      ctx.stroke();
+  const paintedCropTex = fillCropFieldPattern(ctx, x, y, w, h, season, stage, growth, Boolean(plot?.frostDamaged));
+  if (!paintedCropTex) {
+    const cropColor = season === 'winter' ? '#d2dde6' : stage === 'fallow' ? '#6b5136'
+      : stage === 'sowing' ? '#6f8742' : stage === 'growing' ? (growth > 0.65 ? '#b7a948' : '#6ea246')
+        : stage === 'ready' ? (plot?.frostDamaged ? '#c2b285' : '#d8ab44') : '#9b7f48';
+    const rowCount = Math.max(1, Math.floor((h - 14) / 10));
+    let rowIdx = 0;
+    for (let fy = y + 8; fy < y + h - 6; fy += 10) {
+      ctx.strokeStyle = 'rgba(34, 24, 14, 0.38)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x + 6, fy); ctx.lineTo(x + w - 6, fy); ctx.stroke();
+      const drawCrop = season === 'winter' || stage === 'growing' || stage === 'ready' || stage === 'harvested' ||
+        (stage === 'sowing' && rowIdx / rowCount <= (plot?.sowProgress ?? 0.25));
+      if (drawCrop) {
+        ctx.strokeStyle = cropColor;
+        ctx.lineWidth = stage === 'ready' ? 4.4 : stage === 'growing' ? 2.6 + growth * 1.6 : 2;
+        ctx.beginPath(); ctx.moveTo(x + 7, fy - 2); ctx.lineTo(x + w - 7, fy - 2); ctx.stroke();
+      }
+      rowIdx += 1;
     }
-    rowIdx += 1;
   }
 
   // Bound golden sheaves on harvested field (scales cleanly to 2x2..6x6)
@@ -331,15 +302,13 @@ export function drawHunterCamp(
   const sy = y + 4;
   const sw = w - 8;
   const sh = 42;
-  ctx.fillStyle = '#5c4632';
-  ctx.fillRect(sx, sy, sw, sh);
+  fillFloorPattern(ctx, sx, sy, sw, sh, 'packed_earth', '#5c4632');
   drawTimberWalls(ctx, sx, sy, sw, sh, 16);
 
   if (roofAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = isWinter ? '#d5e0e8' : '#7d6946';
-    ctx.fillRect(sx - 3, sy - 3, sw + 6, sh + 6);
+    fillRoofPattern(ctx, sx - 3, sy - 3, sw + 6, sh + 6, 'thatch', isWinter, '#7d6946', '#675436', true);
     ctx.strokeStyle = '#382a1a';
     ctx.lineWidth = 2;
     ctx.strokeRect(sx - 3, sy - 3, sw + 6, sh + 6);

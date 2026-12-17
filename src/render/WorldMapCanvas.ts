@@ -20,6 +20,7 @@ import {
   drawWorldAgents,
   type SmartLabelItem,
 } from './worldMapPainters';
+import { drawWaterRouteLongboats } from './worldArtInteriorHelper';
 import {
   drawWorldMapDroughtGround,
   drawWorldMapFloodedCrossings,
@@ -228,8 +229,9 @@ export function drawSaxonyWorldMap(
     );
   }
 
-  // Active world agents & translucent moving weather fronts / wildfire smoke
-  drawWorldAgents(ctx, worldMap.agents, iconScale, cap);
+  // Active world agents, sea-route longboats & translucent moving weather fronts
+  drawWaterRouteLongboats(ctx, isWinter, simTimeSec, iconScale, cap);
+  drawWorldAgents(ctx, worldMap.agents, iconScale, cap, simTimeSec);
   drawWorldMapWeatherOverlay(ctx, worldMap, simTimeSec, cap);
   drawWorldMapFogOfWar(ctx, worldMap, currentDay, cap);
 

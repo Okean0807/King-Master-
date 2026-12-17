@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SEASON_PALETTES } from '../data/worldConfig';
 import { useSpriteAtlas } from '../render/useSpriteAtlas';
+import { worldArtAtlas } from '../render/WorldArtAtlas';
 import { useGameStore } from '../store/gameStore';
 import { DevAudioSection } from './DevAudioSection';
 import { DevBreedingSection } from './DevBreedingSection';
@@ -55,6 +56,11 @@ export function DevPanel() {
   const instantCompleteModular = useGameStore((s) => s.instantCompleteModular);
   const buildTestModularLanghaus = useGameStore((s) => s.buildTestModularLanghaus);
   const { usePngSprites, loadedCount: pngLoadedCount, toggleUsePngSprites } = useSpriteAtlas();
+  const [worldLoaded, setWorldLoaded] = useState(() => worldArtAtlas.getLoadedCount());
+  useEffect(() => {
+    setWorldLoaded(worldArtAtlas.getLoadedCount());
+    return worldArtAtlas.subscribe(() => setWorldLoaded(worldArtAtlas.getLoadedCount()));
+  }, []);
 
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -177,6 +183,13 @@ export function DevPanel() {
                 PNG загружено: {pngLoadedCount}
               </span>
             </button>
+            <div
+              className="col-span-2 inset-slot px-2.5 py-1 flex items-center justify-between text-[11px] text-[#d9c8a6]"
+              data-testid="dev-world-art-status"
+            >
+              <span>Арт мира</span>
+              <span className="font-mono-num font-bold">{worldLoaded}/{worldArtAtlas.getTotalCount()} загружено</span>
+            </div>
           </div>
         </section>
 

@@ -1,3 +1,5 @@
+import { fillRoofPattern } from './worldArtBuildingHelper';
+
 const INK = '#261a10';
 
 export function drawLanghausRoof(
@@ -27,10 +29,7 @@ export function drawLanghausRoof(
   ctx.fill();
 
   // Base pitched roof slopes (north sunlit slope / south deeper shade slope)
-  ctx.fillStyle = isWinter ? '#d8e3eb' : '#a88b52';
-  ctx.fillRect(rx, ry, rw, rh * 0.5);
-  ctx.fillStyle = isWinter ? '#bccbd7' : '#856b3d';
-  ctx.fillRect(rx, midY, rw, rh * 0.5);
+  fillRoofPattern(ctx, rx, ry, rw, rh, 'thatch', isWinter, '#a88b52', '#856b3d', true);
 
   // Horizontal thatch tier seams (stepped straw courses)
   const tierOffsets = [0.22, 0.42, 0.64, 0.84];
@@ -163,22 +162,15 @@ export function drawSpeicherRoof(
   ctx.roundRect(rx + 4, ry + 7, rw, rh + 1, 3);
   ctx.fill();
 
-  // Horizontal overlapping dark oak planks (тёмные горизонтальные доски)
-  const plankH = 7.5;
-  const northTones = isWinter ? ['#d5e0e8', '#c8d6e1'] : ['#6e533c', '#614833', '#684e38'];
-  const southTones = isWinter ? ['#b9c8d4', '#aebfca'] : ['#533d2b', '#493525', '#4f3a29'];
+  // Wood shingle pattern base with subtle horizontal plank seams
+  fillRoofPattern(ctx, rx, ry, rw, rh, 'shingle', isWinter, '#6e533c', '#533d2b', true);
 
+  const plankH = 7.5;
   let rowIdx = 0;
   for (let py = ry; py < ry + rh; py += plankH) {
     const h = Math.min(plankH, ry + rh - py);
-    const isSouth = py >= midY;
-    const palette = isSouth ? southTones : northTones;
-    ctx.fillStyle = palette[rowIdx % palette.length];
-    ctx.fillRect(rx, py, rw, h);
-
-    // Subtle woodgrain line & plank joint seam
-    ctx.strokeStyle = isWinter ? 'rgba(116, 136, 152, 0.34)' : 'rgba(28, 18, 10, 0.52)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = isWinter ? 'rgba(116, 136, 152, 0.28)' : 'rgba(28, 18, 10, 0.34)';
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(rx, py + h);
     ctx.lineTo(rx + rw, py + h);

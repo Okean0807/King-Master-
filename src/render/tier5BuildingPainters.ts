@@ -2,6 +2,8 @@ import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import { detectPierWaterSide } from '../sim/buildingSystem';
 import type { WorldMap } from '../sim/mapGen';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
+import { drawPropBarrels, drawPropLongboat, drawPropTable, drawPropThrone } from './worldArtInteriorHelper';
 
 export function drawPfalz(
   ctx: CanvasRenderingContext2D,
@@ -24,37 +26,34 @@ export function drawPfalz(
   ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
   ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
 
-  // Inner courtyard & throne carpet visible under roof
-  ctx.fillStyle = '#4e4235';
-  ctx.fillRect(x + 12, y + 12, w - 24, h - 24);
+  // Inner courtyard, royal Hochsitz throne dais & banquet table visible under roof
+  fillFloorPattern(ctx, x + 12, y + 12, w - 24, h - 24, 'stone_slab', '#4e4235');
   ctx.fillStyle = '#7e251e';
   ctx.fillRect(x + w * 0.42, y + 16, w * 0.16, h - 32);
-  ctx.fillStyle = '#d9b154';
-  ctx.fillRect(x + w * 0.45, y + 18, w * 0.1, 10);
+  if (!drawPropThrone(ctx, x + w * 0.5, y + 32, 34, true)) {
+    ctx.fillStyle = '#d9b154';
+    ctx.fillRect(x + w * 0.45, y + 18, w * 0.1, 10);
+  }
+  drawPropTable(ctx, x + w * 0.5, y + h * 0.66, 56, 30);
 
   // Thick stone palace wings + corner towers
   ctx.save();
   ctx.globalAlpha = roofAlpha;
-  const roofFill = isWinter ? '#cfd6dc' : '#8b3a2e';
   ctx.fillStyle = '#a89f90';
   ctx.fillRect(x + 6, y + 6, w - 12, 26);
   ctx.fillRect(x + 6, y + 6, 28, h - 12);
   ctx.fillRect(x + w - 34, y + 6, 28, h - 12);
 
   // Steep tile roof on Great Hall (north wing)
-  ctx.fillStyle = roofFill;
+  fillRoofPattern(ctx, x + 10, y + 8, w - 20, 26, 'tile', isWinter, '#a94b3b', '#8b3a2e', true);
   ctx.strokeStyle = '#3a1d14';
   ctx.lineWidth = 1.6;
-  ctx.fillRect(x + 10, y + 8, w - 20, 26);
   ctx.strokeRect(x + 10, y + 8, w - 20, 26);
-  ctx.fillStyle = isWinter ? '#eef3f6' : '#a94b3b';
-  ctx.fillRect(x + 12, y + 10, w - 24, 11);
 
   // Side wing roofs
-  ctx.fillStyle = isWinter ? '#c4ccd2' : '#7a3328';
-  ctx.fillRect(x + 8, y + 34, 24, h - 44);
+  fillRoofPattern(ctx, x + 8, y + 34, 24, h - 44, 'tile', isWinter, '#8b3a2e', '#7a3328', false);
   ctx.strokeRect(x + 8, y + 34, 24, h - 44);
-  ctx.fillRect(x + w - 32, y + 34, 24, h - 44);
+  fillRoofPattern(ctx, x + w - 32, y + 34, 24, h - 44, 'tile', isWinter, '#8b3a2e', '#7a3328', false);
   ctx.strokeRect(x + w - 32, y + 34, 24, h - 44);
 
   // 4 crenellated stone corner turrets + ducal golden banner
@@ -100,26 +99,19 @@ export function drawCathedral(
   ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
 
   // Nave interior pews & altar
-  ctx.fillStyle = '#53473c';
-  ctx.fillRect(x + 16, y + 16, w - 32, h - 32);
+  fillFloorPattern(ctx, x + 16, y + 16, w - 32, h - 32, 'stone_slab', '#53473c');
   ctx.fillStyle = '#d9b55d';
   ctx.fillRect(x + w * 0.5 - 8, y + 20, 16, 10);
 
   ctx.save();
   ctx.globalAlpha = roofAlpha;
-  const slate = isWinter ? '#cfd7de' : '#4a5766';
-  const slateLit = isWinter ? '#e8eff4' : '#637385';
-
   // Cruciform nave + transept roof
-  ctx.fillStyle = slate;
+  fillRoofPattern(ctx, x + w * 0.3, y + 10, w * 0.4, h - 20, 'tile', isWinter, '#637385', '#4a5766', false);
   ctx.strokeStyle = '#242b33';
   ctx.lineWidth = 1.6;
-  ctx.fillRect(x + w * 0.3, y + 10, w * 0.4, h - 20);
   ctx.strokeRect(x + w * 0.3, y + 10, w * 0.4, h - 20);
-  ctx.fillRect(x + 12, y + h * 0.34, w - 24, h * 0.32);
+  fillRoofPattern(ctx, x + 12, y + h * 0.34, w - 24, h * 0.32, 'tile', isWinter, '#637385', '#4a5766', true);
   ctx.strokeRect(x + 12, y + h * 0.34, w - 24, h * 0.32);
-  ctx.fillStyle = slateLit;
-  ctx.fillRect(x + w * 0.32, y + 12, w * 0.18, h - 24);
 
   // Twin west facade bell towers
   ctx.fillStyle = '#c4bcb0';
@@ -159,10 +151,9 @@ export function drawMint(
 
   ctx.fillStyle = 'rgba(18, 12, 8, 0.32)';
   ctx.fillRect(x + 4, y + 5, w - 2, h - 2);
-  ctx.fillStyle = '#8b8378';
+  fillFloorPattern(ctx, x + 3, y + 3, w - 6, h - 6, 'stone_slab', '#8b8378');
   ctx.strokeStyle = '#2c251d';
   ctx.lineWidth = 1.8;
-  ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
   ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
 
   // Silver smelting furnace glow & coin dies inside
@@ -180,13 +171,10 @@ export function drawMint(
 
   ctx.save();
   ctx.globalAlpha = roofAlpha;
-  ctx.fillStyle = isWinter ? '#cfd7de' : '#584c45';
+  fillRoofPattern(ctx, x + 6, y + 6, w - 12, h - 12, 'tile', isWinter, '#72635a', '#584c45', true);
   ctx.strokeStyle = '#251e19';
   ctx.lineWidth = 1.5;
-  ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
   ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
-  ctx.fillStyle = isWinter ? '#e5ecf2' : '#72635a';
-  ctx.fillRect(x + 8, y + 8, w - 16, (h - 16) * 0.48);
   // Chimney + golden coin emblem on roof
   ctx.fillStyle = '#47413c';
   ctx.fillRect(x + 14, y + 12, 12, 12);
@@ -206,6 +194,7 @@ export function drawGuildPort(
   map: WorldMap,
   settlement: SettlementState,
   season: SeasonId,
+  elapsedSec = 0,
 ): void {
   const x = b.x * TILE_SIZE;
   const y = b.y * TILE_SIZE;
@@ -214,7 +203,6 @@ export function drawGuildPort(
   const waterSide = detectPierWaterSide(map, b.x, b.y, b.width, b.height);
   const isWinter = season === 'winter';
 
-  // Stone quay foundation + timber jetty reaching into water
   const quayX = waterSide === 'east' ? x + 2 : x + w * 0.45;
   const quayW = w * 0.55 - 2;
   ctx.fillStyle = '#928a7d';
@@ -223,12 +211,11 @@ export function drawGuildPort(
   ctx.fillRect(quayX, y + 3, quayW, h - 6);
   ctx.strokeRect(quayX, y + 3, quayW, h - 6);
 
-  // Grand guild warehouse roof
   ctx.fillStyle = isWinter ? '#d5dde4' : '#7d3a2c';
   ctx.fillRect(quayX + 6, y + 8, quayW - 12, h - 22);
   ctx.strokeRect(quayX + 6, y + 8, quayW - 12, h - 22);
+  drawPropBarrels(ctx, quayX + quayW * 0.5, y + h - 14, 28, 20);
 
-  // Timber pier decks extending over the river
   const pierX = waterSide === 'east' ? x + w * 0.54 : x + 4;
   const pierW = w * 0.44;
   ctx.fillStyle = '#7c5936';
@@ -237,7 +224,6 @@ export function drawGuildPort(
   ctx.fillRect(pierX, y + h - 30, pierW, 20);
   ctx.strokeRect(pierX, y + h - 30, pierW, 20);
 
-  // Medieval treadwheel harbor crane
   const craneX = waterSide === 'east' ? pierX + 8 : pierX + pierW - 8;
   ctx.strokeStyle = '#422c18';
   ctx.lineWidth = 3;
@@ -246,18 +232,13 @@ export function drawGuildPort(
   ctx.lineTo(craneX + (waterSide === 'east' ? 24 : -24), y + h * 0.5 - 14);
   ctx.stroke();
 
-  // Docked guild river cog
   if ((settlement.riverBoatsCount ?? 0) > 0 || !isWinter) {
     const bx = pierX + pierW * 0.55;
     const by = y + h * 0.5;
-    ctx.fillStyle = '#654022';
-    ctx.strokeStyle = '#25170c';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.ellipse(bx, by, 18, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ead9b3';
-    ctx.fillRect(bx - 4, by - 5, 9, 10);
+    if (!drawPropLongboat(ctx, bx, by, 54, 0, elapsedSec, b.x, !isWinter)) {
+      ctx.fillStyle = '#654022'; ctx.strokeStyle = '#25170c'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(bx, by, 18, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ead9b3'; ctx.fillRect(bx - 4, by - 5, 9, 10);
+    }
   }
 }

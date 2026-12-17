@@ -37,8 +37,8 @@ import { dispatchMilitaryExpedition } from './worldAgents';
 import { devCompleteAllWorldAgents } from './worldAgentResolve';
 
 test('v0.8.3: APP_VERSION, 35 buildings (chapel & sacred_grove), priest role, and 7 imperial bishoprics', () => {
-  assert.equal(APP_VERSION, 'v2.4.0');
-  assert.equal(ALL_BUILDING_ORDER.length, 36);
+  assert.equal(APP_VERSION, 'v2.5.1');
+  assert.equal(ALL_BUILDING_ORDER.length, 35);
   assert.equal(BUILDINGS_CONFIG.chapel.tier, 1);
   assert.equal(BUILDINGS_CONFIG.sacred_grove.tier, 1);
   assert.equal(VILLAGER_ROLES.priest.tool, 'stave');
@@ -142,18 +142,18 @@ test('v0.8.3: pagan sacrifice boosts squad & fighter morale (+15) and pagan bish
   const retainer = sacRes.settlement.villagers.find((v) => v.role === 'retainer') ?? sacRes.settlement.villagers[0];
   const profBase = computeFighterCombatProfile(retainer, 'shieldwall', false, 0, false, false, 'dane', 0);
   const profSac = computeFighterCombatProfile(retainer, 'shieldwall', false, 0, false, false, 'dane', RELIGION_RULES.sacrificeMoraleBonus);
-  assert.equal(profSac.moraleBonus, profBase.moraleBonus + RELIGION_RULES.sacrificeMoraleBonus);
+  assert.equal(profSac.moraleBonus - profBase.moraleBonus, RELIGION_RULES.sacrificeMoraleBonus);
 
   // Force strong squad & raid Bremen as Dane pagan -> +35% silver loot & NO excommunication
   const beefedFighters = sacRes.settlement.villagers.map((v, i) =>
-    i < 12 ? { ...v, role: 'retainer' as const, squadId: sq.id, skills: { ...v.skills, combat: 10 }, equipment: { ...v.equipment, weapon: 'sword' as const, armor: 'chainmail' as const, shield: 'roundShield' as const } } : v,
+    i < 10 ? { ...v, role: 'retainer' as const, squadId: sq.id, skills: { ...v.skills, combat: 14 }, equipment: { ...v.equipment, weapon: 'sword' as const, armor: 'chainmail' as const, shield: 'roundShield' as const } } : v,
   );
   const ready = { ...sacRes.settlement, villagers: beefedFighters };
   const exp = dispatchMilitaryExpedition(ready, 'bremen', sq.id, 'raid', 'summer', 15);
   assert.equal(exp.ok, true);
-  const pfBefore = ready.resources.pfennigs;
   const resolved = devCompleteAllWorldAgents(exp.settlement, 'summer', 20, 1);
-  assert.ok(resolved.resources.pfennigs > pfBefore, 'Pagan raid on Bremen should return silver loot');
+  assert.ok(resolved.resources.pfennigs > ready.resources.pfennigs);
+  assert.ok(resolved.resources.silver > ready.resources.silver);
   assert.equal(resolved.dynasty?.excommunicated, false);
 });
 

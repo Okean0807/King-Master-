@@ -1,10 +1,6 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance } from '../sim/settlement';
-
-function drawSnowPatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-  ctx.fillStyle = 'rgba(235, 240, 246, 0.8)';
-  ctx.fillRect(x, y, w, h);
-}
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
 
 export function drawChapel(
   ctx: CanvasRenderingContext2D,
@@ -25,8 +21,7 @@ export function drawChapel(
   // Stone plinth & timber-framed chapel hall
   ctx.fillStyle = '#736c62';
   ctx.fillRect(x + 7, y + 14, w - 14, h - 22);
-  ctx.fillStyle = '#6c4d32';
-  ctx.fillRect(x + 10, y + 17, w - 20, h - 28);
+  fillFloorPattern(ctx, x + 10, y + 17, w - 20, h - 28, 'timber', '#6c4d32');
   ctx.strokeStyle = '#2c1e12';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(x + 10, y + 17, w - 20, h - 28);
@@ -43,10 +38,7 @@ export function drawChapel(
   // Shingled pitched roof + bell gable + wooden cross
   if (roofAlpha > 0.05) {
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = '#633c24';
-    ctx.fillRect(x + 6, y + 10, w - 12, h - 18);
-    ctx.fillStyle = '#4c2c19';
-    ctx.fillRect(x + 6, y + h * 0.5, w - 12, h * 0.5 - 8);
+    fillRoofPattern(ctx, x + 6, y + 10, w - 12, h - 18, 'tile', season === 'winter', '#633c24', '#4c2c19', true);
     ctx.strokeStyle = '#24140a';
     ctx.lineWidth = 1.8;
     ctx.strokeRect(x + 6, y + 10, w - 12, h - 18);
@@ -64,7 +56,6 @@ export function drawChapel(
     ctx.fillStyle = '#e5be69';
     ctx.fillRect(cx - 1.5, cy - 13, 3, 12);
     ctx.fillRect(cx - 5, cy - 9.5, 10, 2.8);
-    if (season === 'winter') drawSnowPatch(ctx, x + 8, y + 11, w - 16, (h - 20) * 0.44);
   }
   ctx.restore();
 }

@@ -3,6 +3,7 @@ import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
 import { drawHorseSprite } from './livestockLargeSprites';
 import { drawSpriteOrFallback } from './spriteLoader';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
 
 const INK = '#21170f';
 
@@ -67,8 +68,7 @@ export function drawStable(
   ctx.strokeRect(px + 14, padY + padH - 13, 24, 6);
 
   // Shed interior stalls
-  ctx.fillStyle = '#5b422a';
-  ctx.fillRect(px + 4, py + 4, pw - 8, shedH - 6);
+  fillFloorPattern(ctx, px + 4, py + 4, pw - 8, shedH - 6, 'timber', '#5b422a');
   ctx.strokeStyle = '#3e2916';
   ctx.lineWidth = 1.5;
   for (let i = 1; i <= 3; i += 1) {
@@ -115,13 +115,10 @@ export function drawStable(
   if (roofAlpha > 0.04) {
     ctx.save();
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = isWinter ? '#d8e3ec' : '#4e331f';
+    fillRoofPattern(ctx, px + 1, py + 1, pw - 2, shedH, 'thatch', isWinter, '#5d4229', '#49311d', true);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(px + 1, py + 1, pw - 2, shedH, 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.strokeRect(px + 1, py + 1, pw - 2, shedH);
 
     ctx.strokeStyle = isWinter ? '#b6c8d6' : '#7a5233';
     ctx.lineWidth = 2;

@@ -6,6 +6,7 @@ import {
 } from '../data/worldConfig';
 import type { WorldMap } from '../sim/mapGen';
 import { hashCoords, type Render2DContext } from './terrainBaker';
+import { getWorldPattern } from './WorldArtAtlas';
 
 function smoothSeries(values: number[], radius: number): number[] {
   const out = new Array<number>(values.length);
@@ -145,21 +146,56 @@ export function paintSmoothRiverAndShore(
   traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -8, 8);
   ctx.globalAlpha = 0.85;
   ctx.fill();
+  const shoreSoilPat = palette.snowDust === 0 ? getWorldPattern(ctx, 'terrain-soil', TILE_SIZE) : null;
+  if (shoreSoilPat) {
+    ctx.fillStyle = shoreSoilPat;
+    ctx.globalAlpha = 0.26;
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
 
-  // 4. Graduated shallow shoal -> mid water -> deep channel
+  // 4. Graduated shallow shoal -> mid water -> deep channel with terrain-water texture
   const isSea = BIOMES_CONFIG[map.biomeId].hasCoast;
+  const waterPat = getWorldPattern(ctx, 'terrain-water', TILE_SIZE);
   traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, -1, 1);
-  ctx.fillStyle = palette.isRiverFrozen ? '#b8d2e2' : isSea ? '#417d96' : '#4f8c9f';
-  ctx.fill();
+  if (waterPat) {
+    ctx.fillStyle = waterPat;
+    ctx.fill();
+    // Soft shoreline shallow tint + winter freeze-over glaze
+    ctx.fillStyle = palette.isRiverFrozen
+      ? 'rgba(186, 214, 232, 0.62)'
+      : isSea
+        ? 'rgba(54, 118, 142, 0.30)'
+        : 'rgba(66, 126, 142, 0.24)';
+    ctx.fill();
 
-  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 10, -10);
-  ctx.fillStyle = palette.isRiverFrozen ? '#a0c0d4' : isSea ? '#2b5f7a' : '#356d84';
-  ctx.fill();
+    traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 12, -12);
+    ctx.fillStyle = palette.isRiverFrozen
+      ? 'rgba(164, 198, 220, 0.24)'
+      : isSea
+        ? 'rgba(20, 56, 78, 0.26)'
+        : 'rgba(22, 54, 70, 0.20)';
+    ctx.fill();
 
-  traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 24, -24);
-  ctx.fillStyle = isSea && !palette.isRiverFrozen ? '#214d68' : palette.river[0];
-  ctx.fill();
+    traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 26, -26);
+    ctx.fillStyle = palette.isRiverFrozen
+      ? 'rgba(148, 184, 208, 0.22)'
+      : isSea
+        ? 'rgba(12, 36, 54, 0.28)'
+        : 'rgba(14, 38, 52, 0.22)';
+    ctx.fill();
+  } else {
+    ctx.fillStyle = palette.isRiverFrozen ? '#b8d2e2' : isSea ? '#417d96' : '#4f8c9f';
+    ctx.fill();
+
+    traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 10, -10);
+    ctx.fillStyle = palette.isRiverFrozen ? '#a0c0d4' : isSea ? '#2b5f7a' : '#356d84';
+    ctx.fill();
+
+    traceSmoothBandPolygon(ctx, smRiverL, smRiverR, map.height, 24, -24);
+    ctx.fillStyle = isSea && !palette.isRiverFrozen ? '#214d68' : palette.river[0];
+    ctx.fill();
+  }
 
   // 5. Soft waterline foam / frosted rim highlights
   ctx.save();
@@ -218,10 +254,10 @@ export function paintCurvedTradeRoad(
   }
   pts.push({ x: smoothX[map.height - 1], y: map.height * TILE_SIZE + TILE_SIZE });
 
-  const strokeSpline = (offsetX: number, width: number, color: string, alpha: number) => {
+  const strokeSpline = (offsetX: number, width: number, style: string | CanvasPattern, alpha: number) => {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = style;
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -238,8 +274,10 @@ export function paintCurvedTradeRoad(
     ctx.restore();
   };
 
+  const soilPat = getWorldPattern(ctx, 'terrain-soil', TILE_SIZE);
   strokeSpline(0, 62, palette.road[1], 0.34);
-  strokeSpline(0, 48, palette.road[0], 0.92);
+  strokeSpline(0, 48, soilPat ?? palette.road[0], 0.92);
+  if (soilPat && palette.snowDust > 0) strokeSpline(0, 48, 'rgba(216, 226, 236, 0.52)', 1);
   strokeSpline(-10, 4.2, palette.snowDust > 0 ? '#788088' : '#57432a', 0.35);
   strokeSpline(10, 4.2, palette.snowDust > 0 ? '#788088' : '#57432a', 0.35);
   strokeSpline(0, 8, palette.meadow[0], palette.snowDust > 0 ? 0.2 : 0.14);

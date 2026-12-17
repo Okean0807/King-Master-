@@ -3,6 +3,8 @@ import { detectPierWaterSide } from '../sim/buildingSystem';
 import type { WorldMap } from '../sim/mapGen';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import { getWatchtowerGarrisonIds } from '../sim/watchtower';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
+import { drawPropBarrels, drawPropHearth, drawPropLongboat, drawPropTable } from './worldArtInteriorHelper';
 
 function drawSnowCap(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   ctx.fillStyle = 'rgba(235, 240, 246, 0.78)';
@@ -24,42 +26,32 @@ export function drawBreweryTavern(
   ctx.save();
   ctx.fillStyle = 'rgba(18, 12, 8, 0.34)';
   ctx.fillRect(x + 5, y + 6, w - 4, h - 4);
-  ctx.fillStyle = '#5e4531';
-  ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  fillFloorPattern(ctx, x + 3, y + 3, w - 6, h - 6, 'timber', '#5e4531');
   ctx.strokeStyle = '#2d1e12';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
 
-  // Brewing copper vats & oak barrels inside
-  ctx.fillStyle = '#a46438';
-  ctx.beginPath();
-  ctx.arc(x + 22, y + h * 0.45, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#3b2413';
-  ctx.stroke();
-
-  ctx.fillStyle = '#7e5530';
-  for (let i = 0; i < 3; i += 1) {
-    ctx.beginPath();
-    ctx.arc(x + w - 18 - i * 13, y + h - 18, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+  // Brewing oak barrels, feast table & warm tavern hearth inside
+  if (!drawPropBarrels(ctx, x + 26, y + h * 0.62, 34, 30)) {
+    ctx.fillStyle = '#a46438';
+    ctx.beginPath(); ctx.arc(x + 22, y + h * 0.45, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#3b2413'; ctx.stroke();
+    ctx.fillStyle = '#7e5530';
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath(); ctx.arc(x + w - 18 - i * 13, y + h - 18, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
   }
-
-  // Warm tavern hearth glow
-  const flicker = 0.65 + Math.sin(elapsedSec * 6.2) * 0.25;
-  ctx.fillStyle = `rgba(244, 156, 62, ${flicker.toFixed(2)})`;
-  ctx.beginPath();
-  ctx.arc(x + w * 0.5, y + 18, 6, 0, Math.PI * 2);
-  ctx.fill();
+  drawPropTable(ctx, x + w * 0.64, y + h * 0.64, 42, 24);
+  if (!drawPropHearth(ctx, x + w * 0.5, y + 20, 22, elapsedSec, b.x)) {
+    const flicker = 0.65 + Math.sin(elapsedSec * 6.2) * 0.25;
+    ctx.fillStyle = `rgba(244, 156, 62, ${flicker.toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(x + w * 0.5, y + 18, 6, 0, Math.PI * 2); ctx.fill();
+  }
 
   // Pitched timber & shingle roof
   if (roofAlpha > 0.05) {
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = '#6f4228';
-    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-    ctx.fillStyle = '#57331e';
-    ctx.fillRect(x + 2, y + h * 0.5, w - 4, h * 0.5 - 2);
+    fillRoofPattern(ctx, x + 2, y + 2, w - 4, h - 4, 'tile', season === 'winter', '#6f4228', '#57331e', true);
     ctx.strokeStyle = '#2b180e';
     ctx.lineWidth = 1.8;
     ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
@@ -70,7 +62,6 @@ export function drawBreweryTavern(
     // Hanging tavern ale mug sign
     ctx.fillStyle = '#d9aa52';
     ctx.fillRect(x + w * 0.5 - 6, y + h - 9, 12, 7);
-    if (season === 'winter') drawSnowCap(ctx, x + 2, y + 2, w - 4, h - 4);
   }
   ctx.restore();
 }
@@ -97,18 +88,14 @@ export function drawChurch(
   ctx.strokeRect(x + 8, y + 16, w - 16, h - 26);
 
   // Interior stone floor & altar
-  ctx.fillStyle = '#b4ab9d';
-  ctx.fillRect(x + 14, y + 22, w - 28, h - 38);
+  fillFloorPattern(ctx, x + 14, y + 22, w - 28, h - 38, 'stone_slab', '#b4ab9d');
   ctx.fillStyle = '#c89b4b';
   ctx.fillRect(x + w - 26, y + h * 0.5 - 8, 8, 16);
 
   if (roofAlpha > 0.05) {
     ctx.globalAlpha = roofAlpha;
-    // Slate nave roof
-    ctx.fillStyle = '#4e5560';
-    ctx.fillRect(x + 12, y + 18, w - 20, h - 30);
-    ctx.fillStyle = '#3d434d';
-    ctx.fillRect(x + 12, y + h * 0.5 + 3, w - 20, h * 0.5 - 15);
+    // Slate/tile nave roof
+    fillRoofPattern(ctx, x + 12, y + 18, w - 20, h - 30, 'tile', season === 'winter', '#4e5560', '#3d434d', true);
     ctx.strokeStyle = '#20242a';
     ctx.strokeRect(x + 12, y + 18, w - 20, h - 30);
 
@@ -122,11 +109,9 @@ export function drawChurch(
     ctx.fillStyle = '#585f6a';
     ctx.fillRect(tx + 5, ty + 5, 22, 26);
 
-    // Cross emblem
     ctx.fillStyle = '#e5be63';
     ctx.fillRect(tx + 14, ty + 10, 4, 16);
     ctx.fillRect(tx + 10, ty + 15, 12, 4);
-    if (season === 'winter') drawSnowCap(ctx, x + 12, y + 18, w - 20, h - 30);
   }
   ctx.restore();
 }
@@ -244,8 +229,7 @@ export function drawCustomsPost(
   ctx.save();
   ctx.fillStyle = 'rgba(18, 12, 8, 0.34)';
   ctx.fillRect(x + 4, y + 5, w - 4, h - 4);
-  ctx.fillStyle = '#7e7568';
-  ctx.fillRect(x + 3, y + 4, w * 0.62, h - 8);
+  fillFloorPattern(ctx, x + 3, y + 4, w * 0.62, h - 8, 'stone_slab', '#7e7568');
   ctx.strokeStyle = '#2f2923';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x + 3, y + 4, w * 0.62, h - 8);
@@ -262,8 +246,7 @@ export function drawCustomsPost(
 
   if (roofAlpha > 0.05) {
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = '#6c4930';
-    ctx.fillRect(x + 2, y + 3, w * 0.64, h - 6);
+    fillRoofPattern(ctx, x + 2, y + 3, w * 0.64, h - 6, 'tile', season === 'winter', '#6c4930', '#543823', true);
     ctx.strokeStyle = '#2b1b0f';
     ctx.lineWidth = 1.4;
     ctx.strokeRect(x + 2, y + 3, w * 0.64, h - 6);
@@ -272,7 +255,6 @@ export function drawCustomsPost(
     ctx.beginPath();
     ctx.arc(x + w * 0.34, y + h * 0.5, 5, 0, Math.PI * 2);
     ctx.fill();
-    if (season === 'winter') drawSnowCap(ctx, x + 2, y + 3, w * 0.64, h - 6);
   }
   ctx.restore();
 }
@@ -283,6 +265,7 @@ export function drawRiverShipyard(
   map: WorldMap,
   settlement: SettlementState,
   season: SeasonId,
+  elapsedSec = 0,
 ): void {
   const x = b.x * TILE_SIZE;
   const y = b.y * TILE_SIZE;
@@ -291,46 +274,39 @@ export function drawRiverShipyard(
   const waterSide = detectPierWaterSide(map, b.x, b.y, b.width, b.height);
 
   ctx.save();
-  // Heavy timber slipway deck
   ctx.fillStyle = '#6d4d2f';
   ctx.fillRect(x + 2, y + 5, w - 4, h - 10);
   ctx.strokeStyle = '#2e1d10';
   ctx.lineWidth = 1.6;
   ctx.strokeRect(x + 2, y + 5, w - 4, h - 10);
 
-  // Slipway rails
   ctx.strokeStyle = '#3c2614';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x + 8, y + h * 0.36);
-  ctx.lineTo(x + w - 8, y + h * 0.36);
-  ctx.moveTo(x + 8, y + h * 0.66);
-  ctx.lineTo(x + w - 8, y + h * 0.66);
+  ctx.moveTo(x + 8, y + h * 0.36); ctx.lineTo(x + w - 8, y + h * 0.36);
+  ctx.moveTo(x + 8, y + h * 0.66); ctx.lineTo(x + w - 8, y + h * 0.66);
   ctx.stroke();
 
-  // Boat hull on slipway
   const boatX = waterSide === 'east' ? x + w * 0.58 : x + w * 0.42;
-  ctx.fillStyle = '#8b5a2b';
-  ctx.beginPath();
-  ctx.ellipse(boatX, y + h * 0.51, 24, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#2d1a0d';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  if (!drawPropLongboat(ctx, boatX, y + h * 0.5, 58, 0, 0, 0, false)) {
+    ctx.fillStyle = '#8b5a2b';
+    ctx.beginPath(); ctx.ellipse(boatX, y + h * 0.51, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2d1a0d'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
 
-  // Workshop shed on land side
   const shedX = waterSide === 'east' ? x + 6 : x + w - 48;
   ctx.fillStyle = '#5c3c24';
   ctx.fillRect(shedX, y + 8, 42, h - 16);
   ctx.strokeRect(shedX, y + 8, 42, h - 16);
 
-  // Count badge if boats built
+  // Floating river fleet longboat moored off the slipway
   const boats = settlement.riverBoatsCount ?? 0;
-  if (boats > 0) {
-    ctx.fillStyle = '#e5be63';
-    ctx.beginPath();
-    ctx.arc(boatX, y + h * 0.51, 4, 0, Math.PI * 2);
-    ctx.fill();
+  if (boats > 0 && season !== 'winter') {
+    const floatX = waterSide === 'east' ? x + w + 20 : x - 20;
+    if (!drawPropLongboat(ctx, floatX, y + h * 0.5, 56, Math.PI * 0.5, elapsedSec, b.y, true)) {
+      ctx.fillStyle = '#e5be63';
+      ctx.beginPath(); ctx.arc(boatX, y + h * 0.51, 4, 0, Math.PI * 2); ctx.fill();
+    }
   }
   if (season === 'winter') drawSnowCap(ctx, shedX, y + 8, 42, h - 16);
   ctx.restore();

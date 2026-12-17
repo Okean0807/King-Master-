@@ -2,6 +2,7 @@ import { TILE_SIZE } from '../data/worldConfig';
 import { detectPierWaterSide } from '../sim/buildingSystem';
 import { getTerrainAt, type WorldMap } from '../sim/mapGen';
 import type { SettlementState } from '../sim/settlement';
+import { drawPropLongboat } from './worldArtInteriorHelper';
 
 function findRoadSpotNear(map: WorldMap, cx: number, cy: number): { x: number; y: number } {
   for (let r = 0; r <= 6; r += 1) {
@@ -145,6 +146,9 @@ function drawRiverLadya(
   cy: number,
   elapsedSec: number,
 ): void {
+  if (drawPropLongboat(ctx, cx, cy, 74, Math.PI * 0.5, elapsedSec, 0.7, true)) {
+    return;
+  }
   const bob = Math.sin(elapsedSec * 2.4) * 1.6;
   ctx.save();
   ctx.translate(cx, cy + bob);

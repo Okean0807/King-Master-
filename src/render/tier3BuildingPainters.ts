@@ -1,6 +1,8 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
+import { drawPropBed, drawPropForge, drawPropHearth, drawPropTable, drawPropThrone } from './worldArtInteriorHelper';
 
 const INK = '#241910';
 
@@ -10,8 +12,7 @@ function drawStoneWallBase(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.roundRect(x + 4, y + 6, w, h, 4);
   ctx.fill();
 
-  ctx.fillStyle = '#5c4733';
-  ctx.fillRect(x, y, w, h);
+  fillFloorPattern(ctx, x, y, w, h, 'timber', '#5c4733');
 
   // Subtle plank grid
   ctx.strokeStyle = 'rgba(30, 20, 11, 0.34)';
@@ -38,48 +39,23 @@ export function drawArmory(
   const h = b.height * TILE_SIZE - 8;
 
   drawStoneWallBase(ctx, x, y, w, h);
-  ctx.fillStyle = '#47433f';
-  ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+  fillFloorPattern(ctx, x + 4, y + 4, w - 8, h - 8, 'stone_slab', '#47433f');
 
-  // Twin bellows forge hearth (west bay)
   const fx = x + 28;
   const fy = y + 28;
-  const pulse = 0.88 + Math.sin(elapsedSec * 9.5 + b.x) * 0.12;
-  const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, 28 * pulse);
-  glow.addColorStop(0, 'rgba(255, 146, 52, 0.6)');
-  glow.addColorStop(1, 'rgba(255, 146, 52, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(fx, fy, 28 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#6b6862';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(fx, fy, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#e75e24';
-  ctx.beginPath();
-  ctx.arc(fx, fy, 7 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffd466';
-  ctx.beginPath();
-  ctx.arc(fx, fy, 3.4 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Heavy anvil & quench barrel (center)
-  ctx.fillStyle = '#6c492b';
-  ctx.beginPath();
-  ctx.arc(x + 64, y + 48, 8.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#3f474f';
-  ctx.fillRect(x + 56, y + 44, 16, 7);
-  ctx.fillStyle = '#2d576d';
-  ctx.beginPath();
-  ctx.arc(x + 64, y + 74, 7, 0, Math.PI * 2);
-  ctx.fill();
+  if (!drawPropForge(ctx, x + w * 0.36, y + h * 0.5, Math.min(w * 0.6, h * 0.84), elapsedSec, b.x)) {
+    const pulse = 0.88 + Math.sin(elapsedSec * 9.5 + b.x) * 0.12;
+    const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, 28 * pulse);
+    glow.addColorStop(0, 'rgba(255, 146, 52, 0.6)'); glow.addColorStop(1, 'rgba(255, 146, 52, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(fx, fy, 28 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6b6862'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(fx, fy, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e75e24'; ctx.beginPath(); ctx.arc(fx, fy, 7 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd466'; ctx.beginPath(); ctx.arc(fx, fy, 3.4 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6c492b'; ctx.beginPath(); ctx.arc(x + 64, y + 48, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3f474f'; ctx.fillRect(x + 56, y + 44, 16, 7);
+    ctx.fillStyle = '#2d576d'; ctx.beginPath(); ctx.arc(x + 64, y + 74, 7, 0, Math.PI * 2); ctx.fill();
+  }
 
   // Weapon & shield racks (east bay)
   ctx.fillStyle = '#734f2e';
@@ -114,10 +90,7 @@ export function drawArmory(
     const ry = y - 4;
     const rw = w + 8;
     const rh = h + 8;
-    ctx.fillStyle = isWinter ? '#d1dde6' : '#58493c';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#b6c5d1' : '#45382e';
-    ctx.fillRect(rx, ry + rh * 0.5, rw, rh * 0.5);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'tile', isWinter, '#58493c', '#45382e', true);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
     ctx.strokeRect(rx, ry, rw, rh);
@@ -153,35 +126,26 @@ export function drawGarrisonHouse(
 
   // 8 warrior bunks (4 left, 4 right)
   for (let row = 0; row < 4; row += 1) {
-    const by = y + 12 + row * 25;
-    for (const bx of [x + 10, x + w - 34]) {
-      ctx.fillStyle = '#47301d';
-      ctx.fillRect(bx, by, 24, 14);
-      ctx.fillStyle = row % 2 === 0 ? '#7d392b' : '#46586e';
-      ctx.fillRect(bx + 2, by + 2, 18, 10);
-      ctx.fillStyle = '#d6cbb3';
-      ctx.fillRect(bx === x + 10 ? bx + 2 : bx + 18, by + 3, 4, 8);
+    const by = y + 11 + row * 25;
+    for (const bx of [x + 9, x + w - 35]) {
+      const headRight = bx !== x + 9;
+      if (!drawPropBed(ctx, bx, by, 26, 15, headRight)) {
+        ctx.fillStyle = '#47301d'; ctx.fillRect(bx, by, 24, 14);
+        ctx.fillStyle = row % 2 === 0 ? '#7d392b' : '#46586e'; ctx.fillRect(bx + 2, by + 2, 18, 10);
+        ctx.fillStyle = '#d6cbb3'; ctx.fillRect(headRight ? bx + 18 : bx + 2, by + 3, 4, 8);
+      }
     }
   }
 
   // Central weapon rack + glowing hearth
-  const pulse = 0.88 + Math.sin(elapsedSec * 9.0 + b.y) * 0.12;
-  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28 * pulse);
-  glow.addColorStop(0, 'rgba(255, 174, 72, 0.5)');
-  glow.addColorStop(1, 'rgba(232, 114, 34, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#332418';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e56125';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 5.2 * pulse, 0, Math.PI * 2);
-  ctx.fill();
+  if (!drawPropHearth(ctx, cx, cy, 28, elapsedSec, b.y)) {
+    const pulse = 0.88 + Math.sin(elapsedSec * 9.0 + b.y) * 0.12;
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28 * pulse);
+    glow.addColorStop(0, 'rgba(255, 174, 72, 0.5)'); glow.addColorStop(1, 'rgba(232, 114, 34, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#332418'; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e56125'; ctx.beginPath(); ctx.arc(cx, cy, 5.2 * pulse, 0, Math.PI * 2); ctx.fill();
+  }
 
   drawTimberWalls(ctx, x, y, w, h, 26);
 
@@ -192,10 +156,7 @@ export function drawGarrisonHouse(
     const ry = y - 5;
     const rw = w + 10;
     const rh = h + 10;
-    ctx.fillStyle = isWinter ? '#d5e1ea' : '#6c5137';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#b9c8d4' : '#523c28';
-    ctx.fillRect(rx, ry + rh * 0.5, rw, rh * 0.5);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'tile', isWinter, '#6c5137', '#523c28', true);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.1;
     ctx.strokeRect(rx, ry, rw, rh);
@@ -242,49 +203,32 @@ export function drawMeadHall(
   drawStoneWallBase(ctx, x, y, w, h);
 
   // Two grand oak feast tables & benches
-  for (const ty of [y + 18, y + h - 30]) {
-    ctx.fillStyle = '#7a5230';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.2;
-    ctx.fillRect(x + 18, ty, w - 36, 12);
-    ctx.strokeRect(x + 18, ty, w - 36, 12);
-    // Tankards & platters
-    ctx.fillStyle = '#d3a854';
-    for (let tx = x + 28; tx < x + w - 30; tx += 18) {
-      ctx.fillRect(tx, ty + 3, 5, 5);
+  for (const ty of [y + 22, y + h - 24]) {
+    if (!drawPropTable(ctx, cx + 10, ty, Math.min(82, w - 58), 24, true, elapsedSec)) {
+      ctx.fillStyle = '#7a5230'; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+      ctx.fillRect(x + 18, ty - 6, w - 36, 12); ctx.strokeRect(x + 18, ty - 6, w - 36, 12);
+      ctx.fillStyle = '#d3a854';
+      for (let tx = x + 28; tx < x + w - 30; tx += 18) ctx.fillRect(tx, ty - 3, 5, 5);
     }
   }
 
   // Grand central firepit
-  const pulse = 0.88 + Math.sin(elapsedSec * 8.5 + b.x) * 0.12;
-  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 40 * pulse);
-  glow.addColorStop(0, 'rgba(255, 182, 72, 0.58)');
-  glow.addColorStop(1, 'rgba(232, 112, 34, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 40 * pulse, 0, Math.PI * 2);
-  ctx.fill();
+  if (!drawPropHearth(ctx, cx + 10, cy, 32, elapsedSec, b.x)) {
+    const pulse = 0.88 + Math.sin(elapsedSec * 8.5 + b.x) * 0.12;
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 40 * pulse);
+    glow.addColorStop(0, 'rgba(255, 182, 72, 0.58)'); glow.addColorStop(1, 'rgba(232, 112, 34, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, 40 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6f716b'; ctx.beginPath(); ctx.ellipse(cx, cy, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2d1e15'; ctx.beginPath(); ctx.ellipse(cx, cy, 13, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e86024'; ctx.beginPath(); ctx.ellipse(cx, cy, 9 * pulse, 5 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd569'; ctx.beginPath(); ctx.arc(cx, cy, 4 * pulse, 0, Math.PI * 2); ctx.fill();
+  }
 
-  ctx.fillStyle = '#6f716b';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 18, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#2d1e15';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 13, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e86024';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 9 * pulse, 5 * pulse, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffd569';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 4 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  // High-seat banners at west end
-  ctx.fillStyle = '#8b2e24';
-  ctx.fillRect(x + 7, cy - 16, 6, 32);
+  // High-seat Hochsitz throne at west end
+  if (!drawPropThrone(ctx, x + 24, cy, 32, true)) {
+    ctx.fillStyle = '#8b2e24';
+    ctx.fillRect(x + 7, cy - 16, 6, 32);
+  }
 
   drawTimberWalls(ctx, x, y, w, h, 28);
 
@@ -295,10 +239,7 @@ export function drawMeadHall(
     const ry = y - 6;
     const rw = w + 12;
     const rh = h + 12;
-    ctx.fillStyle = isWinter ? '#d9e4ec' : '#8e6a3e';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#bdcdda' : '#6e502d';
-    ctx.fillRect(rx, ry + rh * 0.5, rw, rh * 0.5);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'tile', isWinter, '#8e6a3e', '#6e502d', true);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.3;
     ctx.strokeRect(rx, ry, rw, rh);

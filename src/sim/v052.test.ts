@@ -53,10 +53,10 @@ function makeBaseSettlement(startSiteId?: string): SettlementState {
 }
 
 test('v0.5.2: APP_VERSION, silver resource, 4 Tier 5 buildings (33 total), and Saxony start sites', () => {
-  assert.equal(APP_VERSION, 'v2.4.0');
+  assert.equal(APP_VERSION, 'v2.5.1');
   assert.equal(RESOURCE_META.silver.unit, 'кг');
   assert.equal(TIER5_BUILDING_ORDER.length, 4);
-  assert.equal(ALL_BUILDING_ORDER.length, 36);
+  assert.equal(ALL_BUILDING_ORDER.length, 35);
   assert.equal(SAXONY_START_SITES.length, 12);
 
   const sDefault = makeBaseSettlement();

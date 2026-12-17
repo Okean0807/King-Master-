@@ -1,19 +1,22 @@
 import {
   TERRAIN_TO_ID,
   TILE_SIZE,
+  type SeasonId,
   type SeasonPalette,
 } from '../data/worldConfig';
 import type { WorldMap } from '../sim/mapGen';
 import { hashCoords, hexToRgba, type Render2DContext } from './terrainBaker';
+import { getWorldSprite } from './WorldArtAtlas';
 
 export function paintFoliageAndRocks(
   ctx: Render2DContext,
   map: WorldMap,
   palette: SeasonPalette,
+  season: SeasonId,
 ): void {
   paintWoodlandUnderstory(ctx, map, palette);
   paintNaturalBoulders(ctx, map, palette);
-  paintLivingForestCanopies(ctx, map, palette);
+  paintLivingForestCanopies(ctx, map, palette, season);
 }
 
 function paintWoodlandUnderstory(
@@ -130,6 +133,27 @@ function paintNaturalBoulders(
       ctx.ellipse(cx, cy + 2, 14 * scale, 10 * scale, hX * 2, 0, Math.PI * 2);
       ctx.fill();
 
+      const boulderImg = getWorldSprite('prop-boulders');
+      if (boulderImg) {
+        const spSize = TILE_SIZE * 1.15 * (0.85 + hS * 0.35);
+        ctx.fillStyle = 'rgba(18, 16, 13, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(cx + spSize * 0.08, cy + spSize * 0.14, spSize * 0.42, spSize * 0.28, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (hX > 0.5) ctx.scale(-1, 1);
+        ctx.drawImage(boulderImg, -spSize * 0.5, -spSize * 0.5, spSize, spSize);
+        ctx.restore();
+        if (palette.snowDust > 0) {
+          ctx.fillStyle = 'rgba(232, 242, 250, 0.4)';
+          ctx.beginPath();
+          ctx.ellipse(cx - spSize * 0.06, cy - spSize * 0.14, spSize * 0.26, spSize * 0.14, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        continue;
+      }
+
       // Main boulder + 1-2 smaller companion rocks
       drawIrregularBoulder(ctx, cx, cy, 9.5 * scale, hS, palette);
       const satAngle = hX * Math.PI * 2;
@@ -160,7 +184,11 @@ function paintLivingForestCanopies(
   ctx: Render2DContext,
   map: WorldMap,
   palette: SeasonPalette,
+  season: SeasonId,
 ): void {
+  const oakImg = getWorldSprite('tree-oak');
+  const pineImg = getWorldSprite('tree-pine');
+
   // Painter's order (top to bottom) with +-35% jitter & 0.75-1.35x scale
   for (let ty = 0; ty < map.height; ty += 1) {
     const row = ty * map.width;
@@ -173,12 +201,38 @@ function paintLivingForestCanopies(
 
       const jitterX = (hX - 0.5) * 2 * (TILE_SIZE * 0.35);
       const jitterY = (hY - 0.5) * 2 * (TILE_SIZE * 0.35);
-      const scale = 0.75 + hS * 0.6;
-
       const cx = (tx + 0.5) * TILE_SIZE + jitterX;
       const cy = (ty + 0.5) * TILE_SIZE + jitterY;
-      const baseR = 13.5 * scale;
 
+      if (oakImg && pineImg) {
+        const usePine = ty < map.height * 0.35 ? hV > 0.32 : hV > 0.65;
+        const treeImg = usePine ? pineImg : oakImg;
+        const drawSize = 44 * (0.85 + hS * 0.33);
+        ctx.fillStyle = 'rgba(14, 18, 10, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(cx + drawSize * 0.12, cy + drawSize * 0.18, drawSize * 0.38, drawSize * 0.25, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(cx, cy - drawSize * 0.06);
+        if (hX > 0.5) ctx.scale(-1, 1);
+        ctx.drawImage(treeImg, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+        ctx.restore();
+        if (season === 'autumn' && !usePine) {
+          ctx.fillStyle = 'rgba(186, 114, 34, 0.24)';
+          ctx.beginPath();
+          ctx.arc(cx, cy - drawSize * 0.08, drawSize * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (palette.snowDust > 0) {
+          ctx.fillStyle = usePine ? 'rgba(232, 242, 250, 0.48)' : 'rgba(232, 242, 250, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(cx - drawSize * 0.04, cy - drawSize * 0.22, drawSize * 0.26, drawSize * 0.16, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        continue;
+      }
+
+      const scale = 0.75 + hS * 0.6;
+      const baseR = 13.5 * scale;
       drawSingleTree(ctx, cx, cy, baseR, hV, palette);
 
       // Occasional secondary sapling/crown to create lush continuous canopy

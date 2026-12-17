@@ -1,6 +1,7 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance, SettlementState } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
 
 const INK = '#21170f';
 
@@ -224,8 +225,7 @@ export function drawBarnShedAndRoof(
   ctx.fillRect(x + 4, y + 6, shedW, h);
 
   // Barn interior floor & log planks
-  ctx.fillStyle = '#5a4632';
-  ctx.fillRect(x, y, shedW, h);
+  fillFloorPattern(ctx, x, y, shedW, h, 'timber', '#5a4632');
   ctx.strokeStyle = 'rgba(30, 20, 12, 0.35)';
   ctx.lineWidth = 1;
   for (let py = y + 8; py < y + h - 4; py += 8) {
@@ -283,10 +283,7 @@ export function drawBarnShedAndRoof(
     ctx.fillStyle = 'rgba(14, 10, 6, 0.36)';
     ctx.fillRect(rx + 4, ry + 5, rw, rh);
 
-    ctx.fillStyle = isWinter ? '#d5e0e8' : '#967844';
-    ctx.fillRect(rx, ry, rw * 0.5, rh);
-    ctx.fillStyle = isWinter ? '#bac9d6' : '#795f34';
-    ctx.fillRect(midX, ry, rw * 0.5, rh);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'thatch', isWinter, '#967844', '#795f34', false);
 
     // Layered thatch sheaf grooves running from ridge to eaves
     ctx.strokeStyle = isWinter ? 'rgba(128, 148, 166, 0.38)' : 'rgba(54, 38, 18, 0.36)';

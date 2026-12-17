@@ -1,6 +1,8 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
+import { drawPropForge, drawPropHearth } from './worldArtInteriorHelper';
 
 export function drawWell(
   ctx: CanvasRenderingContext2D,
@@ -67,62 +69,33 @@ export function drawSmithy(
   ctx.fillRect(x + 4, y + 5, w, h);
 
   // Dark soot-stained smithy floor
-  ctx.fillStyle = '#47423e';
-  ctx.fillRect(x, y, w, h);
+  fillFloorPattern(ctx, x, y, w, h, 'stone_slab', '#47423e');
 
-  // Clay & stone bloomery forge (top-left) with glowing fire
   const fx = x + 26;
   const fy = y + 26;
-  const pulse = 0.88 + Math.sin(elapsedSec * 10 + b.x) * 0.12;
-  const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, 26 * pulse);
-  glow.addColorStop(0, 'rgba(255, 136, 48, 0.55)');
-  glow.addColorStop(1, 'rgba(255, 136, 48, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(fx, fy, 26 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#75685f';
-  ctx.beginPath();
-  ctx.arc(fx, fy, 13, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e85a20';
-  ctx.beginPath();
-  ctx.arc(fx, fy, 6.5 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffd166';
-  ctx.beginPath();
-  ctx.arc(fx, fy, 3.2 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Iron anvil on oak block (center-right)
-  ctx.fillStyle = '#6c492b';
-  ctx.beginPath();
-  ctx.arc(x + 62, y + 44, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#3c434a';
-  ctx.fillRect(x + 54, y + 40, 16, 7);
-  ctx.fillStyle = '#75808a';
-  ctx.fillRect(x + 56, y + 41, 10, 3);
-
-  // Quench water barrel
-  ctx.fillStyle = '#335d73';
-  ctx.beginPath();
-  ctx.arc(x + 64, y + 68, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#5e3d23';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  if (!drawPropForge(ctx, x + w * 0.5, y + h * 0.5, Math.min(w, h) * 0.84, elapsedSec, b.x)) {
+    const pulse = 0.88 + Math.sin(elapsedSec * 10 + b.x) * 0.12;
+    const glow = ctx.createRadialGradient(fx, fy, 2, fx, fy, 26 * pulse);
+    glow.addColorStop(0, 'rgba(255, 136, 48, 0.55)');
+    glow.addColorStop(1, 'rgba(255, 136, 48, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(fx, fy, 26 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#75685f'; ctx.beginPath(); ctx.arc(fx, fy, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e85a20'; ctx.beginPath(); ctx.arc(fx, fy, 6.5 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(fx, fy, 3.2 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6c492b'; ctx.beginPath(); ctx.arc(x + 62, y + 44, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3c434a'; ctx.fillRect(x + 54, y + 40, 16, 7);
+    ctx.fillStyle = '#75808a'; ctx.fillRect(x + 56, y + 41, 10, 3);
+    ctx.fillStyle = '#335d73'; ctx.beginPath(); ctx.arc(x + 64, y + 68, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5e3d23'; ctx.lineWidth = 2; ctx.stroke();
+  }
 
   drawTimberWalls(ctx, x, y, w, h, 22);
 
   if (roofAlpha > 0.02) {
     ctx.save();
     ctx.globalAlpha = roofAlpha;
-    ctx.fillStyle = isWinter ? '#cfdbe4' : '#5c4e43';
-    ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
-    ctx.fillStyle = isWinter ? '#b6c5d1' : '#4a3e35';
-    ctx.fillRect(x - 4, y + h * 0.5, w + 8, h * 0.5 + 4);
+    fillRoofPattern(ctx, x - 4, y - 4, w + 8, h + 8, 'shingle', isWinter, '#5c4e43', '#4a3e35', true);
     ctx.strokeStyle = '#261e19';
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
@@ -291,28 +264,19 @@ export function drawHearthShrine(
   }
 
   // Animated communal bonfire
-  const flicker = 0.88 + Math.sin(elapsedSec * 8.5 + b.x) * 0.12;
-  const glow = ctx.createRadialGradient(cx, cy, 3, cx, cy, 34 * flicker);
-  glow.addColorStop(0, 'rgba(255, 178, 72, 0.55)');
-  glow.addColorStop(0.55, 'rgba(232, 114, 34, 0.2)');
-  glow.addColorStop(1, 'rgba(232, 114, 34, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 34 * flicker, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#3b2618';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e55c22';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 7.5 * flicker, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffd260';
-  ctx.beginPath();
-  ctx.arc(cx + Math.sin(elapsedSec * 11) * 1.1, cy - 0.6, 4.2 * flicker, 0, Math.PI * 2);
-  ctx.fill();
+  if (!drawPropHearth(ctx, cx, cy, 34, elapsedSec, b.x)) {
+    const flicker = 0.88 + Math.sin(elapsedSec * 8.5 + b.x) * 0.12;
+    const glow = ctx.createRadialGradient(cx, cy, 3, cx, cy, 34 * flicker);
+    glow.addColorStop(0, 'rgba(255, 178, 72, 0.55)');
+    glow.addColorStop(0.55, 'rgba(232, 114, 34, 0.2)');
+    glow.addColorStop(1, 'rgba(232, 114, 34, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, 34 * flicker, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b2618'; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e55c22'; ctx.beginPath(); ctx.arc(cx, cy, 7.5 * flicker, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd260'; ctx.beginPath();
+    ctx.arc(cx + Math.sin(elapsedSec * 11) * 1.1, cy - 0.6, 4.2 * flicker, 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 export function drawWoodchopper(

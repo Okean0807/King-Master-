@@ -14,6 +14,7 @@ import {
 } from './riverAndRoadPainter';
 import type { TileSpriteKey } from '../data/spritesConfig';
 import { drawSpriteOrFallback, spriteAtlas } from './spriteLoader';
+import { getWorldPattern, onWorldArtLoaded } from './WorldArtAtlas';
 
 export type CachedSurface = OffscreenCanvas | HTMLCanvasElement;
 export type Render2DContext =
@@ -31,6 +32,9 @@ const TILE_ID_TO_SPRITE_KEY: Readonly<Record<number, TileSpriteKey>> = {
   [TERRAIN_TO_ID.swamp]: 'tile:swamp',
 };
 spriteAtlas.subscribe(() => {
+  terrainCache.clear();
+});
+onWorldArtLoaded(() => {
   terrainCache.clear();
 });
 
@@ -94,14 +98,14 @@ export function getOrBakeTerrainCanvas(
   const { surface, ctx } = createSurface(width, height);
   const palette = SEASON_PALETTES[season];
 
-  paintOrganicMeadow(ctx, map, palette, width, height);
+  paintOrganicMeadow(ctx, map, season, palette, width, height);
   paintSoftBiomes(ctx, map, palette);
   paintSmoothRiverAndShore(ctx, map, palette);
   if (!BIOMES_CONFIG[map.biomeId].hasRiver && !BIOMES_CONFIG[map.biomeId].hasCoast) {
     paintVisualDryPonds(ctx, map, palette);
   }
   paintCurvedTradeRoad(ctx, map, palette);
-  paintFoliageAndRocks(ctx, map, palette);
+  paintFoliageAndRocks(ctx, map, palette, season);
   if (spriteAtlas.hasLoadedCategory('tiles')) {
     paintTileSprites(ctx, map);
   }
@@ -149,12 +153,27 @@ function paintTileSprites(ctx: Render2DContext, map: WorldMap): void {
 function paintOrganicMeadow(
   ctx: Render2DContext,
   map: WorldMap,
+  season: SeasonId,
   palette: SeasonPalette,
   width: number,
   height: number,
 ): void {
-  ctx.fillStyle = palette.meadow[0];
-  ctx.fillRect(0, 0, width, height);
+  const grassPat = getWorldPattern(ctx, 'terrain-grass', TILE_SIZE);
+  if (grassPat) {
+    ctx.fillStyle = grassPat;
+    ctx.fillRect(0, 0, width, height);
+    const seasonWash: Record<SeasonId, string> = {
+      spring: 'rgba(84, 132, 52, 0.22)',
+      summer: 'rgba(128, 136, 48, 0.16)',
+      autumn: 'rgba(156, 112, 48, 0.34)',
+      winter: 'rgba(214, 226, 236, 0.72)',
+    };
+    ctx.fillStyle = seasonWash[season];
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.fillStyle = palette.meadow[0];
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Soft large-scale organic meadow tonal blotches (same-hue transparent stop = zero dark rings)
   const patchStep = 5;
@@ -281,6 +300,16 @@ function paintSoftBiomes(
       const cy = (ty + 0.5) * TILE_SIZE + (hashCoords(tx, ty, map.seed + 659) - 0.5) * 12;
 
       if (tid === TERRAIN_TO_ID.clay) {
+        const soilPat = getWorldPattern(ctx, 'terrain-soil', TILE_SIZE);
+        if (soilPat && palette.snowDust === 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = soilPat;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18 + h * 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18 + h * 10);
         grad.addColorStop(0, hexToRgba(palette.clay[1], 0.55));
         grad.addColorStop(1, hexToRgba(palette.clay[1], 0));

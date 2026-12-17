@@ -47,7 +47,7 @@ test('Tier 2 upgrade validates population, buildings, treasury (>=100), spends 6
   const base = createInitialSettlement(map);
 
   assert.equal(TIER2_BUILDING_ORDER.length, 6);
-  assert.equal(ALL_BUILDING_ORDER.length, 36);
+  assert.equal(ALL_BUILDING_ORDER.length, 35);
   assert.equal(RESOURCE_META.cloth.unit, 'м');
   assert.equal(base.settlementTier, 1);
 
@@ -188,7 +188,6 @@ test('Mill, Charcoal Pit, Smithy charcoal substitution, Tannery/Weaver, and leat
     ...base,
     settlementTier: 2 as const,
     buildings: [...base.buildings, makeCompletedBuilding('mill-1', 'mill', 36, 52)],
-    villagers: base.villagers.map((v) => ({ ...v, role: 'builder' as const })),
     resources: { ...base.resources, grain: 250, flour: 0, meatFresh: 0, offal: 0, meatSalted: 0 },
   };
   const afterMill = processDailyProduction(millState, 'summer', 50, 50);

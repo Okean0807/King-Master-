@@ -10,12 +10,11 @@ import { drawDayNightAndWeatherOverlay, drawFloodWaterOverlay, drawWorldDisaster
 import { drawActiveMerchants } from './merchantPainter';
 import { drawShorelineHighlights } from './pierPainter';
 import { spriteAtlas } from './spriteLoader';
-import { drawVisibleTerrainChunks } from './ChunkTerrainCache';
+import { getOrBakeTerrainCanvas } from './terrainBaker';
+import { worldArtAtlas } from './WorldArtAtlas';
 import { drawCachedVillagePaths } from './villagePathsPainter';
-import { drawModularLayer, drawModularPreview } from './ModularBuildRenderer';
-import { drawCommunityRitesAndGraves } from './RiteVisualRenderer';
-import { drawVillagerSpeechBarks } from './VillagerSpeechRenderer';
 import { VillagerRenderer } from './VillagerRenderer';
+import { drawSettlementEventProps } from './worldArtInteriorHelper';
 import { drawGroundLandmarks, drawRiverRipples, drawTacticalGrid, drawTileSelection } from './worldPropsPainter';
 
 export class CanvasRenderer implements CameraInputTarget {
@@ -33,7 +32,6 @@ export class CanvasRenderer implements CameraInputTarget {
   private camX: number;
   private camY: number;
   private zoom: number = CAMERA_CONFIG.defaultZoom;
-  private hasUserZoomed = false;
   private hoveredTile: TileCoord | null = null;
 
   private rafId: number | null = null;
@@ -65,7 +63,9 @@ export class CanvasRenderer implements CameraInputTarget {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.input = new CameraInputController(canvas, this);
-    this.unsubSprites = spriteAtlas.subscribe(() => { this.needsRender = true; });
+    const unsub1 = spriteAtlas.subscribe(() => { this.needsRender = true; });
+    const unsub2 = worldArtAtlas.subscribe(() => { this.needsRender = true; });
+    this.unsubSprites = () => { unsub1(); unsub2(); };
     this.startLoop();
   }
 
@@ -93,10 +93,6 @@ export class CanvasRenderer implements CameraInputTarget {
     this.needsRender = true;
   }
 
-  private getComfortZoom(): number {
-    return this.viewWidth < 600 ? CAMERA_CONFIG.portraitDefaultZoom : CAMERA_CONFIG.defaultZoom;
-  }
-
   public zoomAtScreenPoint(nextZoom: number, screenX: number, screenY: number): void {
     const clamped = Math.max(
       CAMERA_CONFIG.minZoom,
@@ -105,13 +101,11 @@ export class CanvasRenderer implements CameraInputTarget {
     const worldBeforeX = (screenX - this.viewWidth * 0.5) / this.zoom + this.camX;
     const worldBeforeY = (screenY - this.viewHeight * 0.5) / this.zoom + this.camY;
 
-    this.hasUserZoomed = true;
     this.zoom = clamped;
     this.camX = worldBeforeX - (screenX - this.viewWidth * 0.5) / this.zoom;
     this.camY = worldBeforeY - (screenY - this.viewHeight * 0.5) / this.zoom;
     this.clampCamera();
     this.needsRender = true;
-    try { window.sessionStorage.setItem('king_master_zoom', String(this.zoom)); } catch { /* ignore */ }
     useGameStore.getState().syncZoom(this.zoom);
   }
 
@@ -141,25 +135,6 @@ export class CanvasRenderer implements CameraInputTarget {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.viewWidth * this.dpr);
     this.canvas.height = Math.round(this.viewHeight * this.dpr);
-    if (!this.hasUserZoomed) {
-      let restored: number | null = null;
-      try {
-        const raw = window.sessionStorage.getItem('king_master_zoom');
-        if (raw) {
-          const parsed = Number(raw);
-          if (Number.isFinite(parsed) && parsed >= CAMERA_CONFIG.minZoom && parsed <= CAMERA_CONFIG.maxZoom) {
-            restored = parsed;
-          }
-        }
-      } catch { /* ignore */ }
-      if (restored !== null) {
-        this.zoom = restored;
-        this.hasUserZoomed = true;
-      } else {
-        this.zoom = this.getComfortZoom();
-      }
-      useGameStore.getState().syncZoom(this.zoom);
-    }
     this.clampCamera();
     this.needsRender = true;
   }
@@ -186,11 +161,6 @@ export class CanvasRenderer implements CameraInputTarget {
     if (state.pendingCenterTarget !== null) {
       this.camX = (state.pendingCenterTarget.x + 0.5) * TILE_SIZE;
       this.camY = (state.pendingCenterTarget.y + 0.5) * TILE_SIZE;
-      if ((state.pendingCenterTarget as TileCoord & { readonly resetZoom?: boolean }).resetZoom) {
-        this.zoom = this.getComfortZoom();
-        this.hasUserZoomed = false;
-        useGameStore.getState().syncZoom(this.zoom);
-      }
       this.clampCamera();
       this.needsRender = true;
       state.consumeCenterTarget();
@@ -203,7 +173,7 @@ export class CanvasRenderer implements CameraInputTarget {
       const center = state.map.landmarks.clearingCenter;
       this.camX = (center.x + 12 + Math.sin(this.elapsedSec * 0.14) * 14) * TILE_SIZE;
       this.camY = (center.y + Math.cos(this.elapsedSec * 0.11) * 10) * TILE_SIZE;
-      this.zoom = this.viewWidth < 600 ? CAMERA_CONFIG.portraitDefaultZoom : 1.1;
+      this.zoom = 1.15;
       if (this.elapsedSec - this.lastRenderTime >= 0.08) {
         this.needsRender = true;
       }
@@ -257,10 +227,9 @@ export class CanvasRenderer implements CameraInputTarget {
       const raidKey = liveSettlement.activeRaid ? `${liveSettlement.activeRaid.id}:${liveSettlement.activeRaid.phase}:${liveSettlement.activeRaid.enemies.length}:${liveSettlement.activeRaid.projectiles.length}` : '';
       const ad = liveSettlement.environment?.activeDisaster;
       const envKey = `${Math.round(store.calendar.dayProgress * 100)}:${liveSettlement.environment?.weather ?? 'clear'}:${ad?.id ?? ''}:${ad?.burningTiles.length ?? 0}:${Math.round((ad?.landslideWorkDone ?? 0) * 10)}:${ad?.floodDepthTiles ?? 0}`;
-      const modCount = Object.keys(liveSettlement.modularTiles ?? {}).length;
-      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${modCount}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}:${envKey}`;
+      const settlementVersion = `${store.map.biomeId}:${store.map.seed}:${liveSettlement.buildings.length}:${liveSettlement.villagers.length}:${Math.round(liveSettlement.resources.grain)}:${liveSettlement.seedReserveLocked}:${liveSettlement.dogs.length}:${livestockKey}:${garrisonKey}:${squadKey}:${raidKey}:${envKey}`;
       const bp = store.buildPlacement;
-      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}:${store.activeModularTool?.kind ?? ''}:${store.modularPreviewTiles.length}:${store.selectedModularRoomId ?? ''}`;
+      const placementKey = `${bp.typeId ?? ''}:${bp.anchorTile?.x ?? ''},${bp.anchorTile?.y ?? ''}:${bp.pinned}:${bp.orientation}:${bp.fieldWidth}x${bp.fieldHeight}:${store.bannerPlacementSquadId ?? ''}`;
 
       if (
         store.speed > 0 || store.calendar.season !== this.lastRenderedSeason ||
@@ -305,6 +274,7 @@ export class CanvasRenderer implements CameraInputTarget {
     const { map, calendar, engine, selectedTile, selectedBuildingId, selectedVillagerId, buildPlacement } = state;
     const settlement = engine.getSettlement();
     const palette = SEASON_PALETTES[calendar.season];
+    const terrainSurface = getOrBakeTerrainCanvas(map, calendar.season);
     const ctx = this.ctx;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -326,14 +296,18 @@ export class CanvasRenderer implements CameraInputTarget {
     const sy = Math.max(0, Math.floor(this.camY - halfH));
     const ex = Math.min(worldW, Math.ceil(this.camX + halfW));
     const ey = Math.min(worldH, Math.ceil(this.camY + halfH));
+    const sw = ex - sx;
+    const sh = ey - sy;
+
+    if (sw > 0 && sh > 0) {
+      ctx.drawImage(terrainSurface, sx, sy, sw, sh, sx, sy, sw, sh);
+    }
+    drawCachedVillagePaths(ctx, map, settlement.buildings, calendar.season);
 
     const minTx = Math.max(0, Math.floor(sx / TILE_SIZE));
     const maxTx = Math.min(map.width - 1, Math.ceil(ex / TILE_SIZE));
     const minTy = Math.max(0, Math.floor(sy / TILE_SIZE));
     const maxTy = Math.min(map.height - 1, Math.ceil(ey / TILE_SIZE));
-
-    drawVisibleTerrainChunks(ctx, map, calendar.season, minTx, maxTx, minTy, maxTy);
-    drawCachedVillagePaths(ctx, map, settlement.buildings, calendar.season);
 
     const liveCal = engine.getCalendar();
     const simTimeSec = (liveCal.totalDaysElapsed + liveCal.dayProgress) * DAY_DURATION_SECONDS_1X;
@@ -350,18 +324,12 @@ export class CanvasRenderer implements CameraInputTarget {
       ctx, map, settlement, calendar.season, selectedBuildingId,
       this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
-    drawModularLayer(
-      ctx, settlement.modularTiles, settlement.modularRooms, state.selectedModularRoomId,
-      calendar.season, this.zoom, this.elapsedSec, minTx, maxTx, minTy, maxTy,
-      settlement.pfalzSeat?.seatRoomId ?? null,
-    );
-    drawCommunityRitesAndGraves(ctx, settlement, this.elapsedSec, minTx, maxTx, minTy, maxTy);
     drawActiveMerchants(ctx, map, settlement, this.elapsedSec);
+    drawSettlementEventProps(ctx, map, settlement, liveCal.totalDaysElapsed, this.elapsedSec);
     this.villagerRenderer.drawVillagers(
       ctx, map, settlement, selectedVillagerId,
       this.buildingRenderer.getRoofAlphas(), this.elapsedSec, simTimeSec, this.zoom, minTx, maxTx, minTy, maxTy,
     );
-    drawVillagerSpeechBarks(ctx, settlement, calendar.season, this.zoom, state.speed, this.elapsedSec, state.showVillagerBarks);
     drawRaidCombat(ctx, settlement, this.elapsedSec, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawWorldDisasterEffects(ctx, map, settlement, simTimeSec, minTx, maxTx, minTy, maxTy);
     drawSquadBanners(ctx, map, settlement, state.bannerPlacementSquadId, this.hoveredTile, this.elapsedSec, this.zoom);
@@ -369,7 +337,6 @@ export class CanvasRenderer implements CameraInputTarget {
     if (buildPlacement.typeId) {
       this.buildingRenderer.drawPlacementGhost(ctx, map, settlement, buildPlacement, this.zoom, this.elapsedSec);
     }
-    drawModularPreview(ctx, state.activeModularTool, state.modularPreviewTiles);
     const terrainHover = !buildPlacement.typeId && this.hoveredTile && !getBuildingAtTile(settlement.buildings, this.hoveredTile.x, this.hoveredTile.y) ? this.hoveredTile : null;
     drawTileSelection(ctx, selectedTile, terrainHover, this.zoom);
     ctx.strokeStyle = 'rgba(199, 148, 67, 0.35)';

@@ -1,6 +1,7 @@
 import { TILE_SIZE, type SeasonId } from '../data/worldConfig';
 import type { BuildingInstance } from '../sim/settlement';
 import { drawTimberWalls } from './buildingPainters';
+import { fillFloorPattern, fillRoofPattern } from './worldArtBuildingHelper';
 
 export function drawMill(
   ctx: CanvasRenderingContext2D,
@@ -32,11 +33,15 @@ export function drawMill(
   ctx.fill();
   ctx.stroke();
 
-  // Interior timber floor, millstone & flour sacks (revealed when zoomed >= 2.0x or selected)
-  ctx.fillStyle = '#755b3e';
+  // Interior timber floor, millstone & flour sacks (revealed when zoomed >= 1.25x or selected)
+  ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, w * 0.38, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.clip();
+  fillFloorPattern(ctx, cx - w * 0.38, cy - w * 0.38, w * 0.76, w * 0.76, 'timber', '#755b3e');
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, w * 0.38, 0, Math.PI * 2);
   ctx.strokeStyle = '#3d2a18';
   ctx.lineWidth = 3;
   ctx.stroke();
@@ -80,12 +85,16 @@ export function drawMill(
     ctx.globalAlpha = roofAlpha;
 
     // Octagonal timber tower cap
-    ctx.fillStyle = isWinter ? '#cfdbe4' : '#735739';
-    ctx.strokeStyle = '#2f2114';
-    ctx.lineWidth = 2;
+    ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, w * 0.42, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.clip();
+    fillRoofPattern(ctx, cx - w * 0.42, cy - w * 0.42, w * 0.84, w * 0.84, 'shingle', isWinter, '#735739', '#5a422b', true);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, w * 0.42, 0, Math.PI * 2);
+    ctx.strokeStyle = '#2f2114';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
     // Shingled ridge cone highlight
@@ -287,8 +296,7 @@ export function drawTanneryWeaver(
 
   ctx.fillStyle = 'rgba(15, 11, 7, 0.36)';
   ctx.fillRect(wx + 4, wy + 5, ww, wh);
-  ctx.fillStyle = '#685038';
-  ctx.fillRect(wx, wy, ww, wh);
+  fillFloorPattern(ctx, wx, wy, ww, wh, 'packed_earth', '#685038');
   drawTimberWalls(ctx, wx, wy, ww, wh, 18);
 
   // Upright wooden weaving loom inside
@@ -319,10 +327,7 @@ export function drawTanneryWeaver(
     const ry = wy - 3;
     const rw = ww + 6;
     const rh = wh + 6;
-    ctx.fillStyle = isWinter ? '#cfdbe4' : '#7a5c3d';
-    ctx.fillRect(rx, ry, rw, rh * 0.5);
-    ctx.fillStyle = isWinter ? '#b6c5d1' : '#62482f';
-    ctx.fillRect(rx, ry + rh * 0.5, rw, rh * 0.5);
+    fillRoofPattern(ctx, rx, ry, rw, rh, 'shingle', isWinter, '#7a5c3d', '#62482f', true);
     ctx.strokeStyle = '#332315';
     ctx.lineWidth = 2;
     ctx.strokeRect(rx, ry, rw, rh);
